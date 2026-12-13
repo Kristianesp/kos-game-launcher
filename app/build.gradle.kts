@@ -14,8 +14,8 @@ android {
         applicationId = "com.kos.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
     // Clave de publicación: vive fuera del repositorio y se indica en keystore.properties (ignorado
     // por git) o en la variable KOS_KEYSTORE_PROPERTIES. Sin ella se firma con la de depuración.

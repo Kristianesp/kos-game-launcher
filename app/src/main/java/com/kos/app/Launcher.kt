@@ -55,6 +55,26 @@ private fun grantedDocumentUri(context: Context, docId: String): Uri? =
         }
         ?.let { DocumentsContract.buildDocumentUriUsingTree(it.uri, docId) }
 
+private const val RETRO_ACTIVITY = "com.retroarch.browser.retroactivity.RetroActivityFuture"
+
+private fun retroArchIntent(context: Context, flags: Int) = Intent(Intent.ACTION_MAIN).apply {
+    component = ComponentName(retroArchPackage(context), RETRO_ACTIVITY)
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or flags)
+}
+
+/** Pone delante el RetroArch que siga abierto, con el juego que tuviera. */
+fun showRetroArch(context: Context): Boolean = runCatching { context.startActivity(retroArchIntent(context, 0)) }.isSuccess
+
+/**
+ * Cierra RetroArch desde fuera, que Android no permite hacer directamente: al vaciarle la tarea
+ * mientras está delante destruye su pantalla y con ella termina el proceso, y vuelve la app de
+ * detrás. Solo funciona con RetroArch delante; si está tapado se queda en negro. «QUITFOCUS» es
+ * la red por si llegara a rearrancar: así se cierra solo en cuanto se le tapa.
+ */
+fun quitRetroArch(context: Context): Boolean = runCatching {
+    context.startActivity(retroArchIntent(context, Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("QUITFOCUS", ""))
+}.isSuccess
+
 /** Paquete que se abre para ese emulador. */
 fun packageOf(context: Context, launch: Launch): String = when (launch) {
     is Launch.RetroArch -> retroArchPackage(context)
@@ -66,7 +86,7 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
         is Launch.RetroArch -> Intent(Intent.ACTION_MAIN).apply {
             val pkg = retroArchPackage(context)
             if (!installed(context, pkg)) return LaunchResult.Failed(S.EMULATOR_MISSING.s("RetroArch"))
-            component = ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture")
+            component = ComponentName(pkg, RETRO_ACTIVITY)
             putExtra("ROM", game.file.absolutePath)
             putExtra("LIBRETRO", "/data/data/$pkg/cores/${launch.core}_libretro_android.so")
             putExtra("CONFIGFILE", "/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg")

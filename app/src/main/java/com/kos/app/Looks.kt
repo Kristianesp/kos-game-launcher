@@ -82,19 +82,20 @@ private fun ours(file: File) = !file.exists() || file.useLines { it.firstOrNull(
  */
 /**
  * Atajos que RetroArch atiende por sí mismo con el mando de Android (los números son códigos de
- * tecla): SELECT + START cierra RetroArch guardando y vuelve a K'Os, SELECT + R1 guarda el estado,
- * SELECT + L1 lo carga y SELECT + X abre el menú rápido de RetroArch.
+ * tecla): SELECT + R1 guarda el estado, SELECT + L1 lo carga y SELECT + X abre el menú rápido de
+ * RetroArch. SELECT + START abre el menú de K'Os; si ese menú no está activado ([nativeExit]),
+ * RetroArch se cierra él mismo con esa combinación. El guardado de la partida se vuelca cada pocos
+ * segundos para que cerrar desde el menú no pierda nada.
  */
-private fun hotkeys(): List<String> = listOf(
+private fun hotkeys(nativeExit: Boolean): List<String> = listOf(
     "input_enable_hotkey_btn = \"${KeyEvent.KEYCODE_BUTTON_SELECT}\"",
     "input_save_state_btn = \"${KeyEvent.KEYCODE_BUTTON_R1}\"",
     "input_load_state_btn = \"${KeyEvent.KEYCODE_BUTTON_L1}\"",
     "input_menu_toggle_btn = \"${KeyEvent.KEYCODE_BUTTON_X}\"",
-    "input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"",
-    "quit_press_twice = \"false\"",
-)
+    "autosave_interval = \"3\"",
+) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"", "quit_press_twice = \"false\"") else emptyList()
 
-fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String, oled: Boolean = false): String? {
+fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String, oled: Boolean = false, nativeExit: Boolean = false): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
     // Un preset por controlador de vídeo: RetroArch carga .glslp con OpenGL y .slangp con Vulkan.
@@ -107,7 +108,7 @@ fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, fo
         config.mkdirs()
         ASSETS.mkdirs()
         val lines = mutableListOf(MARK, "input_overlay_enable = \"${frame == Frame.Bezel}\"")
-        lines += hotkeys()
+        lines += hotkeys(nativeExit)
         if (filter != Filter.None) {
             lines += "video_shader_enable = \"true\""
             lines += "video_smooth = \"false\""

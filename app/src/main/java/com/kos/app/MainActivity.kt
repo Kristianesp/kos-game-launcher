@@ -240,6 +240,7 @@ class MainActivity : ComponentActivity() {
         // así que volver a los pocos segundos es la única pista de que no llegó a arrancar.
         ui.gameKeys = gameKeysEnabled(this)
         Session.launcherVisible = true
+        if (Session.inGame && Session.closing == null && Session.system?.active is Launch.RetroArch) Session.suspended = true
         Session.inGame = false
         closeGame()
         launchedCore?.let { core ->
@@ -259,6 +260,7 @@ class MainActivity : ComponentActivity() {
         val again = Session.relaunch
         Session.closing = null
         Session.relaunch = false
+        Session.suspended = false
         launchedCore = null
         ignoreKeysUntil = android.os.SystemClock.uptimeMillis() + 600
         lifecycleScope.launch {
@@ -266,7 +268,7 @@ class MainActivity : ComponentActivity() {
             // Hasta Android 13 se puede cerrar el emulador cuando ya no se ve; desde Android 14 el sistema
             // ignora la petición y el emulador queda suspendido detrás hasta que haga falta su memoria.
             // Si se reabre el juego, basta un intento: el arranque nuevo sustituye a la sesión anterior.
-            for (wait in if (again) listOf(500L, 500L) else listOf(400L, 600L, 1000L, 2000L, 3000L)) {
+            for (wait in if (again) listOf(700L, 700L) else listOf(400L, 600L, 1000L, 2000L, 3000L)) {
                 delay(wait)
                 if (Session.inGame) return@launch
                 runCatching { manager.killBackgroundProcesses(pkg) }
@@ -385,9 +387,23 @@ class MainActivity : ComponentActivity() {
         Session.inGame = true
     }
 
+    /**
+     * RetroArch sigue abierto detrás con otro juego y así no acepta uno nuevo (se queda en negro):
+     * se le pone delante, se le cierra y, al volver aquí, [closeGame] abre el juego pedido.
+     */
+    private fun replaceRetroArch(def: SystemDef, game: Game) {
+        Session.suspended = false
+        track(def, game)
+        Session.closing = Session.pkg
+        Session.relaunch = true
+        showRetroArch(this)
+        window.decorView.postDelayed({ quitRetroArch(applicationContext) }, REPLACE_MS)
+    }
+
     /** La carátula crece un instante antes de abrir el emulador. */
     private fun play(system: GameSystem, game: Game) {
         ui.launching = true
+        if (Session.suspended && system.def.active is Launch.RetroArch) return replaceRetroArch(system.def, game)
         lifecycleScope.launch {
             delay(170)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
@@ -428,7 +444,7 @@ class MainActivity : ComponentActivity() {
     /** La configuración va por carpeta de juegos, así que se escribe para la del juego que se abre. */
     private fun applyLook(system: GameSystem, game: Game): String? {
         val folder = game.file.parentFile?.name ?: return null
-        return applyLook(applicationContext, system.def, filterOf(system.def), frameOf(system.def), folder, ui.oled)
+        return applyLook(applicationContext, system.def, filterOf(system.def), frameOf(system.def), folder, ui.oled, nativeExit = !gameKeysEnabled(this))
     }
 
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
@@ -611,6 +627,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val QUICK_EXIT_MS = 10_000L
+        const val REPLACE_MS = 600L
         const val DAY_MS = 24 * 60 * 60 * 1000L
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(

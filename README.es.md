@@ -133,24 +133,22 @@ En el reproductor de música: **A** reproducir/pausa, **← →** anterior/sigui
 
 ## Controles dentro del juego
 
-K'Os permite salir de un juego y volver al lanzador sin tocar la pantalla.
+**SELECT + START** dentro de un juego abre el menú de K'Os encima, con el juego en pausa:
 
-**RetroArch** — no hay que activar nada. Cada vez que abres un juego, K'Os escribe estos atajos en la
-configuración de RetroArch que mantiene para ese sistema, y es RetroArch quien los atiende:
+- **Continuar** — vuelve al juego (también con B).
+- **Filtro** y **Encuadre** — en los sistemas de RetroArch; se aplican con *Aplicar y reiniciar*.
+- **Reiniciar juego** — lo cierra y lo vuelve a abrir.
+- **Salir a K'Os** — cierra el juego y vuelve al lanzador.
 
-| Combinación | Acción |
-| --- | --- |
-| **SELECT + START** | Salir del juego (guardando) y volver a K'Os |
-| **SELECT + R1** | Guardar estado |
-| **SELECT + L1** | Cargar estado |
-| **SELECT + X** | Menú rápido de RetroArch (aspecto, shaders, reiniciar…) |
+Mantén los dos botones alrededor de un segundo para salir directamente sin pasar por el menú.
 
-Si tienes tu propio override de RetroArch para una carpeta de juegos, K'Os no lo toca y ahí no se
-añaden los atajos.
+![Menú dentro del juego](docs/menu-juego.png)
 
-**Emuladores independientes** (DuckStation, AetherSX2, Dolphin, PPSSPP, Flycast…): no se pueden
-configurar desde fuera, así que K'Os usa un servicio de accesibilidad de Android para ver la
-combinación mientras están delante. Hay que activarlo una vez:
+### Hay que activarlo una vez
+
+Android solo deja que una app vea los botones mientras otra está delante a través de un servicio de
+accesibilidad, y ese permiso lo tiene que dar cada persona a mano: ninguna app puede activárselo
+sola. Si has descargado K'Os, hazlo una vez:
 
 1. En K'Os abre **START → Menú en el juego**. Se abre la pantalla de accesibilidad de Android.
 2. Activa **K'Os** en la lista y acepta el aviso.
@@ -158,19 +156,36 @@ combinación mientras están delante. Hay que activarlo una vez:
    abre la *Información de la aplicación* de K'Os, pulsa **⋮ → Permitir ajustes restringidos** y
    repite el paso 2.
 
-A partir de ahí, **SELECT + START** dentro de un juego abre el menú de K'Os (*Continuar*, *Reiniciar
-juego*, *Salir a K'Os*); mantén los dos botones alrededor de un segundo para salir directamente.
-
-![Menú dentro del juego](docs/menu-juego.png)
-
 Qué hace y qué no hace el servicio: solo vigila SELECT y START y qué aplicación está delante. Nunca
 se queda con la pulsación, no lee la pantalla y no envía nada a ningún sitio. Puedes desactivarlo
 cuando quieras en los ajustes de accesibilidad de Android.
 
-Límites que conviene saber: desde Android 14 ninguna app normal puede cerrar otra, así que tras
-*Salir* el emulador independiente queda suspendido en segundo plano hasta que Android necesita la
-memoria o abres otro juego con él (hasta Android 13 K'Os lo cierra). Los estados guardados y las
-opciones de imagen de los emuladores independientes se manejan desde sus propios menús.
+**Si no lo activas**, el menú no existe: en RetroArch, SELECT + START cierra el juego directamente
+(lo atiende el propio RetroArch) y en los emuladores independientes se sale desde su propio menú.
+
+### Atajos de RetroArch
+
+Cada vez que abres un juego, K'Os escribe estos atajos en la configuración de RetroArch que mantiene
+para ese sistema; funcionan con el servicio activado o sin él:
+
+| Combinación | Acción |
+| --- | --- |
+| **SELECT + R1** | Guardar estado |
+| **SELECT + L1** | Cargar estado |
+| **SELECT + X** | Menú rápido de RetroArch (aspecto, shaders, trucos…) |
+
+La partida guardada del propio juego se vuelca a disco cada pocos segundos, así que salir desde el
+menú no pierde nada. Si tienes tu propio override de RetroArch para una carpeta de juegos, K'Os no
+lo toca y ahí no se añaden los atajos.
+
+### Límites que conviene saber
+
+- RetroArch se cierra de verdad al salir desde el menú. Los emuladores independientes no: desde
+  Android 14 ninguna app normal puede cerrar otra, así que quedan suspendidos en segundo plano (sin
+  gastar CPU) hasta que Android necesita la memoria o abres otro juego con ellos. Hasta Android 13
+  K'Os los cierra.
+- Los estados guardados y las opciones de imagen de los emuladores independientes se manejan desde
+  sus propios menús.
 
 ## Instalación
 

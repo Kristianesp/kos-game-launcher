@@ -61,18 +61,33 @@ object Session {
     /** Al volver al lanzador: emulador que hay que cerrar y si después se reabre el juego. */
     var closing: String? = null
     var relaunch = false
+
+    /** Se volvió al lanzador sin cerrar RetroArch, que puede seguir abierto detrás con su juego. */
+    var suspended = false
 }
 
 fun gameKeysEnabled(context: Context): Boolean =
     Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         .split(':').any { it.startsWith(context.packageName + "/") }
 
-/** Vuelve al lanzador, que cierra el emulador cuando ya no está en pantalla. */
+/** Vuelve al lanzador cerrando el juego; si se pide, el lanzador lo reabre. */
 fun exitGame(context: Context, relaunch: Boolean = false) {
+    if (Session.closing != null) return
     Session.closing = Session.pkg
     Session.relaunch = relaunch
-    context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    val app = context.applicationContext
+    val home = Runnable {
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Session.menu?.finish()
+    }
+    if (Session.system?.active !is Launch.RetroArch) return home.run()
+    // RetroArch solo se deja cerrar estando delante: primero se quita el menú y luego se le cierra.
+    val handler = Handler(Looper.getMainLooper())
     Session.menu?.finish()
+    handler.postDelayed({
+        quitRetroArch(app)
+        handler.postDelayed(home, RETROARCH_QUIT_MS)
+    }, RETROARCH_FRONT_MS)
 }
 
 /**
@@ -88,7 +103,6 @@ class GameKeys : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg != "com.android.systemui") Session.foreground = pkg
     }
-
 
     override fun onInterrupt() = Unit
 
@@ -107,9 +121,7 @@ class GameKeys : AccessibilityService() {
     private fun combo() {
         val pkg = Session.pkg ?: return
         val front = Session.foreground
-        if (!Session.inGame || Session.launcherVisible || Session.menu != null) return
-        // RetroArch atiende él mismo sus atajos (ver Looks.kt): sale guardando, cosa que desde fuera no se puede.
-        if (Session.system?.active is Launch.RetroArch) return
+        if (!Session.inGame || Session.launcherVisible || Session.menu != null || Session.closing != null) return
         if (front != null && front != pkg && front != packageName) return
         startActivity(Intent(this, MenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         handler.postDelayed({ if (held.size == 2 && Session.inGame && !Session.launcherVisible) exitGame(this) }, HOLD_TO_EXIT_MS)
@@ -119,6 +131,9 @@ class GameKeys : AccessibilityService() {
         const val HOLD_TO_EXIT_MS = 1200L
     }
 }
+
+private const val RETROARCH_FRONT_MS = 400L
+private const val RETROARCH_QUIT_MS = 500L
 
 private enum class MenuRow { Continue, Filter, Framing, Restart, Exit }
 
@@ -206,6 +221,7 @@ class MenuActivity : ComponentActivity() {
                 BasicText(S.MENU_CHANGES.s, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
             }
             Spacer(Modifier.height(18.dp))
+            if (Session.system?.active is Launch.RetroArch) Hints(S.HINTS_STATES.s)
             Hints(S.HINTS_MENU.s)
         }
     }

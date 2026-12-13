@@ -133,43 +133,57 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
 
 ## In-game controls
 
-K'Os lets you leave a game and get back to the launcher without touching the screen.
+**SELECT + START** in a game opens the K'Os menu on top of it, with the game paused:
 
-**RetroArch** — nothing to enable. Each time you open a game, K'Os writes these shortcuts into the
-RetroArch configuration it keeps for that system, and RetroArch handles them itself:
+- **Continue** — back to the game (B does the same).
+- **Filter** and **Framing** — on RetroArch systems; applied with *Apply and restart*.
+- **Restart game** — closes it and opens it again.
+- **Exit to K'Os** — closes the game and returns to the launcher.
 
-| Combo | Action |
-| --- | --- |
-| **SELECT + START** | Quit the game (saving) and return to K'Os |
-| **SELECT + R1** | Save state |
-| **SELECT + L1** | Load state |
-| **SELECT + X** | RetroArch quick menu (aspect ratio, shaders, reset…) |
+Keep both buttons held about a second to exit directly, skipping the menu.
 
-If you keep your own RetroArch override for a games folder, K'Os leaves it alone and the shortcuts
-are not added there.
+![In-game menu](docs/menu-juego.png)
 
-**Standalone emulators** (DuckStation, AetherSX2, Dolphin, PPSSPP, Flycast…) cannot be configured
-from outside, so K'Os uses an Android accessibility service to see the combo while they are in front.
-It has to be turned on once:
+### It has to be turned on once
+
+Android only lets an app see button presses while another app is in front through an accessibility
+service, and that permission must be granted by hand by each person: no app can enable it for
+itself. If you downloaded K'Os, do this once:
 
 1. In K'Os open **START → In-game menu**. Android's accessibility screen opens.
 2. Turn on **K'Os** in the list and accept the warning.
 3. If Android says the setting is restricted (Android 13+ with APKs installed by hand), open the
    K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.
 
-After that, **SELECT + START** in a game opens the K'Os menu (*Continue*, *Restart game*, *Exit to
-K'Os*); keep both buttons held about a second to exit directly.
-
-![In-game menu](docs/menu-juego.png)
-
 What the service does and does not do: it only watches SELECT and START and which app is in front.
 It never keeps a button press for itself, does not read the screen and sends nothing anywhere. You
 can turn it off whenever you like in Android's accessibility settings.
 
-Limits worth knowing: since Android 14 no ordinary app may close another one, so after *Exit* a
-standalone emulator stays suspended in the background until Android needs the memory or you open
-another game with it (up to Android 13 K'Os closes it). Save states and image options of standalone
-emulators are handled in their own menus.
+**If you do not turn it on**, there is no menu: in RetroArch, SELECT + START quits the game directly
+(RetroArch handles it itself), and standalone emulators are left from their own menu.
+
+### RetroArch shortcuts
+
+Each time you open a game, K'Os writes these shortcuts into the RetroArch configuration it keeps for
+that system; they work with or without the service:
+
+| Combo | Action |
+| --- | --- |
+| **SELECT + R1** | Save state |
+| **SELECT + L1** | Load state |
+| **SELECT + X** | RetroArch quick menu (aspect ratio, shaders, cheats…) |
+
+The game's own save is flushed to disk every few seconds, so exiting from the menu loses nothing. If
+you keep your own RetroArch override for a games folder, K'Os leaves it alone and the shortcuts are
+not added there.
+
+### Limits worth knowing
+
+- RetroArch is really closed when you exit from the menu. Standalone emulators are not: since
+  Android 14 no ordinary app may close another one, so they stay suspended in the background (using
+  no CPU) until Android needs the memory or you open another game with them. Up to Android 13 K'Os
+  closes them.
+- Save states and image options of standalone emulators are handled in their own menus.
 
 ## Installation
 

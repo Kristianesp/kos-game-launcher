@@ -106,12 +106,9 @@ enum class S(private vararg val t: String) {
         "Attiva «K'Os» in questo elenco per usare SELECT + START nei giochi", "Ativa «K'Os» nesta lista para usar SELECT + START nos jogos",
     ),
     IN_GAME_READY(
-        "RetroArch: SELECT + START exits, SELECT + R1 saves, SELECT + L1 loads. Other emulators: SELECT + START opens the menu",
-        "RetroArch: SELECT + START sale, SELECT + R1 guarda, SELECT + L1 carga. Otros emuladores: SELECT + START abre el menú",
-        "RetroArch : SELECT + START quitte, SELECT + R1 sauvegarde, SELECT + L1 charge. Autres émulateurs : SELECT + START ouvre le menu",
-        "RetroArch: SELECT + START beendet, SELECT + R1 speichert, SELECT + L1 lädt. Andere Emulatoren: SELECT + START öffnet das Menü",
-        "RetroArch: SELECT + START esce, SELECT + R1 salva, SELECT + L1 carica. Altri emulatori: SELECT + START apre il menu",
-        "RetroArch: SELECT + START sai, SELECT + R1 guarda, SELECT + L1 carrega. Outros emuladores: SELECT + START abre o menu",
+        "In a game, SELECT + START opens the menu; hold them to exit", "En un juego, SELECT + START abre el menú; mantenlos para salir",
+        "En jeu, SELECT + START ouvre le menu ; maintenez-les pour quitter", "Im Spiel öffnet SELECT + START das Menü; gedrückt halten zum Beenden",
+        "In gioco, SELECT + START apre il menu; tienili premuti per uscire", "Num jogo, SELECT + START abre o menu; mantém-nos para sair",
     ),
     MENU_CONTINUE("Continue", "Continuar", "Continuer", "Fortsetzen", "Continua", "Continuar"),
     MENU_RESTART("Restart game", "Reiniciar juego", "Redémarrer le jeu", "Spiel neu starten", "Riavvia il gioco", "Reiniciar jogo"),
@@ -120,6 +117,11 @@ enum class S(private vararg val t: String) {
     MENU_CHANGES(
         "Image changes take effect when the game restarts", "Los cambios de imagen se aplican al reiniciar el juego", "Les changements d'image s'appliquent au redémarrage du jeu",
         "Bildänderungen gelten nach dem Neustart des Spiels", "Le modifiche all'immagine si applicano al riavvio del gioco", "As alterações de imagem aplicam-se ao reiniciar o jogo",
+    ),
+    HINTS_STATES(
+        "SELECT + R1  Save state     SELECT + L1  Load state", "SELECT + R1  Guardar estado     SELECT + L1  Cargar estado",
+        "SELECT + R1  Sauvegarder     SELECT + L1  Charger", "SELECT + R1  Speichern     SELECT + L1  Laden",
+        "SELECT + R1  Salva stato     SELECT + L1  Carica stato", "SELECT + R1  Guardar estado     SELECT + L1  Carregar estado",
     ),
     HINTS_MENU(
         "↑ ↓  Choose     A  Accept     B  Continue", "↑ ↓  Elegir     A  Aceptar     B  Continuar", "↑ ↓  Choisir     A  Valider     B  Continuer",
