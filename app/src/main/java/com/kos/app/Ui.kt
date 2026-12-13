@@ -363,6 +363,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.UPDATE.s to ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" },
         S.IN_GAME_MENU.s to if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s,
         S.MEDIA_CROP.s to if (cropsMedia(def)) S.MEDIA_CROP_ON.s else S.MEDIA_CROP_OFF.s,
+        S.MEDIA_TURN.s to if (standsUpright(def)) S.MEDIA_TURN_UP.s else S.MEDIA_TURN_FLAT.s,
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(
@@ -375,7 +376,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     ) {
         BasicText(if (ui.settingsGeneral) S.SETTINGS.s else def.name.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
         Spacer(Modifier.height(16.dp))
-        for (index in settingsRows(ui.settingsGeneral, hasCartridge(def))) {
+        for (index in settingsRows(ui.settingsGeneral, def)) {
             val (name, value) = rows[index]
             val selected = index == ui.settingsRow
             Row(

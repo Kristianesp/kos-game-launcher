@@ -34,7 +34,7 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Opciones del sistema](docs/ajustes-sistema-3.png) | ![Ajustes generales](docs/ajustes-7.png) |
+| ![Opciones del sistema](docs/ajustes-sistema-4.png) | ![Ajustes generales](docs/ajustes-7.png) |
 
 | Reproductor de música | Ecualizador |
 | --- | --- |
@@ -49,7 +49,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Tres vistas de juegos**: fila, columna y cubo giratorio. Favoritos y orden por nombre,
   favoritos o jugados recientemente.
 - **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
-- **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, la placa de CPS-1, los cartuchos de CPS-2 y Naomi, el cartucho de CPS-3 y una bartop para Arcade, con el título del juego en la marquesina y su imagen en la pantalla. Los cartuchos apaisados (Mega Drive, 32X, CPS, Naomi, Atomiswave) se muestran de pie para que quepa la carátula entera, y los de Master System llevan el nombre del juego en su franja roja. Todos los juegos de un sistema tienen el mismo tamaño y forma. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa. Se elige en **Ajustes › Carátulas**. Cada sistema de cartucho tiene además su opción (**Y** en la lista de sistemas) para llenar la etiqueta con la carátula, recortándola, o mostrarla entera.
+- **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, la placa de CPS-1, los cartuchos de CPS-2 y Naomi, el cartucho de CPS-3 y una bartop para Arcade, con el título del juego en la marquesina y su imagen en la pantalla. Los cartuchos apaisados (Mega Drive, 32X, CPS, Naomi, Atomiswave) se muestran de pie para que quepa la carátula entera, y los de Master System llevan el nombre del juego en su franja roja. Todos los juegos de un sistema tienen el mismo tamaño y forma. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa. Se elige en **Ajustes › Carátulas**. Cada sistema de cartucho tiene además su opción (**Y** en la lista de sistemas) para llenar la etiqueta con la carátula, recortándola, o mostrarla entera, y los cartuchos apaisados se pueden poner de pie o tumbados como el original.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.

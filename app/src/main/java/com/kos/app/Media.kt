@@ -224,7 +224,7 @@ private val CPS2 = Cartridge(
     },
 )
 
-/** Cartuchos apaisados que se muestran de pie, para que la carátula quepa entera. */
+/** Cartuchos apaisados que, si no se elige otra cosa, se muestran de pie para que la carátula quepa entera. */
 private val UPRIGHT = setOf("megadrive", "sega32x", "cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
 
 private val CARTRIDGES = mapOf(
@@ -507,7 +507,10 @@ private val CARTRIDGES = mapOf(
             }
         },
     ),
-).mapValues { (id, cart) -> if (id in UPRIGHT) cart.turned() else cart }
+)
+
+/** Los mismos cartuchos ya girados, según se van pidiendo. */
+private val TURNED = HashMap<String, Cartridge>()
 
 /** El mismo cartucho girado un cuarto de vuelta, con la luz y la etiqueta derechas. */
 private fun Cartridge.turned(): Cartridge {
@@ -545,6 +548,15 @@ fun hasCartridge(def: SystemDef): Boolean = def.id in CARTRIDGES
 /** Si la carátula del cartucho llena la etiqueta, aunque se recorte. */
 fun cropsMedia(def: SystemDef): Boolean = MediaCrop[def.id] ?: CARTRIDGES[def.id]?.crop ?: false
 
+/** Orientación elegida por sistema: de pie o como el original. */
+internal val MediaUpright = mutableStateMapOf<String, Boolean>()
+
+/** Si el cartucho del sistema es apaisado y, por tanto, se puede poner de pie. */
+fun canTurn(def: SystemDef): Boolean = (CARTRIDGES[def.id]?.aspect ?: 0f) > 1f
+
+/** Si el cartucho apaisado del sistema se muestra de pie. */
+fun standsUpright(def: SystemDef): Boolean = canTurn(def) && (MediaUpright[def.id] ?: (def.id in UPRIGHT))
+
 fun hasMedia(def: SystemDef): Boolean = def.id in CARTRIDGES || def.id in DISCS
 
 /** El juego en su cartucho o disco. Si hay una imagen real del soporte, se muestra esa en el mismo hueco. */
@@ -556,7 +568,8 @@ internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loa
         return
     }
     DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader) }
-    val cart = CARTRIDGES[def.id] ?: return
+    val flat = CARTRIDGES[def.id] ?: return
+    val cart = if (standsUpright(def)) TURNED.getOrPut(def.id) { flat.turned() } else flat
     val box = size * 0.97f
     val w = if (cart.aspect >= 1f) box else box * cart.aspect
     val h = if (cart.aspect >= 1f) box / cart.aspect else box
