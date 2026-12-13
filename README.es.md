@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="K'Os"></p>
+
 # K'Os Game Launcher
 
 [English](README.md) · **Español**
@@ -8,21 +10,21 @@ K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
-![Selector de sistemas](docs/sistemas-3.png)
+![Selector de sistemas](docs/sistemas-4.png)
 
 ## Capturas
 
 | Carrusel 3D | Fila |
 | --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d-2.png) | ![Vista en fila](docs/juegos-fila-3.png) |
+| ![Carrusel 3D con reflejo](docs/juegos-3d-3.png) | ![Vista en fila](docs/juegos-fila-4.png) |
 
 | Columna | Cubo |
 | --- | --- |
-| ![Vista en columna](docs/juegos-columna-3.png) | ![Vista en cubo](docs/juegos-cubo-3.png) |
+| ![Vista en columna](docs/juegos-columna-4.png) | ![Vista en cubo](docs/juegos-cubo-4.png) |
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Opciones del sistema](docs/ajustes-sistema.png) | ![Ajustes generales](docs/ajustes-5.png) |
+| ![Opciones del sistema](docs/ajustes-sistema-2.png) | ![Ajustes generales](docs/ajustes-6.png) |
 
 ![Reproductor de música](docs/musica.png)
 
@@ -41,6 +43,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
 - **Barra de estado** con hora, batería, wifi y bluetooth.
 - **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
+- **Leyenda de botones** dibujada como teclas al pie de cada pantalla; se puede ocultar en ajustes.
 - **Seis idiomas.** Español, inglés, francés, alemán, italiano y portugués; sigue el idioma del
   sistema o el que elijas en ajustes.
 - **Ligera.** Menú a 60 fps y unos 60 MB de memoria en una Retroid Pocket Classic.

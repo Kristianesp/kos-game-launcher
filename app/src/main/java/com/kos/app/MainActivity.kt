@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Filas del panel: las dos primeras son del sistema y el resto, generales. */
-fun settingsRows(general: Boolean): IntRange = if (general) 2..6 else 0..1
+fun settingsRows(general: Boolean): IntRange = if (general) 2..7 else 0..1
 
 enum class Screen { Systems, Games, Music }
 
@@ -53,6 +53,7 @@ class UiState {
     var cards by mutableStateOf(CardStyle.Text)
     var boxes3d by mutableStateOf(false)
     var oled by mutableStateOf(false)
+    var legend by mutableStateOf(true)
     var settingsOpen by mutableStateOf(false)
     var settingsRow by mutableStateOf(0)
 
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", 0)) { CardStyle.Text }
         ui.boxes3d = prefs.getBoolean("boxes3d", false)
         ui.oled = prefs.getBoolean("oled", false)
+        ui.legend = prefs.getBoolean("legend", true)
         I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
@@ -379,6 +381,10 @@ class MainActivity : ComponentActivity() {
                 val options = listOf<Lang?>(null) + Lang.entries
                 I18n.choice = step(options, I18n.choice, delta)
                 prefs.edit().putInt("lang", I18n.choice?.ordinal ?: -1).apply()
+            }
+            7 -> {
+                ui.legend = !ui.legend
+                prefs.edit().putBoolean("legend", ui.legend).apply()
             }
             6 -> {
                 val sort = step(Sort.entries, ui.sort, delta)

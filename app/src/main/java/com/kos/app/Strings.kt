@@ -46,6 +46,9 @@ enum class S(private vararg val t: String) {
     BEZEL_COLOR("Coloured", "Con color", "En couleur", "Farbig", "A colori", "Com cor"),
     BEZEL_BLACK("Pure black (OLED)", "Negro puro (OLED)", "Noir pur (OLED)", "Reines Schwarz (OLED)", "Nero puro (OLED)", "Preto puro (OLED)"),
     LANGUAGE("Language", "Idioma", "Langue", "Sprache", "Lingua", "Idioma"),
+    BUTTON_LEGEND("Button legend", "Leyenda de botones", "Légende des boutons", "Tastenlegende", "Legenda dei tasti", "Legenda dos botões"),
+    SHOWN("Shown", "Visible", "Visible", "Sichtbar", "Visibile", "Visível"),
+    HIDDEN("Hidden", "Oculta", "Masquée", "Ausgeblendet", "Nascosta", "Oculta"),
     AUTOMATIC("Automatic", "Automático", "Automatique", "Automatisch", "Automatica", "Automático"),
 
     HINTS_SETTINGS(

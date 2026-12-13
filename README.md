@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="K'Os"></p>
+
 # K'Os Game Launcher
 
 **English** · [Español](README.es.md)
@@ -8,21 +10,21 @@ K'Os is an Android app for handheld consoles: it sorts your games by system, dow
 covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
 you install it and open it like any other app.
 
-![System selector](docs/sistemas-3.png)
+![System selector](docs/sistemas-4.png)
 
 ## Screenshots
 
 | 3D carousel | Row |
 | --- | --- |
-| ![3D carousel with reflection](docs/juegos-3d-2.png) | ![Row view](docs/juegos-fila-3.png) |
+| ![3D carousel with reflection](docs/juegos-3d-3.png) | ![Row view](docs/juegos-fila-4.png) |
 
 | Column | Cube |
 | --- | --- |
-| ![Column view](docs/juegos-columna-3.png) | ![Cube view](docs/juegos-cubo-3.png) |
+| ![Column view](docs/juegos-columna-4.png) | ![Cube view](docs/juegos-cubo-4.png) |
 
 | System options (Y) | General settings (START) |
 | --- | --- |
-| ![System options](docs/ajustes-sistema.png) | ![General settings](docs/ajustes-5.png) |
+| ![System options](docs/ajustes-sistema-2.png) | ![General settings](docs/ajustes-6.png) |
 
 ![Music player](docs/musica.png)
 
@@ -42,6 +44,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Background music player** with the songs in your `Music` folder.
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
 - **4:3 and widescreen displays.** The interface scales itself to any resolution.
+- **Button legend** drawn as key caps at the bottom of each screen; it can be hidden in settings.
 - **Six languages.** English, Spanish, French, German, Italian and Portuguese; follows the system
   language or the one you pick in settings.
 - **Lightweight.** 60 fps menu and about 60 MB of memory on a Retroid Pocket Classic.

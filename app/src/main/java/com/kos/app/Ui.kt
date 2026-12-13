@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -121,7 +122,7 @@ private fun Screens(ui: UiState) {
                 when (screen) {
                     Screen.Systems -> SystemsScreen(ui)
                     Screen.Games -> ui.current?.let { GamesScreen(ui, it, accent) }
-                    Screen.Music -> MusicScreen(ui.music, accent)
+                    Screen.Music -> MusicScreen(ui.music, accent, ui.legend)
                 }
             }
         }
@@ -161,8 +162,27 @@ private fun BoxScope.Toast(message: String) {
 }
 
 @Composable
-private fun Hints(hints: String, modifier: Modifier = Modifier) {
-    BasicText(hints, modifier = modifier.padding(bottom = 18.dp), style = text(13, color = Muted, align = TextAlign.Center))
+private fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolean = true) {
+    if (!visible) {
+        Spacer(modifier.height(18.dp))
+        return
+    }
+    // Cada ayuda es «BOTÓN  acción»: el botón se dibuja como una tecla y la acción al lado.
+    Row(modifier.padding(bottom = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        hints.split("     ").forEachIndexed { index, hint ->
+            if (index > 0) Spacer(Modifier.width(14.dp))
+            Box(
+                Modifier
+                    .defaultMinSize(minWidth = 19.dp, minHeight = 19.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Paper.copy(alpha = 0.14f))
+                    .padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) { BasicText(hint.substringBefore("  "), style = text(10, FontWeight.Bold), maxLines = 1) }
+            Spacer(Modifier.width(5.dp))
+            BasicText(hint.substringAfter("  ", ""), style = text(12, color = Muted), maxLines = 1)
+        }
+    }
 }
 
 /**
@@ -252,7 +272,7 @@ private fun SystemsScreen(ui: UiState) {
         Spacer(Modifier.height(6.dp))
         BasicText(S.GAMES_COUNT.s(system.games.size), style = text(15, color = Muted))
         Spacer(Modifier.height(34.dp))
-        Hints(S.HINTS_SYSTEMS.s)
+        Hints(S.HINTS_SYSTEMS.s, visible = ui.legend)
     }
 }
 
@@ -332,6 +352,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.BEZELS.s to if (ui.oled) S.BEZEL_BLACK.s else S.BEZEL_COLOR.s,
         S.LANGUAGE.s to (I18n.choice?.label ?: S.AUTOMATIC.s),
         S.GAME_ORDER.s to ui.sort.label,
+        S.BUTTON_LEGEND.s to if (ui.legend) S.SHOWN.s else S.HIDDEN.s,
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(
@@ -360,7 +381,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
             }
         }
         Spacer(Modifier.height(18.dp))
-        BasicText(S.HINTS_SETTINGS.s, style = text(13, color = Muted))
+        Hints(S.HINTS_SETTINGS.s)
     }
 }
 
@@ -384,7 +405,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
-            Hints(hints, Modifier.fillMaxWidth())
+            Hints(hints, Modifier.fillMaxWidth(), ui.legend)
         }
     } else {
         val cube = ui.view == ViewMode.Cube
@@ -408,7 +429,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(20.dp))
-            Hints(hints)
+            Hints(hints, visible = ui.legend)
         }
     }
 }
@@ -489,7 +510,7 @@ private fun BoxScope.NowPlaying(track: Track, playing: Boolean) {
 }
 
 @Composable
-private fun MusicScreen(music: MusicPlayer, accent: Color) {
+private fun MusicScreen(music: MusicPlayer, accent: Color, legend: Boolean) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(44.dp))
         val count = if (music.tracks.isEmpty()) "" else "   ${music.selected + 1} / ${music.tracks.size}"
@@ -509,7 +530,7 @@ private fun MusicScreen(music: MusicPlayer, accent: Color) {
         }
         music.now?.let { ProgressBar(music, accent) }
         Spacer(Modifier.height(16.dp))
-        Hints(S.HINTS_MUSIC.s)
+        Hints(S.HINTS_MUSIC.s, visible = legend)
     }
 }
 
