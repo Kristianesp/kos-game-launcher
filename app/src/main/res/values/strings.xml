@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_keys_description">Lets K\'Os open its menu over a running game when you press SELECT + START, to restart or close it. It only watches those two buttons and which app is in front; it does not read the screen.</string>
+</resources>

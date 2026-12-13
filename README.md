@@ -46,6 +46,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
 - **Start-up animation** that covers the screen while the library loads.
+- **In-game shortcuts**: quit to the launcher, save and load state, and a menu over standalone emulators.
 - **Updates from inside the app.** K'Os checks GitHub for a new release and installs it from settings.
 - **Emulator of your choice per system**, with a warning when the chosen one is not installed.
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
@@ -130,6 +131,46 @@ probably missing.
 In the music player: **A** play/pause, **← →** previous/next, **X** shuffle, **Y** rescan,
 **START** equalizer (**L1 / R1** preset, **← →** band, **↑ ↓** gain).
 
+## In-game controls
+
+K'Os lets you leave a game and get back to the launcher without touching the screen.
+
+**RetroArch** — nothing to enable. Each time you open a game, K'Os writes these shortcuts into the
+RetroArch configuration it keeps for that system, and RetroArch handles them itself:
+
+| Combo | Action |
+| --- | --- |
+| **SELECT + START** | Quit the game (saving) and return to K'Os |
+| **SELECT + R1** | Save state |
+| **SELECT + L1** | Load state |
+| **SELECT + X** | RetroArch quick menu (aspect ratio, shaders, reset…) |
+
+If you keep your own RetroArch override for a games folder, K'Os leaves it alone and the shortcuts
+are not added there.
+
+**Standalone emulators** (DuckStation, AetherSX2, Dolphin, PPSSPP, Flycast…) cannot be configured
+from outside, so K'Os uses an Android accessibility service to see the combo while they are in front.
+It has to be turned on once:
+
+1. In K'Os open **START → In-game menu**. Android's accessibility screen opens.
+2. Turn on **K'Os** in the list and accept the warning.
+3. If Android says the setting is restricted (Android 13+ with APKs installed by hand), open the
+   K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.
+
+After that, **SELECT + START** in a game opens the K'Os menu (*Continue*, *Restart game*, *Exit to
+K'Os*); keep both buttons held about a second to exit directly.
+
+![In-game menu](docs/menu-juego.png)
+
+What the service does and does not do: it only watches SELECT and START and which app is in front.
+It never keeps a button press for itself, does not read the screen and sends nothing anywhere. You
+can turn it off whenever you like in Android's accessibility settings.
+
+Limits worth knowing: since Android 14 no ordinary app may close another one, so after *Exit* a
+standalone emulator stays suspended in the background until Android needs the memory or you open
+another game with it (up to Android 13 K'Os closes it). Save states and image options of standalone
+emulators are handled in their own menus.
+
 ## Installation
 
 1. Download the APK from [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
@@ -199,6 +240,7 @@ as soon as the service reports that the quota has been reached.
 | `Music.kt` | Music player |
 | `Update.kt` | Update check, download and install |
 | `Intro.kt` | Start-up animation |
+| `GameMenu.kt` | In-game menu and the service that sees SELECT + START |
 | `Status.kt` | Status bar |
 | `Strings.kt` | Interface translations |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |

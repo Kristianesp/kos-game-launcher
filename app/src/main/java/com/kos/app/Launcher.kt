@@ -55,6 +55,12 @@ private fun grantedDocumentUri(context: Context, docId: String): Uri? =
         }
         ?.let { DocumentsContract.buildDocumentUriUsingTree(it.uri, docId) }
 
+/** Paquete que se abre para ese emulador. */
+fun packageOf(context: Context, launch: Launch): String = when (launch) {
+    is Launch.RetroArch -> retroArchPackage(context)
+    is Launch.App -> launch.pkg
+}
+
 fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
     val intent = when (val launch = system.active) {
         is Launch.RetroArch -> Intent(Intent.ACTION_MAIN).apply {

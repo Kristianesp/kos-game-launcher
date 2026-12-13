@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Filas del panel: emulador (8), filtro (0) y encuadre (1) son del sistema; el resto, generales. */
-fun settingsRows(general: Boolean): List<Int> = if (general) (2..7).toList() + 9 else listOf(8, 0, 1)
+fun settingsRows(general: Boolean): List<Int> = if (general) (2..7).toList() + listOf(10, 9) else listOf(8, 0, 1)
 
 enum class Screen { Systems, Games, Music }
 
@@ -61,6 +61,9 @@ class UiState {
 
     /** Actualizaciones: versión instalada, la nueva si la hay y el texto de estado de la fila. */
     var version by mutableStateOf("")
+
+    /** El servicio que ve SELECT + START dentro de los juegos está activado. */
+    var gameKeys by mutableStateOf(false)
     var update by mutableStateOf<Release?>(null)
     var updateStatus by mutableStateOf("")
     var updating by mutableStateOf(false)
@@ -128,7 +131,7 @@ class MainActivity : ComponentActivity() {
             when (val result = launchGame(this, system, game)) {
                 is LaunchResult.Failed -> ui.message = result.message
                 is LaunchResult.NeedsFolder -> ui.message = S.WRONG_FOLDER.s
-                LaunchResult.Started -> Unit
+                LaunchResult.Started -> track(system, game)
             }
         }
     }
@@ -235,11 +238,47 @@ class MainActivity : ComponentActivity() {
         ui.launching = false
         // Sin el núcleo, RetroArch se queda en negro y no avisa; Android no deja mirar sus núcleos,
         // así que volver a los pocos segundos es la única pista de que no llegó a arrancar.
+        ui.gameKeys = gameKeysEnabled(this)
+        Session.launcherVisible = true
+        Session.inGame = false
+        closeGame()
         launchedCore?.let { core ->
             if (android.os.SystemClock.elapsedRealtime() - launchedAt < QUICK_EXIT_MS) ui.message = S.CORE_HINT.s(core)
         }
         launchedCore = null
     }
+
+    override fun onPause() {
+        Session.launcherVisible = false
+        super.onPause()
+    }
+
+    /** Tras salir con el menú del juego: cierra el emulador ya tapado y, si se pidió, reabre el juego. */
+    private fun closeGame() {
+        val pkg = Session.closing ?: return
+        val again = Session.relaunch
+        Session.closing = null
+        Session.relaunch = false
+        launchedCore = null
+        ignoreKeysUntil = android.os.SystemClock.uptimeMillis() + 600
+        lifecycleScope.launch {
+            val manager = getSystemService(android.app.ActivityManager::class.java)
+            // Hasta Android 13 se puede cerrar el emulador cuando ya no se ve; desde Android 14 el sistema
+            // ignora la petición y el emulador queda suspendido detrás hasta que haga falta su memoria.
+            // Si se reabre el juego, basta un intento: el arranque nuevo sustituye a la sesión anterior.
+            for (wait in if (again) listOf(500L, 500L) else listOf(400L, 600L, 1000L, 2000L, 3000L)) {
+                delay(wait)
+                if (Session.inGame) return@launch
+                runCatching { manager.killBackgroundProcesses(pkg) }
+            }
+            if (!again) return@launch
+            val def = Session.system ?: return@launch
+            val game = Session.game ?: return@launch
+            ui.systems.firstOrNull { it.def.id == def.id }?.let { play(it, game) }
+        }
+    }
+
+    private var ignoreKeysUntil = 0L
 
     private fun rescan() {
         ui.loading = true
@@ -267,6 +306,7 @@ class MainActivity : ComponentActivity() {
         val code = event.keyCode
         val ours = code in HANDLED
         if (!ours) return super.dispatchKeyEvent(event)
+        if (android.os.SystemClock.uptimeMillis() < ignoreKeysUntil) return true
         if (event.action == KeyEvent.ACTION_DOWN && onKey(code, event.repeatCount)) return true
         // El botón atrás en la pantalla principal sigue el comportamiento normal de Android.
         return if (code == KeyEvent.KEYCODE_BACK) super.dispatchKeyEvent(event) else true
@@ -337,6 +377,14 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    /** Apunta el juego abierto, para el menú que se abre encima con SELECT + START. */
+    private fun track(def: SystemDef, game: Game) {
+        Session.system = def
+        Session.game = game
+        Session.pkg = packageOf(applicationContext, def.active)
+        Session.inGame = true
+    }
+
     /** La carátula crece un instante antes de abrir el emulador. */
     private fun play(system: GameSystem, game: Game) {
         ui.launching = true
@@ -348,6 +396,7 @@ class MainActivity : ComponentActivity() {
                     ui.message = notice
                     launchedCore = (system.def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] ?: it.core }
                     launchedAt = android.os.SystemClock.elapsedRealtime()
+                    track(system.def, game)
                     ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
                     prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
@@ -432,6 +481,12 @@ class MainActivity : ComponentActivity() {
         val def = system.def
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
+            10 -> if (ui.gameKeys) {
+                ui.message = S.IN_GAME_READY.s
+            } else {
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
+            }
             0 -> {
                 val options = filtersFor(def)
                 if (options.size < 2) { ui.message = S.FILTERS_ELSEWHERE.s(def.name); return }
@@ -555,7 +610,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val QUICK_EXIT_MS = 30_000L
+        const val QUICK_EXIT_MS = 10_000L
         const val DAY_MS = 24 * 60 * 60 * 1000L
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(

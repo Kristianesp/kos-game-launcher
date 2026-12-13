@@ -76,11 +76,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val Ink = Color(0xFF0E1014)
-private val Paper = Color(0xFFEDEBE6)
-private val Muted = Color(0xFF9A9DA6)
+internal val Paper = Color(0xFFEDEBE6)
+internal val Muted = Color(0xFF9A9DA6)
 private val Display = FontFamily.SansSerif
 
-private fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Paper, align: TextAlign = TextAlign.Start) =
+internal fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Paper, align: TextAlign = TextAlign.Start) =
     TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = Display, textAlign = align)
 
 /**
@@ -165,7 +165,7 @@ private fun BoxScope.Toast(message: String) {
 }
 
 @Composable
-private fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolean = true) {
+internal fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolean = true) {
     if (!visible) {
         Spacer(modifier.height(18.dp))
         return
@@ -361,6 +361,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.BUTTON_LEGEND.s to if (ui.legend) S.SHOWN.s else S.HIDDEN.s,
         S.EMULATOR.s to def.active.label + if (ready) "" else "  (${S.NOT_INSTALLED.s})",
         S.UPDATE.s to ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" },
+        S.IN_GAME_MENU.s to if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s,
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(

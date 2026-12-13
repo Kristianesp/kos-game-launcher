@@ -1,6 +1,7 @@
 package com.kos.app
 
 import android.content.Context
+import android.view.KeyEvent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -79,6 +80,20 @@ private fun ours(file: File) = !file.exists() || file.useLines { it.firstOrNull(
  * archivos «por carpeta de contenido», que mandan sobre los del núcleo sin modificarlos.
  * Devuelve un aviso si no ha podido aplicarla.
  */
+/**
+ * Atajos que RetroArch atiende por sí mismo con el mando de Android (los números son códigos de
+ * tecla): SELECT + START cierra RetroArch guardando y vuelve a K'Os, SELECT + R1 guarda el estado,
+ * SELECT + L1 lo carga y SELECT + X abre el menú rápido de RetroArch.
+ */
+private fun hotkeys(): List<String> = listOf(
+    "input_enable_hotkey_btn = \"${KeyEvent.KEYCODE_BUTTON_SELECT}\"",
+    "input_save_state_btn = \"${KeyEvent.KEYCODE_BUTTON_R1}\"",
+    "input_load_state_btn = \"${KeyEvent.KEYCODE_BUTTON_L1}\"",
+    "input_menu_toggle_btn = \"${KeyEvent.KEYCODE_BUTTON_X}\"",
+    "input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"",
+    "quit_press_twice = \"false\"",
+)
+
 fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String, oled: Boolean = false): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
@@ -92,6 +107,7 @@ fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, fo
         config.mkdirs()
         ASSETS.mkdirs()
         val lines = mutableListOf(MARK, "input_overlay_enable = \"${frame == Frame.Bezel}\"")
+        lines += hotkeys()
         if (filter != Filter.None) {
             lines += "video_shader_enable = \"true\""
             lines += "video_smooth = \"false\""
