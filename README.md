@@ -1,117 +1,120 @@
 # K'Os Game Launcher
 
-**Español** · [English](README.en.md)
+**English** · [Español](README.es.md)
 
-**Tu colección de juegos retro, con sus carátulas, en una aplicación ligera pensada para jugar con mando.**
+**Your retro game collection, with its box art, in a lightweight app built to be used with a controller.**
 
-K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por sistema, descarga las
-carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
-lanzador de inicio: se instala y se abre como cualquier otra aplicación.
+K'Os is an Android app for handheld consoles: it sorts your games by system, downloads any missing
+covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
+you install it and open it like any other app.
 
-![Selector de sistemas](docs/sistemas-3.png)
+The interface is currently in Spanish.
 
-## Capturas
+![System selector](docs/sistemas-3.png)
 
-| Carrusel 3D | Fila |
+## Screenshots
+
+| 3D carousel | Row |
 | --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d-2.png) | ![Vista en fila](docs/juegos-fila-3.png) |
+| ![3D carousel with reflection](docs/juegos-3d-2.png) | ![Row view](docs/juegos-fila-3.png) |
 
-| Columna | Cubo |
+| Column | Cube |
 | --- | --- |
-| ![Vista en columna](docs/juegos-columna-3.png) | ![Vista en cubo](docs/juegos-cubo-3.png) |
+| ![Column view](docs/juegos-columna-3.png) | ![Cube view](docs/juegos-cubo-3.png) |
 
-| Ajustes por sistema | Reproductor de música |
+| Per-system settings | Music player |
 | --- | --- |
-| ![Panel de ajustes](docs/ajustes-3.png) | ![Reproductor de música](docs/musica.png) |
+| ![Settings panel](docs/ajustes-3.png) | ![Music player](docs/musica.png) |
 
-Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
+The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
-## Qué hace
+## Features
 
-- **Biblioteca automática.** Lee las carpetas `Roms/<sistema>` de la tarjeta SD y de la memoria
-  interna, con los nombres de carpeta de ES-DE. No hay nada que configurar.
-- **Tres vistas de juegos**: fila, columna y cubo giratorio. Favoritos y orden por nombre,
-  favoritos o jugados recientemente.
-- **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
-- **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
-- **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
-- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
-- **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
-- **Barra de estado** con hora, batería, wifi y bluetooth.
-- **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
-- **Ligera.** Menú a 60 fps y unos 60 MB de memoria en una Retroid Pocket Classic.
+- **Automatic library.** Reads the `Roms/<system>` folders on the SD card and internal storage,
+  using ES-DE folder names. Nothing to configure.
+- **Three game views**: row, column and rotating cube. Favourites, and sorting by name,
+  favourites or recently played.
+- **2D or 3D covers**: flat, or in a perspective carousel with reflection. Uses the covers you
+  already have (ES-DE, `.media` folders) and downloads the missing ones.
+- **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
+- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
+- **System cards** with text, logo, controller or console art, your choice.
+- **Background music player** with the songs in your `Music` folder.
+- **Status bar** with time, battery, Wi-Fi and Bluetooth.
+- **4:3 and widescreen displays.** The interface scales itself to any resolution.
+- **Lightweight.** 60 fps menu and about 60 MB of memory on a Retroid Pocket Classic.
 
-## Filtros de imagen
+## Image filters
 
-![Comparación de filtros](docs/filtros-2.png)
+![Filter comparison](docs/filtros-2.png)
 
-*El mismo fotograma capturado en la consola con cada filtro; abajo, un detalle ampliado.*
+*The same frame captured on the device with each filter (none, CRT, LCD); below, a magnified detail.*
 
-Los filtros son dos sombreadores propios, pequeños y de una sola pasada, pensados para no restar
-rendimiento en equipos modestos. Para cada sistema puedes elegir:
+The filters are two small, single-pass shaders written for this project, designed not to cost
+performance on modest hardware. For each system you can choose:
 
-| Filtro | Encuadre |
+| Filter | Framing |
 | --- | --- |
-| Ninguno | Original |
-| CRT: líneas de barrido y máscara de fósforo | Píxel perfecto (escala entera) |
-| LCD: rejilla de píxeles | Píxel perfecto con marco |
-| | Estirada a toda la pantalla |
+| None | Original |
+| CRT: scanlines and phosphor mask | Pixel perfect (integer scale) |
+| LCD: pixel grid | Pixel perfect with bezel |
+| | Stretched to full screen |
 
-Se guardan como configuración de RetroArch «por carpeta de contenido», con versión para OpenGL y
-para Vulkan. K'Os marca los archivos que escribe y **nunca toca una configuración que hayas hecho tú**.
+They are saved as RetroArch "content directory" configuration, with OpenGL and Vulkan versions.
+K'Os marks the files it writes and **never touches a configuration you made yourself**.
 
-## Sistemas
+## Systems
 
-| Fabricante | Sistemas |
+| Maker | Systems |
 | --- | --- |
 | Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo DS, GameCube, Wii |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
 | Sony | PlayStation, PlayStation 2 |
-| Otros | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
+| Others | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
 
-Los juegos se abren en **RetroArch** (con el núcleo adecuado para cada sistema), **DuckStation**,
-**AetherSX2** o **Dolphin**. Los emuladores se instalan aparte.
+Games open in **RetroArch** (with the right core for each system), **DuckStation**, **AetherSX2**
+or **Dolphin**. Emulators are installed separately.
 
-## Controles
+## Controls
 
-| Botón | Sistemas | Juegos |
+| Button | Systems | Games |
 | --- | --- | --- |
-| **A** | Abrir sistema | Jugar |
-| **B** | — | Atrás |
-| **X** | Volver a buscar juegos | Descargar carátulas |
-| **Y** | Ajustes | Cambiar de vista |
-| **L1 / R1** | Saltar 3 | Saltar 10 |
-| **SELECT** | Música | Favorito |
-| **START** | — | Cambiar orden |
+| **A** | Open system | Play |
+| **B** | — | Back |
+| **X** | Rescan games | Download covers |
+| **Y** | Settings | Change view |
+| **L1 / R1** | Jump 3 | Jump 10 |
+| **SELECT** | Music | Favourite |
+| **START** | — | Change sorting |
 
-## Instalación
+## Installation
 
-1. Descarga el APK desde [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
-   (o compílalo, ver abajo) e instálalo en el dispositivo.
-2. Al abrirlo, concede el acceso a los archivos para que pueda leer tus juegos.
-3. Coloca los juegos en `Roms/<sistema>` con los nombres de carpeta de ES-DE (`gb`, `snes`, `psx`…).
+1. Download the APK from [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
+   (or build it, see below) and install it on the device.
+2. On first launch, grant file access so it can read your games.
+3. Put your games in `Roms/<system>` using ES-DE folder names (`gb`, `snes`, `psx`…).
 
-### Compilar
+### Building
 
-Hace falta el SDK de Android y un JDK 17.
+You need the Android SDK and JDK 17.
 
 ```
 ./gradlew assembleRelease
 ```
 
-El APK queda en `app/build/outputs/apk/release/`. Se firma con la clave de depuración del equipo:
-sirve para instalarlo a mano, no para publicarlo en una tienda.
+The APK is written to `app/build/outputs/apk/release/`. It is signed with the machine's debug key:
+fine for sideloading, not for publishing on a store.
 
-## Carátulas y ScreenScraper
+## Covers and ScreenScraper
 
-Con **X** en la lista de juegos, K'Os busca las carátulas que falten:
+Press **X** in the game list and K'Os looks for the missing covers:
 
-1. Primero en los repositorios de miniaturas de [libretro](https://github.com/libretro-thumbnails),
-   sin necesidad de cuenta.
-2. Después, para las que sigan faltando, en [ScreenScraper](https://www.screenscraper.fr), si has
-   configurado tu cuenta.
+1. First in the [libretro](https://github.com/libretro-thumbnails) thumbnail repositories,
+   no account needed.
+2. Then, for the ones still missing, on [ScreenScraper](https://www.screenscraper.fr), if you
+   have set up your account.
 
-Para ScreenScraper, crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo:
+For ScreenScraper, create the file `Android/data/com.kos.app/files/screenscraper.properties` on the device:
 
 ```
 devid=...
@@ -120,43 +123,43 @@ ssid=...
 sspassword=...
 ```
 
-`devid` y `devpassword` son las credenciales de desarrollador que ScreenScraper concede a cada
-programa; `ssid` y `sspassword`, las de tu cuenta. **Este repositorio no incluye ninguna
-credencial.** Las consultas se hacen de una en una, solo para los juegos sin carátula, y la
-aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota.
+`devid` and `devpassword` are the developer credentials ScreenScraper grants to each program;
+`ssid` and `sspassword` are those of your own account. **This repository contains no
+credentials.** Requests are made one at a time, only for games without a cover, and the app stops
+as soon as the service reports that the quota has been reached.
 
-## Cómo está hecha
+## How it is built
 
-- Kotlin y Jetpack Compose, una sola actividad, sin servicios en segundo plano.
-- Sin publicidad, sin telemetría y sin cuentas: solo se conecta a internet cuando pides descargar
-  carátulas o imágenes de sistemas.
-- Unas 2.100 líneas de código en `app/src/main/java/com/kos/app/`:
+- Kotlin and Jetpack Compose, a single activity, no background services.
+- No ads, no telemetry and no accounts: it only goes online when you ask it to download covers
+  or system images.
+- About 2,100 lines of code in `app/src/main/java/com/kos/app/`:
 
-| Archivo | Contenido |
+| File | Contents |
 | --- | --- |
-| `Library.kt` | Sistemas admitidos y lectura de la biblioteca |
-| `Launcher.kt` | Apertura de juegos en cada emulador |
-| `Scraper.kt`, `ScreenScraper.kt` | Descarga de carátulas |
-| `Looks.kt` | Filtros, marcos y encuadre para RetroArch |
-| `Logos.kt` | Imágenes de las tarjetas de sistema |
-| `Music.kt` | Reproductor de música |
-| `Status.kt` | Barra de estado |
-| `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
+| `Library.kt` | Supported systems and library scanning |
+| `Launcher.kt` | Opening games in each emulator |
+| `Scraper.kt`, `ScreenScraper.kt` | Cover downloads |
+| `Looks.kt` | Filters, bezels and framing for RetroArch |
+| `Logos.kt` | System card images |
+| `Music.kt` | Music player |
+| `Status.kt` | Status bar |
+| `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
 
-## Inspiración
+## Inspiration
 
-La idea de un explorador de juegos sencillo, con carátulas grandes y manejo con mando, está
-inspirada en [TortOS](https://tortos.games/). K'Os es un proyecto independiente, escrito desde cero,
-que no comparte código ni recursos con él.
+The idea of a simple game browser with large covers and controller navigation is inspired by
+[TortOS](https://tortos.games/). K'Os is an independent project, written from scratch, and shares
+no code or assets with it.
 
-## Contenido de terceros
+## Third-party content
 
-El código es propio y la aplicación no incluye juegos, BIOS, carátulas, logos
-ni imágenes de consolas: la aplicación los lee de tu dispositivo o los descarga, cuando tú lo pides,
-de estas fuentes, cada una con su propia licencia:
+The code is original and the app ships no games, BIOS files, covers, logos or console images: it
+reads them from your device or downloads them, when you ask, from these sources, each under its
+own licence:
 
-- Carátulas: [libretro-thumbnails](https://github.com/libretro-thumbnails) y [ScreenScraper](https://www.screenscraper.fr).
-- Logos y mandos: tema [Carbon](https://github.com/RetroPie/es-theme-carbon) de RetroPie y una réplica del tema Slate de ES-DE.
-- Consolas: [temas de Recalbox](https://github.com/recalbox/recalbox-themes) y tema [Carbon](https://github.com/fabricecaruso/es-theme-carbon) de Batocera.
+- Covers: [libretro-thumbnails](https://github.com/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
+- Logos and controllers: RetroPie's [Carbon](https://github.com/RetroPie/es-theme-carbon) theme and a mirror of the ES-DE Slate theme.
+- Consoles: [Recalbox themes](https://github.com/recalbox/recalbox-themes) and Batocera's [Carbon](https://github.com/fabricecaruso/es-theme-carbon) theme.
 
-Los nombres de consolas y emuladores son marcas de sus propietarios y se usan solo para identificar los sistemas.
+Console and emulator names are trademarks of their owners and are used only to identify the systems.
