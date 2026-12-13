@@ -1,13 +1,12 @@
 # K'Os Game Launcher
 
+**Español** · [English](README.en.md)
+
 **Tu colección de juegos retro, con sus carátulas, en una aplicación ligera pensada para jugar con mando.**
 
 K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por sistema, descarga las
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
-
-> *K'Os is a lightweight, controller-first Android front-end for retro handhelds: box-art browser,
-> cover scraper, CRT/LCD filters and a background music player. Free, personal, non-commercial project.*
 
 ![Selector de sistemas](docs/sistemas-3.png)
 
@@ -87,7 +86,8 @@ Los juegos se abren en **RetroArch** (con el núcleo adecuado para cada sistema)
 
 ## Instalación
 
-1. Compila el APK (ver abajo) e instálalo en el dispositivo.
+1. Descarga el APK desde [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
+   (o compílalo, ver abajo) e instálalo en el dispositivo.
 2. Al abrirlo, concede el acceso a los archivos para que pueda leer tus juegos.
 3. Coloca los juegos en `Roms/<sistema>` con los nombres de carpeta de ES-DE (`gb`, `snes`, `psx`…).
 
