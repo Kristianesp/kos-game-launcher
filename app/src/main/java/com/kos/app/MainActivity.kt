@@ -242,6 +242,7 @@ class MainActivity : ComponentActivity() {
         Session.launcherVisible = true
         if (Session.inGame && Session.closing == null && Session.system?.active is Launch.RetroArch) Session.suspended = true
         Session.inGame = false
+        if (!Session.resume) lifecycleScope.launch(Dispatchers.IO) { cleanKeptState(applicationContext) }
         closeGame()
         launchedCore?.let { core ->
             if (android.os.SystemClock.elapsedRealtime() - launchedAt < QUICK_EXIT_MS) ui.message = S.CORE_HINT.s(core)
@@ -407,6 +408,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             delay(170)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
+            Session.resume = false
             when (val result = launchGame(this@MainActivity, system.def, game)) {
                 LaunchResult.Started -> {
                     ui.message = notice
@@ -444,7 +446,9 @@ class MainActivity : ComponentActivity() {
     /** La configuración va por carpeta de juegos, así que se escribe para la del juego que se abre. */
     private fun applyLook(system: GameSystem, game: Game): String? {
         val folder = game.file.parentFile?.name ?: return null
-        return applyLook(applicationContext, system.def, filterOf(system.def), frameOf(system.def), folder, ui.oled, nativeExit = !gameKeysEnabled(this))
+        Session.filter = filterOf(system.def)
+        Session.frame = frameOf(system.def)
+        return applyLook(applicationContext, system.def, Session.filter, Session.frame, folder, ui.oled, nativeExit = !gameKeysEnabled(this), resume = Session.resume)
     }
 
     private fun <T> step(options: List<T>, current: T, delta: Int): T =

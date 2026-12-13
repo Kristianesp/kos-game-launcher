@@ -136,8 +136,11 @@ En el reproductor de música: **A** reproducir/pausa, **← →** anterior/sigui
 **SELECT + START** dentro de un juego abre el menú de K'Os encima, con el juego en pausa:
 
 - **Continuar** — vuelve al juego (también con B).
-- **Filtro** y **Encuadre** — en los sistemas de RetroArch; se aplican con *Aplicar y reiniciar*.
-- **Reiniciar juego** — lo cierra y lo vuelve a abrir.
+- **Guardar estado** y **Cargar estado** — en RetroArch, sobre la ranura de guardado rápido.
+- **Filtro** y **Encuadre** — en los sistemas de RetroArch. Se aplican al momento al volver al
+  juego, sin reiniciarlo. Poner o quitar el marco (y el encuadre en arcade) necesita reabrir
+  RetroArch: ahí aparece *Aplicar cambios*, que lo reabre en el mismo punto en un par de segundos.
+- **Reiniciar juego** — lo cierra y lo vuelve a abrir desde el principio.
 - **Salir a K'Os** — cierra el juego y vuelve al lanzador.
 
 Mantén los dos botones alrededor de un segundo para salir directamente sin pasar por el menú.
@@ -156,8 +159,9 @@ sola. Si has descargado K'Os, hazlo una vez:
    abre la *Información de la aplicación* de K'Os, pulsa **⋮ → Permitir ajustes restringidos** y
    repite el paso 2.
 
-Qué hace y qué no hace el servicio: solo vigila SELECT y START y qué aplicación está delante. Nunca
-se queda con la pulsación, no lee la pantalla y no envía nada a ningún sitio. Puedes desactivarlo
+Qué hace y qué no hace el servicio: vigila SELECT y START y qué aplicación está delante, y toca dos
+puntos invisibles en las esquinas de RetroArch cuando eliges guardar, cargar o cambiar la imagen. Nunca se
+queda con la pulsación, no lee la pantalla y no envía nada a ningún sitio. Puedes desactivarlo
 cuando quieras en los ajustes de accesibilidad de Android.
 
 **Si no lo activas**, el menú no existe: en RetroArch, SELECT + START cierra el juego directamente
@@ -177,6 +181,23 @@ para ese sistema; funcionan con el servicio activado o sin él:
 La partida guardada del propio juego se vuelca a disco cada pocos segundos, así que salir desde el
 menú no pierde nada. Si tienes tu propio override de RetroArch para una carpeta de juegos, K'Os no
 lo toca y ahí no se añaden los atajos.
+
+### Cómo funciona guardar, cargar y aplicar
+
+Android no deja a una app pulsar botones en otra, y RetroArch para Android no admite órdenes desde
+fuera. Lo que sí puede hacer un servicio de accesibilidad es tocar la pantalla, así que K'Os le
+carga a RetroArch una capa táctil invisible con tres zonas diminutas en las esquinas (guardar
+arriba a la izquierda, cargar arriba a la derecha, recargar la imagen abajo a la izquierda) y las
+toca por ti. Si tocas justo ahí con el dedo harás lo mismo.
+
+El filtro y el encuadre son un shader: K'Os escribe el nuevo y le pide a RetroArch que lo cargue,
+por eso cambian en vivo. En los sistemas con resolución conocida es el propio shader quien encaja
+la imagen en la pantalla; cuesta muy poco (en SNES, la GPU de una Retroid Pocket Classic pasa de un
+9 % sin filtro a un 12 % con LCD y un 17 % con CRT).
+
+*Aplicar cambios* guarda la partida en un estado aparte, reabre RetroArch con la imagen nueva y la
+carga sola; tu guardado rápido queda como estaba. Necesita que RetroArch guarde sus estados en su
+carpeta habitual (`RetroArch/states`); si no, el juego se reinicia desde el principio.
 
 ### Límites que conviene saber
 

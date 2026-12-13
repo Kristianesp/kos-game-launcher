@@ -136,8 +136,12 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
 **SELECT + START** in a game opens the K'Os menu on top of it, with the game paused:
 
 - **Continue** — back to the game (B does the same).
-- **Filter** and **Framing** — on RetroArch systems; applied with *Apply and restart*.
-- **Restart game** — closes it and opens it again.
+- **Save state** and **Load state** — in RetroArch, on the quick-save slot.
+- **Filter** and **Framing** — on RetroArch systems. They take effect at once when you return to
+  the game, without restarting it. Adding or removing the bezel (and framing on arcade) needs
+  RetroArch reopened: *Apply changes* shows up then and reopens it at the same point in a couple of
+  seconds.
+- **Restart game** — closes it and opens it again from the beginning.
 - **Exit to K'Os** — closes the game and returns to the launcher.
 
 Keep both buttons held about a second to exit directly, skipping the menu.
@@ -155,8 +159,9 @@ itself. If you downloaded K'Os, do this once:
 3. If Android says the setting is restricted (Android 13+ with APKs installed by hand), open the
    K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.
 
-What the service does and does not do: it only watches SELECT and START and which app is in front.
-It never keeps a button press for itself, does not read the screen and sends nothing anywhere. You
+What the service does and does not do: it watches SELECT and START and which app is in front, and
+taps invisible spots in RetroArch's corners when you choose to save, load or change the picture. It never keeps
+a button press for itself, does not read the screen and sends nothing anywhere. You
 can turn it off whenever you like in Android's accessibility settings.
 
 **If you do not turn it on**, there is no menu: in RetroArch, SELECT + START quits the game directly
@@ -176,6 +181,23 @@ that system; they work with or without the service:
 The game's own save is flushed to disk every few seconds, so exiting from the menu loses nothing. If
 you keep your own RetroArch override for a games folder, K'Os leaves it alone and the shortcuts are
 not added there.
+
+### How save, load and apply work
+
+Android does not let an app press buttons in another one, and RetroArch for Android takes no
+commands from outside. What an accessibility service can do is touch the screen, so K'Os gives
+RetroArch an invisible touch layer with three tiny zones in the corners (save top left, load top
+right, reload the picture bottom left) and taps them for you. Touching exactly there with a finger
+does the same.
+
+Filter and framing are a shader: K'Os writes the new one and asks RetroArch to load it, which is
+why they change live. On systems with a known resolution the shader itself fits the picture to the
+screen; it costs very little (on SNES, the GPU of a Retroid Pocket Classic goes from 9 % with no
+filter to 12 % with LCD and 17 % with CRT).
+
+*Apply changes* saves the game to a separate state, reopens RetroArch with the new picture and
+loads it by itself; your quick save is left as it was. It needs RetroArch to keep its states in the
+usual folder (`RetroArch/states`); otherwise the game restarts from the beginning.
 
 ### Limits worth knowing
 

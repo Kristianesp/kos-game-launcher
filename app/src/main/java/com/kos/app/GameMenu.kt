@@ -3,7 +3,18 @@ package com.kos.app
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.Context
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Path
+import android.graphics.Point
+import android.os.Environment
+import android.view.WindowManager
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -64,6 +75,18 @@ object Session {
 
     /** Se volvió al lanzador sin cerrar RetroArch, que puede seguir abierto detrás con su juego. */
     var suspended = false
+
+    var service: GameKeys? = null
+
+    /** Imagen con la que está corriendo el juego, para saber qué ha cambiado en el menú. */
+    var filter = Filter.None
+    var frame = Frame.Original
+
+    /** Se está guardando la partida para reiniciar: el combo no debe abrir otro menú. */
+    var busy = false
+
+    /** El próximo arranque debe cargar el estado automático que dejó [keepState]. */
+    var resume = false
 }
 
 fun gameKeysEnabled(context: Context): Boolean =
@@ -90,6 +113,91 @@ fun exitGame(context: Context, relaunch: Boolean = false) {
     }, RETROARCH_FRONT_MS)
 }
 
+private val scope = MainScope()
+private val STATES get() = File(Environment.getExternalStorageDirectory(), "RetroArch/states")
+
+/** Dónde puede guardar RetroArch el estado del juego: en su carpeta de estados o en la del núcleo. */
+private fun stateFiles(game: Game): List<File> {
+    val name = game.file.nameWithoutExtension + ".state"
+    return listOf(File(STATES, name)) + STATES.listFiles { file -> file.isDirectory }.orEmpty().map { File(it, name) }
+}
+
+private fun stamp(file: File) = file.lastModified() to file.length()
+
+/** Toca una zona de la capa invisible de RetroArch, una vez quitado el menú de encima. */
+private fun touch(spot: Pair<Float, Float>) {
+    Session.menu?.finish()
+    Handler(Looper.getMainLooper()).postDelayed({ Session.service?.tap(spot) }, RETROARCH_FRONT_MS)
+}
+
+/**
+ * Guarda la partida para que sobreviva al reinicio: pide a RetroArch un guardado rápido, lo pasa a
+ * su estado «automático» (el que carga solo al abrir) y deja la ranura del jugador como estaba.
+ * Devuelve el archivo automático, o null si RetroArch no llegó a guardar.
+ */
+private suspend fun keepState(game: Game, service: GameKeys): File? = withContext(Dispatchers.IO) {
+    val files = stateFiles(game)
+    val before = files.associateWith(::stamp)
+    val backups = files.filter { it.exists() }.associateWith { File(it.path + BACKUP) }
+    try {
+        backups.forEach { (file, backup) -> file.copyTo(backup, overwrite = true) }
+        withContext(Dispatchers.Main) { Session.menu?.finish() }
+        delay(RETROARCH_FRONT_MS)
+        service.tap(TOUCH_SAVE)
+        var saved: File? = null
+        for (attempt in 1..30) {
+            delay(100)
+            saved = files.firstOrNull { it.length() > 0 && stamp(it) != before[it] } ?: continue
+            break
+        }
+        val state = saved ?: return@withContext null
+        // Se espera a que RetroArch termine de escribirlo.
+        var size = -1L
+        while (size != state.length()) { size = state.length(); delay(120) }
+        val auto = File(state.path + ".auto")
+        if (auto.exists()) auto.copyTo(File(auto.path + BACKUP), overwrite = true)
+        state.copyTo(auto, overwrite = true)
+        backups[state]?.copyTo(state, overwrite = true) ?: state.delete()
+        auto
+    } finally {
+        backups.values.forEach { it.delete() }
+    }
+}
+
+/** Retira el estado automático de [keepState] si sigue siendo el nuestro y repone el que hubiera. */
+fun cleanKeptState(context: Context) {
+    val prefs = context.getSharedPreferences("kos", Context.MODE_PRIVATE)
+    val saved = prefs.getString("kept_state", null)?.split('|') ?: return
+    prefs.edit().remove("kept_state").apply()
+    runCatching {
+        val auto = File(saved[0])
+        val backup = File(auto.path + BACKUP)
+        if (auto.exists() && auto.lastModified().toString() == saved[1]) auto.delete()
+        if (backup.exists() && !auto.exists()) backup.renameTo(auto) else backup.delete()
+    }
+}
+
+/** Reabre el juego con la imagen nueva; en RetroArch, donde estaba, si se pudo guardar la partida. */
+fun applyChanges(context: Context) {
+    val game = Session.game
+    val service = Session.service
+    if (Session.system?.active !is Launch.RetroArch || game == null || service == null) return exitGame(context, relaunch = true)
+    if (Session.busy || Session.closing != null) return
+    Session.busy = true
+    val app = context.applicationContext
+    scope.launch {
+        // Si queda un estado automático nuestro de un cambio anterior, no debe tomarse por uno del jugador.
+        withContext(Dispatchers.IO) { cleanKeptState(app) }
+        val auto = runCatching { keepState(game, service) }.getOrNull()
+        if (auto != null) {
+            app.getSharedPreferences("kos", Context.MODE_PRIVATE).edit().putString("kept_state", "${auto.path}|${auto.lastModified()}").apply()
+            Session.resume = true
+        }
+        Session.busy = false
+        exitGame(app, relaunch = true)
+    }
+}
+
 /**
  * Servicio de accesibilidad: es la única forma de que una app normal vea los botones mientras un
  * emulador independiente está delante. Solo mira SELECT y START, nunca se queda con la pulsación y no lee la pantalla.
@@ -106,6 +214,27 @@ class GameKeys : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    override fun onServiceConnected() {
+        Session.service = this
+    }
+
+    override fun onDestroy() {
+        if (Session.service === this) Session.service = null
+        super.onDestroy()
+    }
+
+    /** Toque en un punto dado en fracción de pantalla; solo se usa sobre la capa invisible de RetroArch. */
+    fun tap(spot: Pair<Float, Float>): Boolean {
+        val size = Point()
+        @Suppress("DEPRECATION")
+        getSystemService(WindowManager::class.java).defaultDisplay.getRealSize(size)
+        val x = size.x * spot.first
+        val y = size.y * spot.second
+        val path = Path().apply { moveTo(x, y); lineTo(x, y) }
+        val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, TAP_MS)).build()
+        return dispatchGesture(gesture, null, null)
+    }
+
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (code != KeyEvent.KEYCODE_BUTTON_SELECT && code != KeyEvent.KEYCODE_BUTTON_START) return false
@@ -121,7 +250,7 @@ class GameKeys : AccessibilityService() {
     private fun combo() {
         val pkg = Session.pkg ?: return
         val front = Session.foreground
-        if (!Session.inGame || Session.launcherVisible || Session.menu != null || Session.closing != null) return
+        if (!Session.inGame || Session.launcherVisible || Session.menu != null || Session.closing != null || Session.busy) return
         if (front != null && front != pkg && front != packageName) return
         startActivity(Intent(this, MenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         handler.postDelayed({ if (held.size == 2 && Session.inGame && !Session.launcherVisible) exitGame(this) }, HOLD_TO_EXIT_MS)
@@ -129,13 +258,15 @@ class GameKeys : AccessibilityService() {
 
     private companion object {
         const val HOLD_TO_EXIT_MS = 1200L
+        const val TAP_MS = 80L
     }
 }
 
 private const val RETROARCH_FRONT_MS = 400L
 private const val RETROARCH_QUIT_MS = 500L
+private const val BACKUP = ".kos"
 
-private enum class MenuRow { Continue, Filter, Framing, Restart, Exit }
+private enum class MenuRow { Continue, Save, Load, Filter, Framing, Restart, Exit }
 
 /** Menú translúcido sobre el juego. Al abrirse, el emulador queda en pausa por perder el foco. */
 class MenuActivity : ComponentActivity() {
@@ -144,7 +275,10 @@ class MenuActivity : ComponentActivity() {
     private var selected by mutableStateOf(0)
     private var filter by mutableStateOf(Filter.None)
     private var frame by mutableStateOf(Frame.Original)
-    private var changed by mutableStateOf(false)
+
+    /** La imagen elegida no es la que está en pantalla; [live] si se puede cambiar sin reabrir el juego. */
+    private val changed get() = filter != Session.filter || frame != Session.frame
+    private val live get() = Session.service != null && Session.system?.let { canLive(it, frame, Session.frame) } == true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,8 +292,11 @@ class MenuActivity : ComponentActivity() {
         if (def != null && Session.game != null) {
             filter = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }.takeIf { it in filtersFor(def) } ?: Filter.None
             frame = Frame.entries.getOrElse(prefs.getInt("frame_${def.id}", 0)) { Frame.Original }.takeIf { it in framesFor(def) } ?: Frame.Original
+            val states = def.active is Launch.RetroArch && Session.service != null
             rows = listOfNotNull(
                 MenuRow.Continue,
+                MenuRow.Save.takeIf { states },
+                MenuRow.Load.takeIf { states },
                 MenuRow.Filter.takeIf { filtersFor(def).size > 1 },
                 MenuRow.Framing.takeIf { framesFor(def).size > 1 },
                 MenuRow.Restart,
@@ -207,9 +344,11 @@ class MenuActivity : ComponentActivity() {
                 ) {
                     val name = when (row) {
                         MenuRow.Continue -> S.MENU_CONTINUE.s
+                        MenuRow.Save -> S.MENU_SAVE.s
+                        MenuRow.Load -> S.MENU_LOAD.s
                         MenuRow.Filter -> S.FILTER.s
                         MenuRow.Framing -> S.FRAMING.s
-                        MenuRow.Restart -> if (changed) S.MENU_APPLY.s else S.MENU_RESTART.s
+                        MenuRow.Restart -> if (changed && !live) S.MENU_APPLY.s else S.MENU_RESTART.s
                         MenuRow.Exit -> S.MENU_EXIT.s
                     }
                     BasicText(name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
@@ -218,7 +357,7 @@ class MenuActivity : ComponentActivity() {
             }
             if (changed) {
                 Spacer(Modifier.height(8.dp))
-                BasicText(S.MENU_CHANGES.s, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
+                BasicText((if (live) S.MENU_LIVE else S.MENU_CHANGES).s, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
             }
             Spacer(Modifier.height(18.dp))
             if (Session.system?.active is Launch.RetroArch) Hints(S.HINTS_STATES.s)
@@ -241,14 +380,28 @@ class MenuActivity : ComponentActivity() {
             }
             else -> return
         }
-        changed = true
+    }
+
+    /** Vuelve al juego; si la imagen cambió y se puede, RetroArch la carga al momento. */
+    private fun back() {
+        val def = Session.system
+        val folder = Session.game?.file?.parentFile?.name
+        if (changed && live && def != null && folder != null && prepareLive(this, def, filter, frame, folder)) {
+            Session.filter = filter
+            Session.frame = frame
+            touch(TOUCH_SHADER)
+        } else {
+            finish()
+        }
     }
 
     private fun accept() {
         when (rows[selected]) {
-            MenuRow.Continue -> finish()
+            MenuRow.Continue -> back()
             MenuRow.Filter, MenuRow.Framing -> change(1)
-            MenuRow.Restart -> exitGame(this, relaunch = true)
+            MenuRow.Save -> touch(TOUCH_SAVE)
+            MenuRow.Load -> touch(TOUCH_LOAD)
+            MenuRow.Restart -> if (changed && !live) applyChanges(this) else exitGame(this, relaunch = true)
             MenuRow.Exit -> exitGame(this)
         }
     }
@@ -263,7 +416,7 @@ class MenuActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (event.repeatCount == 0) change(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (event.repeatCount == 0) change(1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (event.repeatCount == 0) accept()
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (event.repeatCount == 0) finish()
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (event.repeatCount == 0) back()
         }
         return true
     }

@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Point
+import android.graphics.PointF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
@@ -95,7 +96,82 @@ private fun hotkeys(nativeExit: Boolean): List<String> = listOf(
     "autosave_interval = \"3\"",
 ) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"", "quit_press_twice = \"false\"") else emptyList()
 
-fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String, oled: Boolean = false, nativeExit: Boolean = false): String? {
+/** Centro, en fracción de pantalla, de las zonas táctiles: guardar estado, cargarlo y cargar el siguiente shader. */
+val TOUCH_SAVE = 0.02f to 0.02f
+val TOUCH_LOAD = 0.98f to 0.02f
+val TOUCH_SHADER = 0.02f to 0.98f
+
+/**
+ * Zonas táctiles invisibles en las esquinas. Android no deja enviar botones a otra app, pero el
+ * servicio de accesibilidad sí puede tocar la pantalla: así el menú de K'Os guarda y carga el
+ * estado y cambia la imagen en vivo. Son diminutas para que no se pulsen sin querer.
+ */
+private fun touchZones(): String = "overlay0_full_screen = true\noverlay0_normalized = true\noverlay0_descs = 3\n" +
+    "overlay0_desc0 = \"save_state,${TOUCH_SAVE.first},${TOUCH_SAVE.second},rect,0.012,0.012\"\n" +
+    "overlay0_desc1 = \"load_state,${TOUCH_LOAD.first},${TOUCH_LOAD.second},rect,0.012,0.012\"\n" +
+    "overlay0_desc2 = \"shader_next,${TOUCH_SHADER.first},${TOUCH_SHADER.second},rect,0.012,0.012\"\n"
+
+/** Carpeta con los presets que RetroArch carga en vivo con su acción «siguiente shader». */
+private val LIVE get() = File(ASSETS, "live")
+
+/**
+ * Parte de la pantalla, centrada, que ocupa la imagen con ese encuadre. Cuando K'Os conoce la
+ * geometría del sistema, RetroArch dibuja a pantalla completa y es el shader quien encaja la
+ * imagen: así el encuadre se cambia en vivo igual que el filtro. null si lo decide RetroArch.
+ */
+private fun fraction(context: Context, def: SystemDef, frame: Frame): PointF? {
+    val geometry = GEOMETRY[def.id] ?: return null
+    if (frame == Frame.Stretch) return PointF(1f, 1f)
+    val screen = screenSize(context)
+    val view = if (frame == Frame.Original) fit(geometry, screen) else viewport(geometry, screen)
+    return PointF(view.width() / screen.x, view.height() / screen.y)
+}
+
+/** Mayor rectángulo centrado con la proporción original del sistema. */
+private fun fit(geometry: Geometry, screen: Point): RectF {
+    val aspect = geometry.aspect ?: (geometry.width.toFloat() / geometry.lines)
+    val width = min(screen.x.toFloat(), screen.y * aspect)
+    val height = width / aspect
+    return RectF((screen.x - width) / 2f, (screen.y - height) / 2f, (screen.x + width) / 2f, (screen.y + height) / 2f)
+}
+
+/** Escribe en [targets] (por lenguaje de shader) el preset con ese filtro y ese encuadre. */
+private fun writePresets(targets: Map<String, File>, filter: Filter, fraction: PointF?) {
+    val part = fraction ?: PointF(1f, 1f)
+    val tag = "${filter.name.lowercase()}-${(part.x * 10000).roundToInt()}x${(part.y * 10000).roundToInt()}"
+    for ((language, preset) in targets) {
+        val source = File(ASSETS, "$tag.$language")
+        source.writeText(shaderSource(filter, language, part))
+        // Sin filtro no se fija el suavizado: manda el que tenga el usuario en RetroArch.
+        val smooth = if (filter == Filter.None) "" else "filter_linear0 = \"${filter == Filter.Crt}\"\n"
+        preset.writeText("$MARK\nshaders = \"1\"\nshader0 = \"${source.path}\"\n${smooth}scale_type0 = \"viewport\"\n")
+    }
+}
+
+/** Si pasar de [before] a [frame] se puede hacer en vivo; el marco es una capa que RetroArch solo carga al abrir. */
+fun canLive(def: SystemDef, frame: Frame, before: Frame): Boolean =
+    folderOf(def) != null && (frame == before || (def.id in GEOMETRY && frame != Frame.Bezel && before != Frame.Bezel))
+
+/**
+ * Deja el aspecto pedido en los presets en vivo; después basta tocar [TOUCH_SHADER] para que
+ * RetroArch lo cargue. Todos los presets de la carpeta llevan lo mismo, así que da igual por cuál
+ * vaya. Devuelve false si no se pudo escribir o la configuración de esa carpeta no es de K'Os.
+ */
+fun prepareLive(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String): Boolean = runCatching {
+    val override = File(RETROARCH, "config/${folderOf(def) ?: return false}/$folder.cfg")
+    if (!override.exists() || !ours(override)) return false
+    LIVE.mkdirs()
+    for (name in listOf("a", "b")) {
+        writePresets(listOf("glsl", "slang").associateWith { File(LIVE, "$name.${it}p") }, filter, fraction(context, def, frame))
+    }
+    true
+}.getOrDefault(false)
+
+/** [resume]: al abrir, RetroArch carga el estado automático que K'Os dejó al reiniciar el juego. */
+fun applyLook(
+    context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String,
+    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false,
+): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
     // Un preset por controlador de vídeo: RetroArch carga .glslp con OpenGL y .slangp con Vulkan.
@@ -107,65 +183,50 @@ fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, fo
     return runCatching {
         config.mkdirs()
         ASSETS.mkdirs()
-        val lines = mutableListOf(MARK, "input_overlay_enable = \"${frame == Frame.Bezel}\"")
+        val lines = mutableListOf(MARK, "input_overlay_enable = \"true\"")
         lines += hotkeys(nativeExit)
-        if (filter != Filter.None) {
-            lines += "video_shader_enable = \"true\""
-            lines += "video_smooth = \"false\""
-        }
-        val geometry = GEOMETRY[def.id]
+        if (resume) lines += "savestate_auto_load = \"true\""
+        lines += "video_shader_dir = \"${LIVE.path}\""
+        var overlay = File(ASSETS, "touch.cfg")
+        var opacity = "0.000000"
+        overlay.writeText("overlays = 1\n" + touchZones())
+        val part = fraction(context, def, frame)
+        val shaded = filter != Filter.None || part != null
+        if (shaded) lines += "video_shader_enable = \"true\""
         when {
-            frame == Frame.Original -> Unit
+            part != null -> {
+                // Pantalla completa: la imagen la encaja el shader.
+                lines += "video_scale_integer = \"false\""
+                lines += "aspect_ratio_index = \"$ASPECT_FULL\""
+                if (frame == Frame.Bezel) {
+                    val screen = screenSize(context)
+                    val name = "${def.id}-${filter.shader ?: "plain"}" + if (oled) "-oled" else ""
+                    val image = File(ASSETS, "$name.png")
+                    drawBezel(def, filter, screen, viewport(GEOMETRY.getValue(def.id), screen), image, oled)
+                    overlay = File(ASSETS, "$name.cfg")
+                    opacity = "1.000000"
+                    overlay.writeText("overlays = 1\noverlay0_overlay = \"${image.name}\"\n" + touchZones())
+                }
+            }
             frame == Frame.Stretch -> {
                 lines += "video_scale_integer = \"false\""
                 lines += "aspect_ratio_index = \"$ASPECT_FULL\""
             }
-            geometry == null -> lines += "video_scale_integer = \"true\""
-            else -> {
-                val screen = screenSize(context)
-                val view = viewport(geometry, screen)
-                lines += "video_scale_integer = \"false\""
-                lines += "aspect_ratio_index = \"$ASPECT_CUSTOM\""
-                // RetroArch suma este desplazamiento a la posición ya centrada.
-                lines += "video_viewport_bias_x = \"0.500000\""
-                lines += "video_viewport_bias_y = \"0.500000\""
-                lines += "custom_viewport_x = \"0\""
-                lines += "custom_viewport_y = \"0\""
-                lines += "custom_viewport_width = \"${view.width().toInt()}\""
-                lines += "custom_viewport_height = \"${view.height().toInt()}\""
-                if (frame == Frame.Bezel) {
-                    val name = "${def.id}-${filter.shader ?: "plain"}" + if (oled) "-oled" else ""
-                    val image = File(ASSETS, "$name.png")
-                    drawBezel(def, filter, screen, view, image, oled)
-                    val overlay = File(ASSETS, "$name.cfg")
-                    overlay.writeText("overlays = 1\noverlay0_overlay = \"${image.name}\"\noverlay0_full_screen = true\noverlay0_descs = 0\n")
-                    lines += "input_overlay = \"${overlay.path}\""
-                    lines += "input_overlay_opacity = \"1.000000\""
-                    lines += "input_overlay_hide_when_gamepad_connected = \"false\""
-                    lines += "input_overlay_auto_scale = \"false\""
-                    lines += "input_overlay_auto_rotate = \"false\""
-                    lines += "input_overlay_scale_landscape = \"1.000000\""
-                    lines += "input_overlay_aspect_adjust_landscape = \"0.000000\""
-                    lines += "input_overlay_x_offset_landscape = \"0.000000\""
-                    lines += "input_overlay_y_offset_landscape = \"0.000000\""
-                }
-            }
+            frame != Frame.Original -> lines += "video_scale_integer = \"true\""
         }
+        lines += "input_overlay = \"${overlay.path}\""
+        lines += "input_overlay_opacity = \"$opacity\""
+        lines += "input_overlay_hide_when_gamepad_connected = \"false\""
+        lines += "input_overlay_auto_scale = \"false\""
+        lines += "input_overlay_auto_rotate = \"false\""
+        lines += "input_overlay_scale_landscape = \"1.000000\""
+        lines += "input_overlay_aspect_adjust_landscape = \"0.000000\""
+        lines += "input_overlay_x_offset_landscape = \"0.000000\""
+        lines += "input_overlay_y_offset_landscape = \"0.000000\""
         override.writeText(lines.joinToString("\n", postfix = "\n"))
 
-        val shader = filter.shader
-        for ((language, preset) in presets) {
-            if (shader == null) {
-                preset.delete()
-                continue
-            }
-            val source = File(ASSETS, "$shader.$language")
-            source.writeText(shaderSource(filter, language))
-            preset.writeText(
-                "$MARK\nshaders = \"1\"\nshader0 = \"${source.path}\"\n" +
-                    "filter_linear0 = \"${filter == Filter.Crt}\"\nscale_type0 = \"viewport\"\n",
-            )
-        }
+        if (shaded) writePresets(presets, filter, part) else presets.values.forEach { it.delete() }
+        prepareLive(context, def, filter, frame, folder)
         null
     }.getOrElse { "No he podido escribir la configuración de imagen en RetroArch" }
 }
@@ -302,11 +363,27 @@ layout(set = 0, binding = 2) uniform sampler2D Source;
 #define OUT_COLOR FragColor
 """
 
+/**
+ * Encaja la imagen en la parte central FRAC de la pantalla y deja el resto en negro. Se mide con
+ * la coordenada de textura, no con la del píxel, para no depender de hacia dónde crece el eje Y.
+ */
+private const val FRAME = """
+    vec2 rel = (uv * TEX_SIZE / IN_SIZE - 0.5) / FRAC + 0.5;
+    if (rel.x < 0.0 || rel.x > 1.0 || rel.y < 0.0 || rel.y > 1.0) { OUT_COLOR = vec4(0.0, 0.0, 0.0, 1.0); return; }
+    vec2 texel = rel * IN_SIZE;
+    vec2 size = OUT_SIZE * FRAC;"""
+
+/** Sin filtro: solo encaja la imagen. */
+private const val NONE_BODY = """
+void main() {$FRAME
+    OUT_COLOR = vec4(SAMPLE(texel / TEX_SIZE).rgb, 1.0);
+}
+"""
+
 /** Líneas de barrido y máscara suave en una sola pasada y una sola lectura de textura. */
 private const val CRT_BODY = """
-void main() {
-    vec2 texel = uv * TEX_SIZE;
-    float scale = OUT_SIZE.x / IN_SIZE.x;
+void main() {$FRAME
+    float scale = size.x / IN_SIZE.x;
     // Bilineal nítido en horizontal: solo mezcla en el borde entre dos píxeles.
     float fx = fract(texel.x) - 0.5;
     float region = 0.5 - 0.5 / scale;
@@ -325,10 +402,9 @@ void main() {
 
 /** Rejilla de píxeles de pantalla LCD: una línea oscura de un píxel entre celdas. */
 private const val LCD_BODY = """
-void main() {
-    vec2 texel = uv * TEX_SIZE;
+void main() {$FRAME
     vec2 cell = fract(texel);
-    vec2 edge = IN_SIZE / OUT_SIZE;
+    vec2 edge = IN_SIZE / size;
     vec3 color = SAMPLE((floor(texel) + 0.5) / TEX_SIZE).rgb;
     float grid = step(edge.x, cell.x) * step(edge.y, cell.y);
     OUT_COLOR = vec4(color * mix(0.70, 1.0, grid) * 1.10, 1.0);
@@ -336,7 +412,12 @@ void main() {
 """
 
 /** El mismo filtro en los dos lenguajes de RetroArch; solo cambia la cabecera. */
-private fun shaderSource(filter: Filter, language: String): String {
-    val body = if (filter == Filter.Crt) CRT_BODY else LCD_BODY
-    return if (language == "glsl") "// K'Os: ${filter.name}$GLSL_HEAD$body#endif\n" else "$SLANG_HEAD$body"
+private fun shaderSource(filter: Filter, language: String, part: PointF): String {
+    val body = when (filter) {
+        Filter.Crt -> CRT_BODY
+        Filter.Lcd -> LCD_BODY
+        Filter.None -> NONE_BODY
+    }
+    val frac = "\n#define FRAC vec2(%.6f, %.6f)\n".format(java.util.Locale.US, part.x, part.y)
+    return if (language == "glsl") "// K'Os: ${filter.name}$GLSL_HEAD$frac$body#endif\n" else "$SLANG_HEAD$frac$body"
 }

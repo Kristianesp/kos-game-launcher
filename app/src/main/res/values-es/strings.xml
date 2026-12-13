@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="game_keys_description">Permite a K\'Os abrir su menú sobre un juego en marcha al pulsar SELECT + START, para reiniciarlo o cerrarlo. Solo vigila esos dos botones y qué aplicación está delante; no lee la pantalla.</string>
+    <string name="game_keys_description">Permite a K\'Os abrir su menú sobre un juego en marcha al pulsar SELECT + START, para reiniciarlo o cerrarlo. Solo vigila esos dos botones y qué aplicación está delante, y toca dos puntos ocultos en las esquinas de RetroArch para guardar o cargar el estado cuando lo eliges en el menú; no lee la pantalla.</string>
 </resources>

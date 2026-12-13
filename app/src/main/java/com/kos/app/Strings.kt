@@ -112,11 +112,17 @@ enum class S(private vararg val t: String) {
     ),
     MENU_CONTINUE("Continue", "Continuar", "Continuer", "Fortsetzen", "Continua", "Continuar"),
     MENU_RESTART("Restart game", "Reiniciar juego", "Redémarrer le jeu", "Spiel neu starten", "Riavvia il gioco", "Reiniciar jogo"),
-    MENU_APPLY("Apply and restart", "Aplicar y reiniciar", "Appliquer et redémarrer", "Anwenden und neu starten", "Applica e riavvia", "Aplicar e reiniciar"),
+    MENU_SAVE("Save state", "Guardar estado", "Sauvegarder l'état", "Stand speichern", "Salva stato", "Guardar estado"),
+    MENU_LOAD("Load state", "Cargar estado", "Charger l'état", "Stand laden", "Carica stato", "Carregar estado"),
+    MENU_APPLY("Apply changes", "Aplicar cambios", "Appliquer les changements", "Änderungen anwenden", "Applica modifiche", "Aplicar alterações"),
     MENU_EXIT("Exit to K'Os", "Salir a K'Os", "Quitter vers K'Os", "Zurück zu K'Os", "Esci a K'Os", "Sair para o K'Os"),
     MENU_CHANGES(
-        "Image changes take effect when the game restarts", "Los cambios de imagen se aplican al reiniciar el juego", "Les changements d'image s'appliquent au redémarrage du jeu",
-        "Bildänderungen gelten nach dem Neustart des Spiels", "Le modifiche all'immagine si applicano al riavvio del gioco", "As alterações de imagem aplicam-se ao reiniciar o jogo",
+        "Applying reopens the game where you left it", "Al aplicar, el juego se reabre donde lo dejaste", "Appliquer rouvre le jeu là où vous l'avez laissé",
+        "Beim Anwenden öffnet sich das Spiel an derselben Stelle neu", "Applicando, il gioco si riapre dove l'hai lasciato", "Ao aplicar, o jogo reabre onde o deixaste",
+    ),
+    MENU_LIVE(
+        "Applied when you return to the game", "Se aplica al volver al juego", "Appliqué au retour dans le jeu",
+        "Wird bei der Rückkehr ins Spiel angewendet", "Si applica tornando al gioco", "Aplica-se ao voltar ao jogo",
     ),
     HINTS_STATES(
         "SELECT + R1  Save state     SELECT + L1  Load state", "SELECT + R1  Guardar estado     SELECT + L1  Cargar estado",

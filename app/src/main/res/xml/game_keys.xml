@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo pide ver las pulsaciones de botones y qué app está delante; no lee el contenido de la pantalla. -->
+<!-- Solo pide ver las pulsaciones de botones, qué app está delante y poder tocar la pantalla (guardar y cargar estado); no lee su contenido. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRequestFilterKeyEvents"
+    android:canPerformGestures="true"
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="false"
     android:description="@string/game_keys_description"
