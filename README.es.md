@@ -22,9 +22,17 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 | --- | --- |
 | ![Vista en columna](docs/juegos-columna-4.png) | ![Vista en cubo](docs/juegos-cubo-4.png) |
 
+| Cartuchos | Discos |
+| --- | --- |
+| ![Cartuchos de Game Boy](docs/soporte-cartucho.png) | ![Discos de PlayStation](docs/soporte-disco.png) |
+
+| Mega Drive | Arcade |
+| --- | --- |
+| ![Cartuchos de Mega Drive](docs/soporte-megadrive.png) | ![Bartops de recreativa](docs/soporte-arcade.png) |
+
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Opciones del sistema](docs/ajustes-sistema-2.png) | ![Ajustes generales](docs/ajustes-6.png) |
+| ![Opciones del sistema](docs/ajustes-sistema-2.png) | ![Ajustes generales](docs/ajustes-7.png) |
 
 | Reproductor de música | Ecualizador |
 | --- | --- |
@@ -39,6 +47,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Tres vistas de juegos**: fila, columna y cubo giratorio. Favoritos y orden por nombre,
   favoritos o jugados recientemente.
 - **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
+- **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, la placa de CPS-1, los cartuchos de CPS-2 y Naomi, el cartucho de CPS-3 y una bartop para Arcade, con el título del juego en la marquesina y su imagen en la pantalla. Todos los juegos de un sistema tienen el mismo tamaño y forma. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa. Se elige en **Ajustes › Carátulas**.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
@@ -82,7 +91,7 @@ para Vulkan. K'Os marca los archivos que escribe y **nunca toca una configuraci�
 | Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, GameCube, Wii |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
 | Sony | PlayStation, PlayStation 2, PSP |
-| Otros | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
+| Otros | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS (mezclado, o repartido en CPS-1, CPS-2 y CPS-3), PICO-8 |
 
 ### Emuladores
 
@@ -145,7 +154,7 @@ En el reproductor de música: **A** reproducir/pausa, **← →** anterior/sigui
 
 Mantén los dos botones alrededor de un segundo para salir directamente sin pasar por el menú.
 
-![Menú dentro del juego](docs/menu-juego.png)
+![Menú dentro del juego](docs/menu-juego-2.png)
 
 ### Hay que activarlo una vez
 

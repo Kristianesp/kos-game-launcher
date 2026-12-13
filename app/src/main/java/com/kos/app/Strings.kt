@@ -56,6 +56,7 @@ enum class S(private vararg val t: String) {
     FRAMING("Framing", "Encuadre", "Cadrage", "Bildformat", "Inquadratura", "Enquadramento"),
     SYSTEM_CARDS("System cards", "Tarjetas de sistema", "Cartes des systèmes", "Systemkarten", "Schede dei sistemi", "Cartões de sistema"),
     COVERS("Covers", "Carátulas", "Jaquettes", "Cover", "Copertine", "Capas"),
+    COVERS_MEDIA("Cartridge or disc", "Cartucho o disco", "Cartouche ou disque", "Modul oder Disc", "Cartuccia o disco", "Cartucho ou disco"),
     BEZELS("Bezels", "Marcos", "Cadres", "Rahmen", "Cornici", "Molduras"),
     BEZEL_COLOR("Coloured", "Con color", "En couleur", "Farbig", "A colori", "Com cor"),
     BEZEL_BLACK("Pure black (OLED)", "Negro puro (OLED)", "Noir pur (OLED)", "Reines Schwarz (OLED)", "Nero puro (OLED)", "Preto puro (OLED)"),

@@ -50,7 +50,7 @@ private val GEOMETRY = mapOf(
 )
 
 /** Sistemas con resoluciones variadas: admiten filtro pero no un marco de tamaño fijo. */
-private val FILTER_ONLY = setOf("arcade", "cps")
+private val FILTER_ONLY = setOf("arcade", "cps", "cps1", "cps2", "cps3")
 
 private const val MARK = "# kos"
 

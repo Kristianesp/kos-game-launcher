@@ -354,7 +354,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.FILTER.s to (ui.filters[def.id] ?: Filter.None).label,
         S.FRAMING.s to (ui.frames[def.id] ?: Frame.Original).label,
         S.SYSTEM_CARDS.s to ui.cards.label,
-        S.COVERS.s to if (ui.boxes3d) "3D" else "2D",
+        S.COVERS.s to when (ui.covers) { Covers.Flat -> "2D"; Covers.Flow -> "3D"; Covers.Media -> S.COVERS_MEDIA.s },
         S.BEZELS.s to if (ui.oled) S.BEZEL_BLACK.s else S.BEZEL_COLOR.s,
         S.LANGUAGE.s to (I18n.choice?.label ?: S.AUTOMATIC.s),
         S.GAME_ORDER.s to ui.sort.label,
@@ -403,6 +403,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val header = "${system.def.name.uppercase()}   ${index + 1} / ${games.size}   ${ui.sort.label.uppercase()}"
     val hints = S.HINTS_GAMES.s
     val zoom by animateFloatAsState(if (ui.launching) 1.35f else 1f, tween(160), label = "launch")
+    val media = system.def.takeIf { ui.covers == Covers.Media }
 
     if (ui.view == ViewMode.Column) {
         Column(Modifier.fillMaxSize()) {
@@ -410,7 +411,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp)
+                    Cover(games[it], accent, 200.dp, media = media)
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -418,7 +419,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         }
     } else {
         val cube = ui.view == ViewMode.Cube
-        val flow = !cube && ui.boxes3d
+        val flow = !cube && ui.covers == Covers.Flow
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(44.dp))
             BasicText(header, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
@@ -428,7 +429,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, flow = flow, zoom = zoom,
             ) {
-                if (cube) CubeFace(games[it], accent) else if (flow) Cover(games[it], accent, 250.dp, reflect = true) else Cover(games[it], accent, 300.dp)
+                if (cube) CubeFace(games[it], accent, media) else if (flow) Cover(games[it], accent, 250.dp, reflect = true) else Cover(games[it], accent, 300.dp, media = media)
             }
             BasicText(
                 title,
@@ -445,19 +446,23 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color) {
+private fun CubeFace(game: Game, accent: Color, media: SystemDef?) {
     Box(
         Modifier
             .size(320.dp)
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f))))
             .padding(14.dp),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp) }
+    ) { Cover(game, accent, 292.dp, media = media) }
 }
 
-/** Carátula del juego, o una caja con el título cuando no hay imagen. */
+/** Carátula del juego, o una caja con el título cuando no hay imagen. Con [media], su cartucho o disco. */
 @Composable
-private fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false) {
+private fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null) {
+    if (media != null && (game.media != null || hasMedia(media))) {
+        MediaCover(media, game, accent, size, imageLoader(LocalContext.current))
+        return
+    }
     if (reflect && game.cover != null) {
         val loader = imageLoader(LocalContext.current)
         Column {

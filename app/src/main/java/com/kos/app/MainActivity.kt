@@ -29,6 +29,9 @@ enum class Screen { Systems, Games, Music }
 
 enum class ViewMode { Row, Column, Cube }
 
+/** Cómo se enseña cada juego: su carátula plana, en perspectiva, o su cartucho o disco. */
+enum class Covers { Flat, Flow, Media }
+
 enum class Sort(private val text: S) {
     Name(S.SORT_NAME), Favorites(S.SORT_FAVORITES), Recent(S.SORT_RECENT);
 
@@ -51,7 +54,7 @@ class UiState {
     val filters = mutableStateMapOf<String, Filter>()
     val frames = mutableStateMapOf<String, Frame>()
     var cards by mutableStateOf(CardStyle.Logo)
-    var boxes3d by mutableStateOf(false)
+    var covers by mutableStateOf(Covers.Flat)
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
     var settingsOpen by mutableStateOf(false)
@@ -146,7 +149,7 @@ class MainActivity : ComponentActivity() {
         ui.view = ViewMode.entries.getOrElse(prefs.getInt("view", 0)) { ViewMode.Row }
         ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", CardStyle.Logo.ordinal)) { CardStyle.Logo }
-        ui.boxes3d = prefs.getBoolean("boxes3d", false)
+        ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
@@ -528,8 +531,8 @@ class MainActivity : ComponentActivity() {
                 fetchArt()
             }
             3 -> {
-                ui.boxes3d = !ui.boxes3d
-                prefs.edit().putBoolean("boxes3d", ui.boxes3d).apply()
+                ui.covers = step(Covers.entries, ui.covers, delta)
+                prefs.edit().putInt("covers", ui.covers.ordinal).apply()
             }
             4 -> {
                 ui.oled = !ui.oled

@@ -22,9 +22,17 @@ you install it and open it like any other app.
 | --- | --- |
 | ![Column view](docs/juegos-columna-4.png) | ![Cube view](docs/juegos-cubo-4.png) |
 
+| Cartridges | Discs |
+| --- | --- |
+| ![Game Boy cartridges](docs/soporte-cartucho.png) | ![PlayStation discs](docs/soporte-disco.png) |
+
+| Mega Drive | Arcade |
+| --- | --- |
+| ![Mega Drive cartridges](docs/soporte-megadrive.png) | ![Arcade bartops](docs/soporte-arcade.png) |
+
 | System options (Y) | General settings (START) |
 | --- | --- |
-| ![System options](docs/ajustes-sistema-2.png) | ![General settings](docs/ajustes-6.png) |
+| ![System options](docs/ajustes-sistema-2.png) | ![General settings](docs/ajustes-7.png) |
 
 | Music player | Equalizer |
 | --- | --- |
@@ -40,6 +48,13 @@ The screenshots show the app with a personal collection; box art and console ima
   favourites or recently played.
 - **2D or 3D covers**: flat, or in a perspective carousel with reflection. Uses the covers you
   already have (ES-DE, `.media` folders) and downloads the missing ones.
+- **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
+  Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
+  NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
+  Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 board, CPS-2 and Naomi cartridges, the CPS-3 cartridge and a bartop
+  cabinet for Arcade, with the game title on the marquee and its picture on the screen. All games of a system share the same size and shape. If your collection has a real
+  picture of the medium (ES-DE `physicalmedia`), that one is shown instead. Choose it in
+  **Settings › Covers**.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
 - **System cards** with text, logo, controller or console art, your choice.
@@ -82,7 +97,7 @@ K'Os marks the files it writes and **never touches a configuration you made your
 | Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, GameCube, Wii |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
 | Sony | PlayStation, PlayStation 2, PSP |
-| Others | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
+| Others | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS (mixed, or split into CPS-1, CPS-2 and CPS-3), PICO-8 |
 
 ### Emulators
 
@@ -146,7 +161,7 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
 
 Keep both buttons held about a second to exit directly, skipping the menu.
 
-![In-game menu](docs/menu-juego.png)
+![In-game menu](docs/menu-juego-2.png)
 
 ### It has to be turned on once
 
