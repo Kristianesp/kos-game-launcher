@@ -9,21 +9,21 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 > *K'Os is a lightweight, controller-first Android front-end for retro handhelds: box-art browser,
 > cover scraper, CRT/LCD filters and a background music player. Free, personal, non-commercial project.*
 
-![Selector de sistemas](docs/sistemas.png)
+![Selector de sistemas](docs/sistemas-2.png)
 
 ## Capturas
 
 | Carrusel 3D | Fila |
 | --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d.png) | ![Vista en fila](docs/juegos-fila.png) |
+| ![Carrusel 3D con reflejo](docs/juegos-3d.png) | ![Vista en fila](docs/juegos-fila-2.png) |
 
 | Columna | Cubo |
 | --- | --- |
-| ![Vista en columna](docs/juegos-columna.png) | ![Vista en cubo](docs/juegos-cubo.png) |
+| ![Vista en columna](docs/juegos-columna-2.png) | ![Vista en cubo](docs/juegos-cubo-2.png) |
 
 | Ajustes por sistema | Reproductor de música |
 | --- | --- |
-| ![Panel de ajustes](docs/ajustes.png) | ![Reproductor de música](docs/musica.png) |
+| ![Panel de ajustes](docs/ajustes-2.png) | ![Reproductor de música](docs/musica.png) |
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
