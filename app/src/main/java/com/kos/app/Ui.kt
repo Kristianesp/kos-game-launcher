@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -48,9 +50,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.min
 import androidx.compose.ui.zIndex
 import android.content.Context
 import androidx.compose.runtime.LaunchedEffect
@@ -74,8 +80,20 @@ private val Display = FontFamily.SansSerif
 private fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Paper, align: TextAlign = TextAlign.Start) =
     TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = Display, textAlign = align)
 
+/**
+ * La interfaz está dibujada para 620 × 540 dp. En otras pantallas se escala entera para que
+ * siempre quepa a lo alto; en las panorámicas sobra anchura y se ven más tarjetas a los lados.
+ */
 @Composable
 fun KosApp(ui: UiState) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Ink)) {
+        val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
+        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { Screens(ui) }
+    }
+}
+
+@Composable
+private fun Screens(ui: UiState) {
     val accent by animateColorAsState(
         targetValue = ui.current?.def?.color?.let { Color(it) } ?: Muted,
         animationSpec = tween(280),
@@ -151,6 +169,9 @@ private fun Hints(hints: String, modifier: Modifier = Modifier) {
  * Carrusel centrado en [selected]. Solo compone los elementos cercanos y los coloca con
  * transformaciones, así que desplazarse por miles de juegos cuesta lo mismo que por diez.
  */
+private const val FLOW_ANGLE = 52f
+private const val FLOW_GAP = 0.45f
+
 @Composable
 private fun Carousel(
     count: Int,
@@ -159,6 +180,7 @@ private fun Carousel(
     spacing: Dp,
     modifier: Modifier = Modifier,
     cube: Boolean = false,
+    flow: Boolean = false,
     zoom: Float = 1f,
     shrink: Float = 0.3f,
     item: @Composable (index: Int) -> Unit,
@@ -189,6 +211,15 @@ private fun Carousel(
                                 rotationY = 90f * distance.coerceIn(-1f, 1f)
                                 cameraDistance = 14f * density
                                 alpha = if (abs(distance) < 1f) 1f - 0.55f * near else 0f
+                            } else if (flow) {
+                                // Carátulas en perspectiva: la central de frente y las vecinas giradas hacia ella.
+                                translationX = distance * step + FLOW_GAP * step * distance.coerceIn(-1f, 1f)
+                                rotationY = FLOW_ANGLE * distance.coerceIn(-1f, 1f)
+                                cameraDistance = 10f * density
+                                val scale = (1f - 0.18f * near) * (1f + (zoom - 1f) * (1f - near))
+                                scaleX = scale
+                                scaleY = scale
+                                alpha = (1.15f - 0.25f * abs(distance)).coerceIn(0f, 1f)
                             } else {
                                 if (vertical) translationY = distance * step else translationX = distance * step
                                 val scale = (1f - shrink * near) * (1f + (zoom - 1f) * (1f - near))
@@ -347,7 +378,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp, ui.boxes3d)
+                    Cover(games[it], accent, 200.dp)
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -355,16 +386,17 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         }
     } else {
         val cube = ui.view == ViewMode.Cube
+        val flow = !cube && ui.boxes3d
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(44.dp))
             BasicText(header, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
             Carousel(
                 games.size, index, vertical = false,
-                spacing = if (cube) 320.dp else 240.dp,
+                spacing = if (cube) 320.dp else if (flow) 150.dp else 240.dp,
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
-                cube = cube, zoom = zoom,
+                cube = cube, flow = flow, zoom = zoom,
             ) {
-                if (cube) CubeFace(games[it], accent, ui.boxes3d) else Cover(games[it], accent, 300.dp, ui.boxes3d)
+                if (cube) CubeFace(games[it], accent) else if (flow) Cover(games[it], accent, 250.dp, reflect = true) else Cover(games[it], accent, 300.dp)
             }
             BasicText(
                 title,
@@ -381,24 +413,46 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color, box3d: Boolean) {
+private fun CubeFace(game: Game, accent: Color) {
     Box(
         Modifier
             .size(320.dp)
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f))))
             .padding(14.dp),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp, box3d) }
+    ) { Cover(game, accent, 292.dp) }
 }
 
 /** Carátula del juego, o una caja con el título cuando no hay imagen. */
 @Composable
-private fun Cover(game: Game, accent: Color, size: Dp, box3d: Boolean) {
-    val image = game.art(box3d)
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        if (image != null) {
+private fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false) {
+    if (reflect && game.cover != null) {
+        val loader = imageLoader(LocalContext.current)
+        Column {
             AsyncImage(
-                model = image,
+                model = game.cover, imageLoader = loader, contentDescription = game.title,
+                contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter, modifier = Modifier.size(size),
+            )
+            // Reflejo: la misma imagen boca abajo, fundida con el fondo. Sin capas fuera de pantalla.
+            Box(
+                Modifier.size(width = size, height = size * 0.3f).clipToBounds().drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(listOf(Ink.copy(alpha = 0.62f), Ink)))
+                },
+            ) {
+                AsyncImage(
+                    model = game.cover, imageLoader = loader, contentDescription = null,
+                    contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter,
+                    modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true).size(size).graphicsLayer { scaleY = -1f },
+                )
+            }
+        }
+        return
+    }
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (game.cover != null) {
+            AsyncImage(
+                model = game.cover,
                 imageLoader = imageLoader(LocalContext.current),
                 contentDescription = game.title,
                 contentScale = ContentScale.Fit,

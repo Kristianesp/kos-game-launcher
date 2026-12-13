@@ -21,10 +21,7 @@ data class SystemDef(
     val launch: Launch,
 )
 
-/** [cover] es la carátula plana y [box3d] la caja en perspectiva; cualquiera puede faltar. */
-data class Game(val file: File, val title: String, val cover: File?, val box3d: File? = null) {
-    fun art(prefer3d: Boolean): File? = if (prefer3d) box3d ?: cover else cover
-}
+data class Game(val file: File, val title: String, val cover: File?)
 
 data class GameSystem(val def: SystemDef, val games: List<Game>)
 
@@ -99,16 +96,13 @@ fun scanLibrary(context: Context): List<GameSystem> {
         // Carátulas por orden de preferencia creciente: descargadas, junto a los juegos y las de ES-DE.
         val covers = HashMap<String, File>()
         val names = HashMap<String, String>()
-        val boxes = HashMap<String, File>()
         scrapedCoversDir(context, def.id).listFiles()?.forEach { covers[it.nameWithoutExtension] = it }
-        scrapedCoversDir(context, def.id, box3d = true).listFiles()?.forEach { boxes[it.nameWithoutExtension] = it }
         for (folder in folders) {
             File(folder, ".media").listFiles { f -> f.extension.lowercase() in IMAGES }
                 ?.forEach { covers[it.nameWithoutExtension] = it }
         }
         for (es in esDirs) {
             File(es, "downloaded_media/${def.id}/covers").listFiles()?.forEach { covers[it.nameWithoutExtension] = it }
-            File(es, "downloaded_media/${def.id}/3dboxes").listFiles()?.forEach { boxes[it.nameWithoutExtension] = it }
             readGamelist(File(es, "gamelists/${def.id}/gamelist.xml"), names)
         }
 
@@ -121,7 +115,7 @@ fun scanLibrary(context: Context): List<GameSystem> {
             }.map { f ->
                 val base = f.nameWithoutExtension
                 val title = names[f.name] ?: base.replace(TAGS, "").replace('_', ' ').trim().ifEmpty { base }
-                Game(f, title, covers[base], boxes[base])
+                Game(f, title, covers[base])
             }
         }.sortedBy { it.title.lowercase() }
 

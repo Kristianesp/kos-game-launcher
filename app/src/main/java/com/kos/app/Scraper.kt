@@ -49,26 +49,22 @@ private val REGIONS = listOf("USA", "Europe", "World", "USA, Europe", "Japan", "
 private val FORBIDDEN = Regex("""[&*/:`<>?\\|"]""")
 
 /** Carpeta propia donde se guardan las carátulas descargadas de un sistema. */
-fun scrapedCoversDir(context: Context, systemId: String, box3d: Boolean = false): File =
-    File(context.getExternalFilesDir(if (box3d) "covers3d" else "covers"), systemId)
+fun scrapedCoversDir(context: Context, systemId: String): File =
+    File(context.getExternalFilesDir("covers"), systemId)
 
-/** Las cajas 3D solo las tiene ScreenScraper, así que hace falta su cuenta. */
-fun canScrape(context: Context, system: SystemDef, box3d: Boolean): Boolean =
-    if (box3d) screenScraperCovers(system) && screenScraperAccount(context) != null
-    else system.id in LIBRETRO_NAMES || screenScraperCovers(system)
+fun canScrape(system: SystemDef): Boolean = system.id in LIBRETRO_NAMES || screenScraperCovers(system)
 
 /**
  * Descarga de libretro las carátulas de [games]. Prueba el nombre del archivo tal cual y,
  * si no existe, el título limpio con las regiones más comunes. Las que sigan faltando se piden
  * a ScreenScraper, de una en una, si hay una cuenta configurada. Devuelve cuántas ha encontrado
- * y, si ScreenScraper ha cortado, el motivo. Con [box3d] se piden las cajas en perspectiva,
- * que libretro no tiene.
+ * y, si ScreenScraper ha cortado, el motivo.
  */
-suspend fun scrapeCovers(context: Context, system: SystemDef, games: List<Game>, box3d: Boolean, onProgress: (Int) -> Unit): Pair<Int, String?> {
-    val remote = if (box3d) null else LIBRETRO_NAMES[system.id]
+suspend fun scrapeCovers(context: Context, system: SystemDef, games: List<Game>, onProgress: (Int) -> Unit): Pair<Int, String?> {
+    val remote = LIBRETRO_NAMES[system.id]
     val account = screenScraperAccount(context)?.takeIf { screenScraperCovers(system) }
     val pending = java.util.concurrent.ConcurrentLinkedQueue<Game>()
-    val dir = scrapedCoversDir(context, system.id, box3d).apply { mkdirs() }
+    val dir = scrapedCoversDir(context, system.id).apply { mkdirs() }
     val done = AtomicInteger()
     val found = AtomicInteger()
     val limit = Semaphore(4)
@@ -97,7 +93,7 @@ suspend fun scrapeCovers(context: Context, system: SystemDef, games: List<Game>,
         withContext(Dispatchers.IO) {
             for (game in pending) {
                 val target = File(dir, "${game.file.nameWithoutExtension}.png")
-                when (val result = screenScraperCover(account, system, game, target, box3d)) {
+                when (val result = screenScraperCover(account, system, game, target)) {
                     ScrapeResult.Found -> found.incrementAndGet()
                     ScrapeResult.Missing -> Unit
                     is ScrapeResult.Stop -> { stopped = result.reason; break }
