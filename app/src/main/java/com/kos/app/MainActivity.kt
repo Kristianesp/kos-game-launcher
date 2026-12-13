@@ -23,7 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Filas del panel: emulador (8), filtro (0) y encuadre (1) son del sistema; el resto, generales. */
-fun settingsRows(general: Boolean): List<Int> = if (general) (2..7).toList() + listOf(10, 9) else listOf(8, 0, 1)
+/** [cartridge]: el sistema usa cartucho y se ofrece recortar su carátula. */
+fun settingsRows(general: Boolean, cartridge: Boolean = false): List<Int> =
+    if (general) (2..7).toList() + listOf(10, 9) else listOf(8, 0, 1) + if (cartridge) listOf(11) else emptyList()
 
 enum class Screen { Systems, Games, Music }
 
@@ -160,6 +162,7 @@ class MainActivity : ComponentActivity() {
             ?.forEachIndexed { band, gain -> ui.music.manual[band] = gain.coerceIn(-EQ_MAX, EQ_MAX) }
         I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
         for (def in SYSTEMS) prefs.getString("emu_${def.id}", null)?.let { Emulators.chosen[def.id] = it }
+        for (def in SYSTEMS) if (prefs.contains("crop_${def.id}")) MediaCrop[def.id] = prefs.getBoolean("crop_${def.id}", false)
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
@@ -330,8 +333,8 @@ class MainActivity : ComponentActivity() {
         if (ui.launching) return true
         if (ui.settingsOpen) {
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = settingsRows(ui.settingsGeneral).let { it[(it.indexOf(ui.settingsRow) - 1).coerceAtLeast(0)] }
-                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = settingsRows(ui.settingsGeneral).let { it[(it.indexOf(ui.settingsRow) + 1).coerceAtMost(it.lastIndex)] }
+                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = settingsRows(ui.settingsGeneral, hasCartridge(system.def)).let { it[(it.indexOf(ui.settingsRow) - 1).coerceAtLeast(0)] }
+                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = settingsRows(ui.settingsGeneral, hasCartridge(system.def)).let { it[(it.indexOf(ui.settingsRow) + 1).coerceAtMost(it.lastIndex)] }
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) changeSetting(system, -1)
                 KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) changeSetting(system, 1)
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
@@ -509,6 +512,11 @@ class MainActivity : ComponentActivity() {
             } else {
                 runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
+            }
+            11 -> {
+                val crop = !cropsMedia(def)
+                MediaCrop[def.id] = crop
+                prefs.edit().putBoolean("crop_${def.id}", crop).apply()
             }
             0 -> {
                 val options = filtersFor(def)

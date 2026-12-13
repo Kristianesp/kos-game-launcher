@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -66,6 +67,8 @@ private class Cartridge(
     val title: Rect? = null,
     /** La carátula llena la etiqueta, aunque se recorte. */
     val crop: Boolean = false,
+    /** Hueco donde va grabado en el plástico el nombre de la consola. */
+    val mark: Rect? = null,
 )
 
 /** Disco: radio del agujero central y de la zona sin imprimir, en fracción del radio. */
@@ -221,32 +224,37 @@ private val CPS2 = Cartridge(
     },
 )
 
-/** Cartuchos de placa arcade: apaisados de origen, se muestran de pie para que quepa la carátula entera. */
-private val UPRIGHT = setOf("cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
+/** Cartuchos apaisados que se muestran de pie, para que la carátula quepa entera. */
+private val UPRIGHT = setOf("megadrive", "sega32x", "cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
 
 private val CARTRIDGES = mapOf(
     "gb" to GAME_BOY,
     "gbc" to Cartridge(GAME_BOY.aspect, Color(0xFF2A2B30), GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details),
     "gba" to Cartridge(
-        aspect = 1.62f, color = Color(0xFF5A5C61), label = Rect(0.085f, 0.10f, 0.915f, 0.73f), radius = 0.028f,
+        aspect = 1.42f, color = Color(0xFF606266), label = Rect(0.10f, 0.25f, 0.90f, 0.82f), radius = 0.022f,
+        mark = Rect(0.24f, 0.07f, 0.76f, 0.17f),
+        // Una sola pieza de hombros redondos; abajo, el pie algo más estrecho que entra en la consola.
         outline = { b ->
-            // Hombros achaflanados y las dos muescas laterales.
-            val body = Path().apply {
-                val c = b.width * 0.055f
-                moveTo(b.left + c, b.top); lineTo(b.right - c, b.top); lineTo(b.right, b.top + c)
-                lineTo(b.right, b.bottom - c * 0.4f); quadraticBezierTo(b.right, b.bottom, b.right - c * 0.4f, b.bottom)
-                lineTo(b.left + c * 0.4f, b.bottom); quadraticBezierTo(b.left, b.bottom, b.left, b.bottom - c * 0.4f)
-                lineTo(b.left, b.top + c); close()
-            }
-            val notches = Path().apply {
-                addOval(Rect(Offset(b.left, b.top + b.height * 0.80f), b.width * 0.02f))
-                addOval(Rect(Offset(b.right, b.top + b.height * 0.80f), b.width * 0.02f))
-            }
-            minus(body, notches)
+            plus(
+                rounded(b.part(0f, 0f, 1f, 0.895f), b.width * 0.04f, b.width * 0.04f, b.width * 0.012f),
+                rounded(b.part(0.03f, 0.84f, 0.97f, 1f), b.width * 0.02f),
+            )
         },
         details = { b, _ ->
-            arrow(b.part(0.47f, 0.80f, 0.53f, 0.90f))
-            seam(b, 0.955f, 0.04f, 0.96f)
+            // Cabecera rebajada en trapecio, donde va grabado el nombre de la consola.
+            val head = Path().apply {
+                moveTo(b.left + b.width * 0.15f, b.top + b.height * 0.045f); lineTo(b.left + b.width * 0.85f, b.top + b.height * 0.045f)
+                lineTo(b.left + b.width * 0.80f, b.top + b.height * 0.195f); lineTo(b.left + b.width * 0.20f, b.top + b.height * 0.195f); close()
+            }
+            drawPath(head, Color.Black.copy(alpha = 0.16f))
+            drawPath(head, Shade, style = Stroke(b.width * 0.004f))
+            // Costados, que caen hacia atrás, y el escalón del pie.
+            for (x in listOf(0.055f, 0.945f)) {
+                val at = b.left + b.width * x
+                drawLine(Shade, Offset(at, b.top + b.height * 0.24f), Offset(at, b.top + b.height * 0.87f), b.width * 0.005f)
+            }
+            seam(b, 0.895f)
+            arrow(b.part(0.468f, 0.845f, 0.532f, 0.888f))
         },
     ),
     "nes" to Cartridge(
@@ -261,8 +269,7 @@ private val CARTRIDGES = mapOf(
     ),
     "snes" to Cartridge(
         aspect = 1.30f, color = Color(0xFFADADB0), label = Rect(0.075f, 0.06f, 0.925f, 0.505f), radius = 0.035f,
-        // Cuerpo central algo más alto que las dos columnas de los lados.
-        outline = { b -> plus(rounded(b.part(0.165f, 0f, 0.835f, 1f), b.width * 0.012f), rounded(b.part(0f, 0.035f, 1f, 1f), b.width * 0.02f)) },
+        outline = { b -> rounded(b, b.width * 0.02f) },
         details = { b, _ ->
             // Ranuras de agarre arriba, en cada columna.
             ridgesH(b.part(0.008f, 0.09f, 0.05f, 0.32f), 4)
@@ -293,48 +300,59 @@ private val CARTRIDGES = mapOf(
         details = { b, _ -> ridgesH(b.part(0.16f, 0.78f, 0.84f, 0.90f), 3) },
     ),
     "nds" to Cartridge(
-        aspect = 0.94f, color = Color(0xFF303136), label = Rect(0.07f, 0.07f, 0.93f, 0.66f), radius = 0.025f,
+        aspect = 0.94f, color = Color(0xFF3A3B3F), label = Rect(0.105f, 0.115f, 0.895f, 0.835f), radius = 0.03f,
         outline = { b ->
-            val cut = Path().apply {
-                moveTo(b.right - b.width * 0.075f, b.top - 1f); lineTo(b.right + 1f, b.top - 1f)
-                lineTo(b.right + 1f, b.top + b.width * 0.075f); close()
+            // Escalón de arriba a la derecha y las dos esquinas de abajo en chaflán.
+            val c = b.width * 0.05f
+            val body = Path().apply {
+                moveTo(b.left + c * 0.6f, b.top); lineTo(b.right - c * 0.6f, b.top); lineTo(b.right, b.top + c * 0.6f)
+                lineTo(b.right, b.bottom - c); lineTo(b.right - c, b.bottom); lineTo(b.left + c, b.bottom)
+                lineTo(b.left, b.bottom - c); lineTo(b.left, b.top + c * 0.6f); close()
             }
-            minus(rounded(b, b.width * 0.035f), cut)
+            minus(body, Path().apply { addRect(b.part(0.80f, -0.01f, 1.01f, 0.035f)) })
         },
         details = { b, _ ->
-            seam(b, 0.75f, 0.07f, 0.93f)
-            arrow(b.part(0.46f, 0.81f, 0.54f, 0.89f))
+            seam(b, 0.875f, 0.10f, 0.90f)
+            arrow(b.part(0.465f, 0.905f, 0.535f, 0.955f))
         },
     ),
     "megadrive" to megaDrive(null),
     "sega32x" to megaDrive(Color(0xFFE2B93B)),
     "mastersystem" to Cartridge(
-        aspect = 1.45f, color = Color(0xFF18181A), label = Rect(0.22f, 0.275f, 0.78f, 0.90f), radius = 0.01f,
+        aspect = 1.45f, color = Color(0xFF18181A), label = Rect(0.085f, 0.36f, 0.915f, 0.93f), radius = 0.012f,
+        title = Rect(0.07f, 0.115f, 0.93f, 0.285f), crop = true,
         outline = { b -> rounded(b, b.width * 0.02f) },
         details = { b, _ ->
-            // Franja roja cuadriculada de arriba, la seña de estos cartuchos.
-            val strip = b.part(0f, 0f, 1f, 0.20f)
+            // Franja roja cuadriculada, donde va escrito el título.
+            val strip = b.part(0.035f, 0.10f, 0.965f, 0.30f)
             drawRect(Color(0xFFC4161C), strip.topLeft, strip.size)
-            val line = Color.White.copy(alpha = 0.22f)
-            for (i in 1 until 24) {
-                val x = strip.left + strip.width * i / 24
+            val line = Color.Black.copy(alpha = 0.16f)
+            for (i in 1 until 26) {
+                val x = strip.left + strip.width * i / 26
                 drawLine(line, Offset(x, strip.top), Offset(x, strip.bottom), b.width * 0.002f)
             }
-            for (i in 1 until 3) {
-                val y = strip.top + strip.height * i / 3
+            for (i in 1 until 4) {
+                val y = strip.top + strip.height * i / 4
                 drawLine(line, Offset(strip.left, y), Offset(strip.right, y), b.width * 0.002f)
             }
-            seam(b, 0.20f)
+            seam(b, 0.085f)
+            seam(b, 0.31f)
         },
     ),
     "gamegear" to Cartridge(
-        aspect = 0.97f, color = Color(0xFF1A1A1D), label = Rect(0.12f, 0.16f, 0.88f, 0.79f), radius = 0.05f,
-        outline = { b -> rounded(b, b.width * 0.05f) },
+        aspect = 0.95f, color = Color(0xFF27282B), label = Rect(0.135f, 0.205f, 0.865f, 0.745f), radius = 0.035f,
+        outline = { b -> rounded(b, b.width * 0.035f, b.width * 0.035f, b.width * 0.05f) },
         details = { b, _ ->
-            // Rebajes de los hombros y la placa ovalada del rótulo.
-            well(b.part(0.04f, 0.045f, 0.16f, 0.135f), b.width * 0.03f, depth = 0.3f)
-            well(b.part(0.84f, 0.045f, 0.96f, 0.135f), b.width * 0.03f, depth = 0.3f)
-            well(b.part(0.30f, 0.845f, 0.70f, 0.935f), b.height * 0.045f, depth = 0.2f)
+            // Visera de arriba, que sobresale sobre el hueco de la etiqueta.
+            drawRect(Color.White.copy(alpha = 0.06f), b.topLeft, Size(b.width, b.height * 0.105f))
+            seam(b, 0.105f)
+            // Hueco de la etiqueta: ancho en los hombros y más estrecho hacia abajo.
+            well(b.part(0.055f, 0.14f, 0.945f, 0.37f), b.width * 0.035f, depth = 0.22f)
+            well(b.part(0.105f, 0.14f, 0.895f, 0.775f), b.width * 0.045f, depth = 0.22f)
+            // Placa ovalada del rótulo.
+            val plate = b.part(0.31f, 0.815f, 0.71f, 0.925f)
+            well(plate, plate.height / 2, depth = 0.3f)
+            drawRoundRect(Shine, plate.topLeft, plate.size, CornerRadius(plate.height / 2), style = Stroke(b.width * 0.006f))
         },
     ),
     "tg16" to Cartridge(
@@ -508,6 +526,7 @@ private fun Cartridge.turned(): Cartridge {
                 flat.details(this, Rect(0f, 0f, b.height, b.width), accent)
             }
         },
+        crop = flat.crop,
     )
 }
 
@@ -517,6 +536,15 @@ private val DISCS = mapOf(
 )
 
 /** Si el sistema tiene soporte dibujado. */
+/** Recorte de la carátula elegido por sistema; sin elegir manda el del cartucho. */
+internal val MediaCrop = mutableStateMapOf<String, Boolean>()
+
+/** Si el sistema usa cartucho, que es donde se puede recortar la carátula. */
+fun hasCartridge(def: SystemDef): Boolean = def.id in CARTRIDGES
+
+/** Si la carátula del cartucho llena la etiqueta, aunque se recorte. */
+fun cropsMedia(def: SystemDef): Boolean = MediaCrop[def.id] ?: CARTRIDGES[def.id]?.crop ?: false
+
 fun hasMedia(def: SystemDef): Boolean = def.id in CARTRIDGES || def.id in DISCS
 
 /** El juego en su cartucho o disco. Si hay una imagen real del soporte, se muestra esa en el mismo hueco. */
@@ -529,7 +557,7 @@ internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loa
     }
     DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader) }
     val cart = CARTRIDGES[def.id] ?: return
-    val box = size * 0.93f
+    val box = size * 0.97f
     val w = if (cart.aspect >= 1f) box else box * cart.aspect
     val h = if (cart.aspect >= 1f) box / cart.aspect else box
     val left = (size - w) / 2
@@ -543,12 +571,24 @@ internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loa
             well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f)
         }
         Art(
-            game, accent, loader, crop = cart.crop,
+            game, accent, loader, crop = cropsMedia(def),
             modifier = Modifier
                 .offset(left + w * cart.label.left, top + h * cart.label.top)
                 .size(w * cart.label.width, h * cart.label.height)
                 .clip(RoundedCornerShape(w * cart.radius)),
         )
+        cart.mark?.let { m ->
+            val line = (h * m.height).value
+            Box(Modifier.offset(left + w * m.left, top + h * m.top).size(w * m.width, h * m.height), contentAlignment = Alignment.Center) {
+                BasicText(
+                    def.name.uppercase(), maxLines = 1, softWrap = false,
+                    style = text(10, FontWeight.Black, Color.Black.copy(alpha = 0.42f), TextAlign.Center).copy(
+                        fontSize = (line * 0.50f).sp, letterSpacing = (line * 0.05f).sp,
+                        shadow = Shadow(Color.White.copy(alpha = 0.22f), Offset(0f, 1.5f), 0f),
+                    ),
+                )
+            }
+        }
         cart.title?.let { t ->
             val line = (h * t.height).value
             Box(Modifier.offset(left + w * t.left, top + h * t.top).size(w * t.width, h * t.height), contentAlignment = Alignment.Center) {

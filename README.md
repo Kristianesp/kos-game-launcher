@@ -22,17 +22,19 @@ you install it and open it like any other app.
 | --- | --- |
 | ![Column view](docs/juegos-columna-4.png) | ![Cube view](docs/juegos-cubo-4.png) |
 
-| Cartridges | Discs |
+| Game Boy | Game Boy Advance |
 | --- | --- |
-| ![Game Boy cartridges](docs/soporte-cartucho.png) | ![PlayStation discs](docs/soporte-disco.png) |
+| ![Game Boy cartridges](docs/soporte-cartucho.png) | ![Game Boy Advance cartridges](docs/soporte-gba.png) |
 
-| Mega Drive | Arcade |
+| Discs | Mega Drive |
 | --- | --- |
-| ![Mega Drive cartridges](docs/soporte-megadrive.png) | ![Arcade bartops](docs/soporte-arcade.png) |
+| ![PlayStation discs](docs/soporte-disco.png) | ![Mega Drive cartridges](docs/soporte-megadrive-2.png) |
+
+![Arcade bartops](docs/soporte-arcade.png)
 
 | System options (Y) | General settings (START) |
 | --- | --- |
-| ![System options](docs/ajustes-sistema-2.png) | ![General settings](docs/ajustes-7.png) |
+| ![System options](docs/ajustes-sistema-3.png) | ![General settings](docs/ajustes-7.png) |
 
 | Music player | Equalizer |
 | --- | --- |
@@ -52,9 +54,12 @@ The screenshots show the app with a personal collection; box art and console ima
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
   NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
   Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 board, CPS-2 and Naomi cartridges, the CPS-3 cartridge and a bartop
-  cabinet for Arcade, with the game title on the marquee and its picture on the screen. All games of a system share the same size and shape. If your collection has a real
+  cabinet for Arcade, with the game title on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS, Naomi, Atomiswave) stand upright so the whole cover fits, and
+  Master System carts carry the game name on their red strip. All games of a system share the same
+  size and shape. If your collection has a real
   picture of the medium (ES-DE `physicalmedia`), that one is shown instead. Choose it in
-  **Settings › Covers**.
+  **Settings › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
+  fill the label with the cover, cropping it, or to show the whole cover.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
 - **System cards** with text, logo, controller or console art, your choice.
