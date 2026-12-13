@@ -44,6 +44,7 @@ class UiState {
     val filters = mutableStateMapOf<String, Filter>()
     val frames = mutableStateMapOf<String, Frame>()
     var cards by mutableStateOf(CardStyle.Text)
+    var boxes3d by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
     var settingsRow by mutableStateOf(0)
 
@@ -117,6 +118,7 @@ class MainActivity : ComponentActivity() {
         ui.view = ViewMode.entries.getOrElse(prefs.getInt("view", 0)) { ViewMode.Row }
         ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", 0)) { CardStyle.Text }
+        ui.boxes3d = prefs.getBoolean("boxes3d", false)
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
@@ -352,6 +354,10 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putInt("cards", ui.cards.ordinal).apply()
                 fetchArt()
             }
+            3 -> {
+                ui.boxes3d = !ui.boxes3d
+                prefs.edit().putBoolean("boxes3d", ui.boxes3d).apply()
+            }
         }
     }
 
@@ -392,15 +398,20 @@ class MainActivity : ComponentActivity() {
     /** Descarga las carátulas que faltan en el sistema y recarga la biblioteca si llega alguna. */
     private fun scrape(system: GameSystem) {
         if (scraping) return
-        val missing = system.games.filter { it.cover == null }
+        val box3d = ui.boxes3d
+        val missing = system.games.filter { (if (box3d) it.box3d else it.cover) == null }
         when {
             missing.isEmpty() -> { ui.message = "No falta ninguna carátula en ${system.def.name}"; return }
-            !canScrape(system.def) -> { ui.message = "No hay carátulas en línea para ${system.def.name}"; return }
+            !canScrape(applicationContext, system.def, box3d) -> {
+                ui.message = if (box3d) "Las carátulas 3D en línea necesitan una cuenta de ScreenScraper"
+                else "No hay carátulas en línea para ${system.def.name}"
+                return
+            }
         }
         scraping = true
         ui.message = "Buscando carátulas… 0 / ${missing.size}"
         lifecycleScope.launch {
-            val (found, stopped) = scrapeCovers(applicationContext, system.def, missing) { done ->
+            val (found, stopped) = scrapeCovers(applicationContext, system.def, missing, box3d) { done ->
                 ui.message = "Buscando carátulas… $done / ${missing.size}"
             }
             if (found > 0) {
@@ -433,6 +444,6 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
         )
-        const val SETTINGS_ROWS = 3
+        const val SETTINGS_ROWS = 4
     }
 }

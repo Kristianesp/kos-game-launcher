@@ -29,7 +29,7 @@ Las carátulas de las capturas son ilustraciones de demostración creadas para e
   interna, con los nombres de carpeta de ES-DE. No hay nada que configurar.
 - **Tres vistas de juegos**: fila, columna y cubo giratorio. Favoritos y orden por nombre,
   favoritos o jugados recientemente.
-- **Carátulas.** Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
+- **Carátulas en 2D o en 3D.** Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
@@ -104,6 +104,8 @@ Con **X** en la lista de juegos, K'Os busca las carátulas que falten:
    sin necesidad de cuenta.
 2. Después, para las que sigan faltando, en [ScreenScraper](https://www.screenscraper.fr), si has
    configurado tu cuenta.
+
+Las cajas en 3D se toman de la carpeta `3dboxes` de ES-DE o de ScreenScraper.
 
 Para ScreenScraper, crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo:
 

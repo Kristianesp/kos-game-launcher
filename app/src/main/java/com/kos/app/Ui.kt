@@ -289,7 +289,7 @@ private fun imageLoader(context: Context): ImageLoader =
         .build()
         .also { loader = it }
 
-/** Panel de ajustes: los dos primeros son del sistema seleccionado y el tercero es general. */
+/** Panel de ajustes: los dos primeros son del sistema seleccionado y el resto son generales. */
 @Composable
 private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     val def = system.def
@@ -297,6 +297,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         "Filtro" to (ui.filters[def.id] ?: Filter.None).label,
         "Encuadre" to (ui.frames[def.id] ?: Frame.Original).label,
         "Tarjetas de sistema" to ui.cards.label,
+        "Carátulas" to if (ui.boxes3d) "3D" else "2D",
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(
@@ -346,7 +347,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp)
+                    Cover(games[it], accent, 200.dp, ui.boxes3d)
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -363,7 +364,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, zoom = zoom,
             ) {
-                if (cube) CubeFace(games[it], accent) else Cover(games[it], accent, 300.dp)
+                if (cube) CubeFace(games[it], accent, ui.boxes3d) else Cover(games[it], accent, 300.dp, ui.boxes3d)
             }
             BasicText(
                 title,
@@ -380,23 +381,24 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color) {
+private fun CubeFace(game: Game, accent: Color, box3d: Boolean) {
     Box(
         Modifier
             .size(320.dp)
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f))))
             .padding(14.dp),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp) }
+    ) { Cover(game, accent, 292.dp, box3d) }
 }
 
 /** Carátula del juego, o una caja con el título cuando no hay imagen. */
 @Composable
-private fun Cover(game: Game, accent: Color, size: Dp) {
+private fun Cover(game: Game, accent: Color, size: Dp, box3d: Boolean) {
+    val image = game.art(box3d)
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        if (game.cover != null) {
+        if (image != null) {
             AsyncImage(
-                model = game.cover,
+                model = image,
                 imageLoader = imageLoader(LocalContext.current),
                 contentDescription = game.title,
                 contentScale = ContentScale.Fit,

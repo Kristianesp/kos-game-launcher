@@ -44,8 +44,8 @@ sealed interface ScrapeResult {
     data class Stop(val reason: String) : ScrapeResult
 }
 
-/** Busca el juego por nombre de archivo y tamaño y guarda su carátula frontal en [target]. */
-fun screenScraperCover(account: ScreenScraperAccount, def: SystemDef, game: Game, target: File): ScrapeResult {
+/** Busca el juego por nombre de archivo y tamaño y guarda su carátula frontal, o su caja 3D, en [target]. */
+fun screenScraperCover(account: ScreenScraperAccount, def: SystemDef, game: Game, target: File, box3d: Boolean = false): ScrapeResult {
     val system = SYSTEM_IDS[def.id] ?: return ScrapeResult.Missing
     val query = Uri.parse("https://api.screenscraper.fr/api2/jeuInfos.php").buildUpon()
         .appendQueryParameter("devid", account.devId)
@@ -67,7 +67,7 @@ fun screenScraperCover(account: ScreenScraperAccount, def: SystemDef, game: Game
         423, 426, 429, 430, 431 -> return ScrapeResult.Stop("ScreenScraper ha cortado por hoy (cupo o saturación)")
         else -> return ScrapeResult.Missing
     }
-    val url = runCatching { coverUrl(JSONObject(String(body))) }.getOrNull() ?: return ScrapeResult.Missing
+    val url = runCatching { coverUrl(JSONObject(String(body)), if (box3d) "box-3D" else "box-2D") }.getOrNull() ?: return ScrapeResult.Missing
     val (mediaCode, image) = runCatching { get(url) }.getOrElse { return ScrapeResult.Missing }
     val isImage = image.size > 8 && (image[0] == 0x89.toByte() || image[0] == 0xFF.toByte())
     if (mediaCode != 200 || !isImage) return ScrapeResult.Missing
@@ -76,9 +76,9 @@ fun screenScraperCover(account: ScreenScraperAccount, def: SystemDef, game: Game
     return if (part.renameTo(target)) ScrapeResult.Found else ScrapeResult.Missing
 }
 
-private fun coverUrl(json: JSONObject): String? {
+private fun coverUrl(json: JSONObject, type: String): String? {
     val medias = json.getJSONObject("response").getJSONObject("jeu").optJSONArray("medias") ?: return null
-    val boxes = (0 until medias.length()).map { medias.getJSONObject(it) }.filter { it.optString("type") == "box-2D" }
+    val boxes = (0 until medias.length()).map { medias.getJSONObject(it) }.filter { it.optString("type") == type }
     return boxes.minByOrNull { REGION_ORDER.indexOf(it.optString("region")).let { at -> if (at < 0) REGION_ORDER.size else at } }
         ?.optString("url")?.takeIf { it.startsWith("https://") }
 }
