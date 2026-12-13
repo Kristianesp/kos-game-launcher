@@ -1,0 +1,85 @@
+package com.estante.app
+
+import android.content.ClipData
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import java.io.File
+
+private const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+
+/** Variantes de RetroArch, de la más a la menos compatible con lanzadores externos. */
+private val RETROARCH_PACKAGES = listOf("com.retroarch.aarch64", "com.retroarch")
+
+sealed interface LaunchResult {
+    data object Started : LaunchResult
+    data class Failed(val message: String) : LaunchResult
+
+    /** Falta que el usuario dé acceso a la carpeta de juegos; [hint] es dónde abrir el selector. */
+    data class NeedsFolder(val hint: Uri) : LaunchResult
+}
+
+private fun retroArchPackage(context: Context): String =
+    RETROARCH_PACKAGES.firstOrNull { pkg ->
+        runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+    } ?: RETROARCH_PACKAGES.last()
+
+/** Identificador de documento del proveedor de almacenamiento: "primary:ROMs/psx/a.chd" o "E4DB-357F:Roms/psx/a.chd". */
+private fun documentId(file: File): String? {
+    val path = file.absolutePath
+    val internal = "/storage/emulated/0/"
+    if (path.startsWith(internal)) return "primary:" + path.removePrefix(internal)
+    val parts = path.removePrefix("/storage/").split('/', limit = 2)
+    return if (path.startsWith("/storage/") && parts.size == 2) "${parts[0]}:${parts[1]}" else null
+}
+
+/**
+ * URI del juego dentro de una carpeta a la que el usuario ya nos dio acceso. Los emuladores
+ * independientes no pueden leer rutas, así que les cedemos nuestro permiso sobre ese documento.
+ */
+private fun grantedDocumentUri(context: Context, docId: String): Uri? =
+    context.contentResolver.persistedUriPermissions
+        .filter { it.isReadPermission && it.uri.authority == STORAGE_AUTHORITY }
+        .firstOrNull { permission ->
+            val tree = DocumentsContract.getTreeDocumentId(permission.uri)
+            docId.startsWith(if (tree.endsWith(":")) tree else "$tree/")
+        }
+        ?.let { DocumentsContract.buildDocumentUriUsingTree(it.uri, docId) }
+
+fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
+    val intent = when (val launch = system.launch) {
+        is Launch.RetroArch -> Intent(Intent.ACTION_MAIN).apply {
+            val pkg = retroArchPackage(context)
+            component = ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture")
+            putExtra("ROM", game.file.absolutePath)
+            putExtra("LIBRETRO", "/data/data/$pkg/cores/${launch.core}_libretro_android.so")
+            putExtra("CONFIGFILE", "/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg")
+        }
+
+        is Launch.App -> {
+            val docId = documentId(game.file) ?: return LaunchResult.Failed("No sé abrir juegos desde ${game.file.parent}")
+            val uri = grantedDocumentUri(context, docId) ?: run {
+                // Abrimos el selector en la carpeta "Roms" que contiene la del sistema.
+                val romsId = documentId(game.file.parentFile?.parentFile ?: game.file) ?: docId
+                return LaunchResult.NeedsFolder(DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, romsId))
+            }
+            Intent(Intent.ACTION_VIEW).apply {
+                component = ComponentName(launch.pkg, launch.pkg + launch.activity)
+                data = uri
+                clipData = ClipData.newRawUri(null, uri)
+                putExtra(launch.extra, uri.toString())
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+    }
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+    return try {
+        context.startActivity(intent)
+        LaunchResult.Started
+    } catch (e: Exception) {
+        LaunchResult.Failed("No se pudo abrir ${system.name}: falta el emulador o no acepta el juego")
+    }
+}

@@ -1,0 +1,428 @@
+package com.estante.app
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Screen { Systems, Games, Music }
+
+enum class ViewMode { Row, Column, Cube }
+
+enum class Sort(val label: String) { Name("A–Z"), Favorites("Favoritos primero"), Recent("Recientes") }
+
+/** Estado de la interfaz. Lo modifica el mando y lo pinta Compose. */
+class UiState {
+    var hasAccess by mutableStateOf(false)
+    var loading by mutableStateOf(true)
+    var systems by mutableStateOf<List<GameSystem>>(emptyList())
+    var screen by mutableStateOf(Screen.Systems)
+    var systemIndex by mutableStateOf(0)
+    var view by mutableStateOf(ViewMode.Row)
+    var sort by mutableStateOf(Sort.Name)
+    var launching by mutableStateOf(false)
+    val music = MusicPlayer()
+    var message by mutableStateOf<String?>(null)
+    val gameIndex = mutableStateMapOf<String, Int>()
+    val filters = mutableStateMapOf<String, Filter>()
+    val frames = mutableStateMapOf<String, Frame>()
+    var cards by mutableStateOf(CardStyle.Text)
+    var settingsOpen by mutableStateOf(false)
+    var settingsRow by mutableStateOf(0)
+
+    /** Cambia al terminar una descarga de logos, para que las tarjetas vuelvan a mirar el disco. */
+    var artRevision by mutableStateOf(0)
+
+    /** Favoritos y última vez jugado, por clave de juego. */
+    var favorites by mutableStateOf<Set<String>>(emptySet())
+    var played by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    private var revision by mutableStateOf(0)
+    private val ordered = HashMap<String, List<Game>>()
+
+    val current: GameSystem? get() = systems.getOrNull(systemIndex)
+    fun indexOf(system: GameSystem): Int = (gameIndex[system.def.id] ?: 0).coerceIn(0, system.games.lastIndex)
+    fun key(system: GameSystem, game: Game): String = "${system.def.id}/${game.file.name}"
+    fun isFavorite(system: GameSystem, game: Game): Boolean = key(system, game) in favorites
+
+    /** Juegos del sistema en el orden elegido. Se calcula una vez y se reutiliza hasta [reorder]. */
+    fun games(system: GameSystem): List<Game> {
+        revision
+        return ordered.getOrPut(system.def.id) {
+            when (sort) {
+                Sort.Name -> system.games
+                Sort.Favorites -> system.games.sortedByDescending { key(system, it) in favorites }
+                Sort.Recent -> system.games.sortedByDescending { played[key(system, it)] ?: 0L }
+            }
+        }
+    }
+
+    fun reorder() {
+        ordered.clear()
+        revision++
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private val ui = UiState()
+    private val prefs by lazy { getSharedPreferences("estante", MODE_PRIVATE) }
+
+    /** Juego que esperaba a que el usuario diera acceso a su carpeta. */
+    private var pending: Pair<SystemDef, Game>? = null
+    private var scraping = false
+
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val waiting = pending
+        pending = null
+        if (tree == null) {
+            ui.message = "Sin acceso a la carpeta no puedo abrir este emulador"
+            return@registerForActivityResult
+        }
+        contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ui.message = null
+        // Si la carpeta elegida no contiene el juego, avisamos en vez de volver a abrir el selector.
+        waiting?.let { (system, game) ->
+            when (val result = launchGame(this, system, game)) {
+                is LaunchResult.Failed -> ui.message = result.message
+                is LaunchResult.NeedsFolder -> ui.message = "Esa carpeta no contiene este juego. Elige la carpeta «Roms»"
+                LaunchResult.Started -> Unit
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        ui.view = ViewMode.entries.getOrElse(prefs.getInt("view", 0)) { ViewMode.Row }
+        ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
+        ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", 0)) { CardStyle.Text }
+        ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
+        ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
+            val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
+            it.substringAfter('|') to at
+        }.toMap()
+        setContent { EstanteApp(ui) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ui.music.resume()
+    }
+
+    override fun onStop() {
+        ui.music.interrupt()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        ui.music.release()
+        super.onDestroy()
+    }
+
+    private fun openMusic() {
+        ui.screen = Screen.Music
+        if (ui.music.scanned) return
+        lifecycleScope.launch {
+            ui.music.tracks = withContext(Dispatchers.IO) { scanMusic(applicationContext) }
+            ui.music.scanned = true
+        }
+    }
+
+    private fun onMusicKey(code: Int, repeat: Int) {
+        val music = ui.music
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> music.move(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> music.move(1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> music.move(-10)
+            KeyEvent.KEYCODE_BUTTON_R1 -> music.move(10)
+            in CONFIRM -> if (repeat == 0) music.activate()?.let { ui.message = it }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (repeat == 0) music.skip(1)?.let { ui.message = it }
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) music.skip(-1)?.let { ui.message = it }
+            KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) {
+                music.shuffle = !music.shuffle
+                ui.message = if (music.shuffle) "Orden aleatorio" else "Orden de la lista"
+            }
+            KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
+                music.release()
+                music.scanned = false
+                openMusic()
+            }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val access = Environment.isExternalStorageManager()
+        if (access && (!ui.hasAccess || ui.systems.isEmpty())) rescan()
+        ui.hasAccess = access
+        if (!access) ui.loading = false
+        ui.launching = false
+    }
+
+    private fun rescan() {
+        ui.loading = true
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+            ui.systems = found
+            ui.reorder()
+            found.forEach {
+                ui.filters[it.def.id] = filterOf(it.def)
+                ui.frames[it.def.id] = frameOf(it.def)
+            }
+            fetchArt()
+            ui.systemIndex = found.indexOfFirst { it.def.id == prefs.getString("system", null) }.coerceAtLeast(0)
+            ui.loading = false
+        }
+    }
+
+    private fun askAccess() {
+        val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+        runCatching { startActivity(intent) }
+            .onFailure { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        val ours = code in HANDLED
+        if (!ours) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && onKey(code, event.repeatCount)) return true
+        // El botón atrás en la pantalla principal sigue el comportamiento normal de Android.
+        return if (code == KeyEvent.KEYCODE_BACK) super.dispatchKeyEvent(event) else true
+    }
+
+    /** Devuelve true si la tecla se ha gestionado. */
+    private fun onKey(code: Int, repeat: Int): Boolean {
+        if (!scraping) ui.message = null
+        if (!ui.hasAccess) {
+            if (code in CONFIRM && repeat == 0) askAccess()
+            return code != KeyEvent.KEYCODE_BACK
+        }
+        val system = ui.current ?: return code != KeyEvent.KEYCODE_BACK
+        if (ui.launching) return true
+        if (ui.settingsOpen) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = (ui.settingsRow - 1).coerceAtLeast(0)
+                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = (ui.settingsRow + 1).coerceAtMost(SETTINGS_ROWS - 1)
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) changeSetting(system, -1)
+                KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) changeSetting(system, 1)
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
+            }
+            return true
+        }
+        if (ui.screen == Screen.Music) {
+            onMusicKey(code, repeat)
+            return true
+        }
+        val vertical = ui.view == ViewMode.Column && ui.screen == Screen.Games
+        val prev = if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT
+        val next = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
+
+        when (ui.screen) {
+            Screen.Music -> Unit
+            Screen.Systems -> when (code) {
+                prev -> moveSystem(-1)
+                next -> moveSystem(1)
+                KeyEvent.KEYCODE_BUTTON_L1 -> moveSystem(-3)
+                KeyEvent.KEYCODE_BUTTON_R1 -> moveSystem(3)
+                in CONFIRM -> if (repeat == 0) {
+                    prefs.edit().putString("system", system.def.id).apply()
+                    ui.screen = Screen.Games
+                }
+                KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
+                KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
+                    ui.settingsRow = 0
+                    ui.settingsOpen = true
+                }
+                KeyEvent.KEYCODE_BACK -> return false
+            }
+
+            Screen.Games -> when (code) {
+                prev -> moveGame(system, -1)
+                next -> moveGame(system, 1)
+                KeyEvent.KEYCODE_BUTTON_L1 -> moveGame(system, -10)
+                KeyEvent.KEYCODE_BUTTON_R1 -> moveGame(system, 10)
+                in CONFIRM -> if (repeat == 0) play(system, ui.games(system)[ui.indexOf(system)])
+                KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) scrape(system)
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
+                    ui.view = ViewMode.entries[(ui.view.ordinal + 1) % ViewMode.entries.size]
+                    prefs.edit().putInt("view", ui.view.ordinal).apply()
+                }
+                KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) toggleFavorite(system)
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) {
+                    val sort = Sort.entries[(ui.sort.ordinal + 1) % Sort.entries.size]
+                    prefs.edit().putInt("sort", sort.ordinal).apply()
+                    reorder(system) { ui.sort = sort }
+                    ui.message = "Orden: ${sort.label}"
+                }
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
+            }
+        }
+        return true
+    }
+
+    /** La carátula crece un instante antes de abrir el emulador. */
+    private fun play(system: GameSystem, game: Game) {
+        ui.launching = true
+        lifecycleScope.launch {
+            delay(260)
+            val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
+            when (val result = launchGame(this@MainActivity, system.def, game)) {
+                LaunchResult.Started -> {
+                    ui.message = notice
+                    ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
+                    prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
+                    // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
+                    delay(1500)
+                    if (ui.sort == Sort.Recent) reorder(system) {}
+                    return@launch
+                }
+                is LaunchResult.Failed -> ui.message = result.message
+                is LaunchResult.NeedsFolder -> {
+                    pending = system.def to game
+                    ui.message = "Elige la carpeta «Roms» y pulsa «Usar esta carpeta»"
+                    pickFolder.launch(result.hint)
+                }
+            }
+            ui.launching = false
+        }
+    }
+
+    private fun filterOf(def: SystemDef): Filter {
+        val saved = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }
+        return if (saved in filtersFor(def)) saved else Filter.None
+    }
+
+    private fun frameOf(def: SystemDef): Frame {
+        val saved = Frame.entries.getOrElse(prefs.getInt("frame_${def.id}", 0)) { Frame.Original }
+        return if (saved in framesFor(def)) saved else Frame.Original
+    }
+
+    /** La configuración va por carpeta de juegos, así que se escribe para la del juego que se abre. */
+    private fun applyLook(system: GameSystem, game: Game): String? {
+        val folder = game.file.parentFile?.name ?: return null
+        return applyLook(applicationContext, system.def, filterOf(system.def), frameOf(system.def), folder)
+    }
+
+    private fun <T> step(options: List<T>, current: T, delta: Int): T =
+        options[(options.indexOf(current) + delta + options.size) % options.size]
+
+    private fun changeSetting(system: GameSystem, delta: Int) {
+        val def = system.def
+        when (ui.settingsRow) {
+            0 -> {
+                val options = filtersFor(def)
+                if (options.size < 2) { ui.message = "Los filtros de ${def.name} se ajustan en su emulador"; return }
+                val filter = step(options, filterOf(def), delta)
+                prefs.edit().putInt("filter_${def.id}", filter.ordinal).apply()
+                ui.filters[def.id] = filter
+            }
+            1 -> {
+                val options = framesFor(def)
+                if (options.size < 2) { ui.message = "El encuadre de ${def.name} se ajusta en su emulador"; return }
+                val frame = step(options, frameOf(def), delta)
+                prefs.edit().putInt("frame_${def.id}", frame.ordinal).apply()
+                ui.frames[def.id] = frame
+            }
+            2 -> {
+                ui.cards = step(CardStyle.entries, ui.cards, delta)
+                prefs.edit().putInt("cards", ui.cards.ordinal).apply()
+                fetchArt()
+            }
+        }
+    }
+
+    /** Baja los logos que falten para el estilo de tarjeta elegido. */
+    private fun fetchArt() {
+        val style = ui.cards
+        if (style == CardStyle.Text) return
+        lifecycleScope.launch {
+            val missing = downloadArt(applicationContext, ui.systems.map { it.def }, style) { ui.artRevision++ }
+            ui.artRevision++
+            if (missing == ui.systems.size) ui.message = "No he podido descargar los logos. Revisa la conexión"
+        }
+    }
+
+    private fun toggleFavorite(system: GameSystem) {
+        val key = ui.key(system, ui.games(system)[ui.indexOf(system)])
+        reorder(system) { ui.favorites = if (key in ui.favorites) ui.favorites - key else ui.favorites + key }
+        prefs.edit().putStringSet("favorites", ui.favorites).apply()
+    }
+
+    /** Aplica un cambio que altera el orden y deja la selección sobre el mismo juego. */
+    private fun reorder(system: GameSystem, change: () -> Unit) {
+        val selected = ui.games(system)[ui.indexOf(system)]
+        change()
+        ui.reorder()
+        ui.gameIndex[system.def.id] = ui.games(system).indexOf(selected).coerceAtLeast(0)
+    }
+
+    /** Descarga las carátulas que faltan en el sistema y recarga la biblioteca si llega alguna. */
+    private fun scrape(system: GameSystem) {
+        if (scraping) return
+        val missing = system.games.filter { it.cover == null }
+        when {
+            missing.isEmpty() -> { ui.message = "No falta ninguna carátula en ${system.def.name}"; return }
+            !canScrape(system.def) -> { ui.message = "No hay carátulas en línea para ${system.def.name}"; return }
+        }
+        scraping = true
+        ui.message = "Buscando carátulas… 0 / ${missing.size}"
+        lifecycleScope.launch {
+            val (found, stopped) = scrapeCovers(applicationContext, system.def, missing) { done ->
+                ui.message = "Buscando carátulas… $done / ${missing.size}"
+            }
+            if (found > 0) {
+                val selected = ui.key(system, ui.games(system)[ui.indexOf(system)])
+                ui.systems = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+                ui.reorder()
+                ui.systems.firstOrNull { it.def.id == system.def.id }?.let { fresh ->
+                    ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
+                }
+            }
+            ui.message = "$found carátulas nuevas, ${missing.size - found} sin encontrar" + (stopped?.let { ". $it" } ?: "")
+            scraping = false
+        }
+    }
+
+    private fun moveSystem(delta: Int) {
+        ui.systemIndex = (ui.systemIndex + delta).coerceIn(0, ui.systems.lastIndex)
+    }
+
+    private fun moveGame(system: GameSystem, delta: Int) {
+        ui.gameIndex[system.def.id] = (ui.indexOf(system) + delta).coerceIn(0, system.games.lastIndex)
+    }
+
+    private companion object {
+        val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
+        val HANDLED = CONFIRM + setOf(
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
+        )
+        const val SETTINGS_ROWS = 3
+    }
+}
