@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = (ui.settingsRow + 1).coerceAtMost(SETTINGS_ROWS - 1)
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) changeSetting(system, -1)
                 KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) changeSetting(system, 1)
-                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
             }
             return true
         }
@@ -261,10 +261,7 @@ class MainActivity : ComponentActivity() {
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
-                    ui.settingsRow = 0
-                    ui.settingsOpen = true
-                }
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings()
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -280,12 +277,7 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putInt("view", ui.view.ordinal).apply()
                 }
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) toggleFavorite(system)
-                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) {
-                    val sort = Sort.entries[(ui.sort.ordinal + 1) % Sort.entries.size]
-                    prefs.edit().putInt("sort", sort.ordinal).apply()
-                    reorder(system) { ui.sort = sort }
-                    ui.message = S.SORT_MESSAGE.s(sort.label)
-                }
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings()
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
             }
         }
@@ -338,6 +330,11 @@ class MainActivity : ComponentActivity() {
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
         options[(options.indexOf(current) + delta + options.size) % options.size]
 
+    private fun openSettings() {
+        ui.settingsRow = 0
+        ui.settingsOpen = true
+    }
+
     private fun changeSetting(system: GameSystem, delta: Int) {
         val def = system.def
         when (ui.settingsRow) {
@@ -374,6 +371,11 @@ class MainActivity : ComponentActivity() {
                 val options = listOf<Lang?>(null) + Lang.entries
                 I18n.choice = step(options, I18n.choice, delta)
                 prefs.edit().putInt("lang", I18n.choice?.ordinal ?: -1).apply()
+            }
+            6 -> {
+                val sort = step(Sort.entries, ui.sort, delta)
+                prefs.edit().putInt("sort", sort.ordinal).apply()
+                reorder(system) { ui.sort = sort }
             }
         }
     }
@@ -456,6 +458,6 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
         )
-        const val SETTINGS_ROWS = 6
+        const val SETTINGS_ROWS = 7
     }
 }

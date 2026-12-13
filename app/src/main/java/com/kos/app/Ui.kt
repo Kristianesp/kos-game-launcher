@@ -331,6 +331,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.COVERS.s to if (ui.boxes3d) "3D" else "2D",
         S.BEZELS.s to if (ui.oled) S.BEZEL_BLACK.s else S.BEZEL_COLOR.s,
         S.LANGUAGE.s to (I18n.choice?.label ?: S.AUTOMATIC.s),
+        S.GAME_ORDER.s to ui.sort.label,
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(
