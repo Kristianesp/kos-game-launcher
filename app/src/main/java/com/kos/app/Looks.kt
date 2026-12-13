@@ -38,14 +38,6 @@ enum class Frame(private val text: S) {
 /** Resolución nativa del sistema. Sin [aspect] los píxeles son cuadrados. */
 private class Geometry(val width: Int, val lines: Int, val aspect: Float? = null)
 
-/** Nombre de la carpeta que RetroArch usa para la configuración de cada núcleo. */
-private val CORE_FOLDERS = mapOf(
-    "mgba" to "mGBA", "fceumm" to "FCEUmm", "snes9x" to "Snes9x",
-    "genesis_plus_gx" to "Genesis Plus GX", "picodrive" to "PicoDrive",
-    "mednafen_pce_fast" to "Beetle PCE Fast", "mednafen_ngp" to "Beetle NeoPop",
-    "fbneo" to "FinalBurn Neo", "flycast" to "Flycast", "retro8" to "Retro8",
-)
-
 private val GEOMETRY = mapOf(
     "gb" to Geometry(160, 144), "gbc" to Geometry(160, 144), "gba" to Geometry(240, 160),
     "gamegear" to Geometry(160, 144), "ngpc" to Geometry(160, 152),
@@ -66,7 +58,8 @@ private const val ASPECT_FULL = 24
 private val RETROARCH get() = File(Environment.getExternalStorageDirectory(), "RetroArch")
 private val ASSETS get() = File(RETROARCH, "kos")
 
-private fun folderOf(def: SystemDef): String? = (def.launch as? Launch.RetroArch)?.let { CORE_FOLDERS[it.core] }
+/** Carpeta de configuración de RetroArch para el núcleo activo; null si el sistema usa otro emulador. */
+private fun folderOf(def: SystemDef): String? = (def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] }
 
 /** Filtros que se pueden elegir para el sistema. Los de 3D quedan fuera: les cuesta rendimiento. */
 fun filtersFor(def: SystemDef): List<Filter> =

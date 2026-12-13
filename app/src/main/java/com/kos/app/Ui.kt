@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -344,6 +346,9 @@ private fun imageLoader(context: Context): ImageLoader =
 @Composable
 private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     val def = system.def
+    val context = LocalContext.current
+    val active = def.active
+    val ready = remember(active) { installed(context, active) }
     val rows = listOf(
         S.FILTER.s to (ui.filters[def.id] ?: Filter.None).label,
         S.FRAMING.s to (ui.frames[def.id] ?: Frame.Original).label,
@@ -353,6 +358,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.LANGUAGE.s to (I18n.choice?.label ?: S.AUTOMATIC.s),
         S.GAME_ORDER.s to ui.sort.label,
         S.BUTTON_LEGEND.s to if (ui.legend) S.SHOWN.s else S.HIDDEN.s,
+        S.EMULATOR.s to def.active.label + if (ready) "" else "  (${S.NOT_INSTALLED.s})",
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(
@@ -363,7 +369,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
             .background(Color(0xFF1B1D24))
             .padding(horizontal = 26.dp, vertical = 24.dp),
     ) {
-        BasicText(if (ui.settingsGeneral) S.SETTINGS.s else S.IMAGE_OF.s(def.name).uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
+        BasicText(if (ui.settingsGeneral) S.SETTINGS.s else def.name.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
         Spacer(Modifier.height(16.dp))
         for (index in settingsRows(ui.settingsGeneral)) {
             val (name, value) = rows[index]
@@ -509,61 +515,221 @@ private fun BoxScope.NowPlaying(track: Track, playing: Boolean) {
     )
 }
 
+/** Filas de la lista de canciones que caben a la altura del panel de la carátula. */
+private const val TRACK_ROWS = 7
+
 @Composable
 private fun MusicScreen(music: MusicPlayer, accent: Color, legend: Boolean) {
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(44.dp))
-        val count = if (music.tracks.isEmpty()) "" else "   ${music.selected + 1} / ${music.tracks.size}"
-        BasicText(S.MUSIC.s + count + if (music.shuffle) "   ${S.SHUFFLE_TAG.s}" else "", style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
-        when {
-            !music.scanned -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BasicText(S.SEARCHING_MUSIC.s, style = text(20, FontWeight.Bold))
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(44.dp))
+            val count = if (music.tracks.isEmpty()) "" else "   ${music.selected + 1} / ${music.tracks.size}"
+            BasicText(S.MUSIC.s + count, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
+            when {
+                !music.scanned -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    BasicText(S.SEARCHING_MUSIC.s, style = text(20, FontWeight.Bold))
+                }
+                music.tracks.isEmpty() -> Column(Modifier.weight(1f).padding(40.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    BasicText(S.NO_MUSIC.s, style = text(24, FontWeight.Bold))
+                    Spacer(Modifier.height(10.dp))
+                    BasicText(S.NO_MUSIC_HOW.s, style = text(15, color = Muted, align = TextAlign.Center))
+                }
+                else -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    // La lista empieza a la altura de la carátula y mide lo mismo que el panel.
+                    Row(Modifier.widthIn(max = 880.dp).fillMaxWidth().padding(horizontal = 26.dp), verticalAlignment = Alignment.Top) {
+                        NowPlayingPanel(music, accent, Modifier.width(236.dp))
+                        Spacer(Modifier.width(22.dp))
+                        TrackList(music, accent, Modifier.weight(1f))
+                    }
+                }
             }
-            music.tracks.isEmpty() -> Column(Modifier.weight(1f).padding(40.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                BasicText(S.NO_MUSIC.s, style = text(24, FontWeight.Bold))
-                Spacer(Modifier.height(10.dp))
-                BasicText(S.NO_MUSIC_HOW.s, style = text(15, color = Muted, align = TextAlign.Center))
-            }
-            else -> Carousel(music.tracks.size, music.selected, vertical = true, spacing = 62.dp, modifier = Modifier.fillMaxWidth().weight(1f), shrink = 0.12f) { index ->
-                TrackRow(music.tracks[index], index == music.current, music.playing, accent)
+            Hints(S.HINTS_MUSIC.s, visible = legend)
+        }
+        if (music.eqOpen) EqPanel(music, accent)
+    }
+}
+
+/** Lista alineada arriba: solo se desplaza cuando la selección sale de las filas visibles. */
+@Composable
+private fun TrackList(music: MusicPlayer, accent: Color, modifier: Modifier) {
+    val window = remember { IntArray(1) }
+    val last = (music.tracks.size - TRACK_ROWS).coerceAtLeast(0)
+    window[0] = window[0].coerceIn((music.selected - TRACK_ROWS + 1).coerceAtLeast(0), music.selected).coerceIn(0, last)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        for (index in window[0] until minOf(window[0] + TRACK_ROWS, music.tracks.size)) {
+            key(index) { TrackRow(music.tracks[index], index == music.selected, index == music.current, music.playing, accent) }
+        }
+    }
+}
+
+private fun hz(frequency: Int): String = if (frequency < 1000) "$frequency" else "%.1fk".format(java.util.Locale.ROOT, frequency / 1000f).replace(".0k", "k")
+
+/** Ecualizador: preajuste arriba y una barra vertical por banda. */
+@Composable
+private fun BoxScope.EqPanel(music: MusicPlayer, accent: Color) {
+    val gains = music.gains
+    val bright = lerp(accent, Color.White, 0.35f)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
+    Column(
+        Modifier
+            .align(Alignment.Center)
+            .width(480.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF1B1D24))
+            .padding(horizontal = 26.dp, vertical = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BasicText(S.EQUALIZER.s, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
+        Spacer(Modifier.height(12.dp))
+        BasicText("‹   ${music.preset.label}   ›", style = text(20, FontWeight.Bold))
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            for (band in EQ_BANDS.indices) {
+                val selected = band == music.eqBand
+                val gain = gains[band]
+                Column(
+                    Modifier
+                        .width(66.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) lerp(Color(0xFF1B1D24), accent, 0.45f) else Color.Transparent)
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BasicText(if (gain > 0) "+$gain" else "$gain", style = text(13, FontWeight.Bold, if (selected) Paper else Muted))
+                    Spacer(Modifier.height(8.dp))
+                    androidx.compose.foundation.Canvas(Modifier.width(30.dp).height(150.dp)) {
+                        val cx = size.width / 2
+                        val knob = 9.dp.toPx()
+                        val middle = size.height / 2
+                        val y = middle - gain / EQ_MAX.toFloat() * (middle - knob)
+                        val cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        fun at(y: Float) = androidx.compose.ui.geometry.Offset(cx, y)
+                        drawLine(Color(0xFF2A2D36), at(knob), at(size.height - knob), 5.dp.toPx(), cap)
+                        drawLine(bright, at(middle), at(y), 5.dp.toPx(), cap)
+                        drawLine(Muted.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, middle), androidx.compose.ui.geometry.Offset(size.width, middle), 1.dp.toPx())
+                        drawCircle(if (selected) Paper else bright, knob, at(y))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    BasicText(hz(EQ_BANDS[band]), style = text(12, color = Muted))
+                }
             }
         }
-        music.now?.let { ProgressBar(music, accent) }
         Spacer(Modifier.height(16.dp))
-        Hints(S.HINTS_MUSIC.s, visible = legend)
+        Hints(S.HINTS_EQ.s)
+    }
+}
+
+/** Carátula, título, progreso y controles de la canción que suena (o de la elegida si no suena nada). */
+@Composable
+private fun NowPlayingPanel(music: MusicPlayer, accent: Color, modifier: Modifier) {
+    val track = music.now ?: music.tracks.getOrNull(music.selected) ?: return
+    val info by androidx.compose.runtime.produceState<TrackInfo?>(null, track.file) {
+        value = null
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readTrackInfo(track.file) }
+    }
+    val art = remember(info) { info?.art?.asImageBitmap() }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(204.dp)
+                .shadow(18.dp, RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(lerp(accent, Color.White, 0.12f), lerp(accent, Color.Black, 0.6f)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (art != null) {
+                androidx.compose.foundation.Image(art, track.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                BasicText("♪", style = text(76, FontWeight.Bold, Paper.copy(alpha = 0.85f)))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        BasicText(info?.title ?: track.title, style = text(17, FontWeight.Bold, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(3.dp))
+        BasicText(
+            listOfNotNull(info?.artist, info?.album ?: track.album.takeIf { it.isNotEmpty() }).joinToString("  ·  ").ifEmpty { " " },
+            style = text(13, color = Muted, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(12.dp))
+        Progress(music, accent)
+        Spacer(Modifier.height(10.dp))
+        Transport(music.playing, music.shuffle, lerp(accent, Color.White, 0.45f))
     }
 }
 
 @Composable
-private fun TrackRow(track: Track, current: Boolean, playing: Boolean, accent: Color) {
+private fun TrackRow(track: Track, selected: Boolean, current: Boolean, playing: Boolean, accent: Color) {
     Row(
         Modifier
-            .width(540.dp)
-            .height(54.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (current) lerp(Color(0xFF1B1D24), accent, 0.5f) else Color(0xFF1B1D24))
-            .padding(horizontal = 18.dp),
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) lerp(Color(0xFF1B1D24), accent, 0.5f) else Color(0xFF1B1D24))
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(if (!current) "" else if (playing) "♪" else "Ⅱ", style = text(17, FontWeight.Bold), modifier = Modifier.width(30.dp))
-        BasicText(track.title, style = text(17, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (track.album.isNotEmpty()) {
-            BasicText(track.album, style = text(13, color = Muted, align = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).width(150.dp))
-        }
+        BasicText(if (!current) "" else if (playing) "♪" else "Ⅱ", style = text(15, FontWeight.Bold), modifier = Modifier.width(24.dp))
+        BasicText(track.title, style = text(15, if (current) FontWeight.Bold else FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 
+private fun clock(ms: Int): String = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+
 @Composable
-private fun ProgressBar(music: MusicPlayer, accent: Color) {
-    var progress by remember { mutableStateOf(0f) }
+private fun Progress(music: MusicPlayer, accent: Color) {
+    var position by remember { mutableStateOf(0) }
+    var duration by remember { mutableStateOf(0) }
     LaunchedEffect(music.current, music.playing) {
-        progress = music.progress()
-        while (music.playing) {
+        do {
+            position = music.position()
+            duration = music.duration()
             delay(500)
-            progress = music.progress()
-        }
+        } while (music.playing)
     }
-    Box(Modifier.width(540.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF2A2D36))) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(lerp(accent, Color.White, 0.35f)))
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF2A2D36))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f).background(lerp(accent, Color.White, 0.35f)))
+    }
+    Spacer(Modifier.height(5.dp))
+    Row(Modifier.fillMaxWidth()) {
+        BasicText(clock(position), style = text(11, color = Muted), modifier = Modifier.weight(1f))
+        BasicText(if (duration > 0) clock(duration) else "–:––", style = text(11, color = Muted))
+    }
+}
+
+/** Controles dibujados: aleatorio, anterior, reproducir o pausa y siguiente. Se manejan con el mando. */
+@Composable
+private fun Transport(playing: Boolean, shuffle: Boolean, highlight: Color) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+        val cy = size.height / 2
+        val cx = size.width / 2
+        val u = size.height / 46f
+        fun triangle(x: Float, half: Float, right: Boolean, color: Color) {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                val tip = if (right) x + half else x - half
+                val base = if (right) x - half else x + half
+                moveTo(base, cy - half * 1.1f); lineTo(tip, cy); lineTo(base, cy + half * 1.1f); close()
+            }
+            drawPath(path, color)
+        }
+        // Centro: círculo claro con el símbolo oscuro.
+        drawCircle(Paper, radius = 22 * u, center = androidx.compose.ui.geometry.Offset(cx, cy))
+        if (playing) {
+            for (dx in listOf(-7f, 3f)) drawRect(Ink, androidx.compose.ui.geometry.Offset(cx + dx * u, cy - 9 * u), androidx.compose.ui.geometry.Size(4.5f * u, 18 * u))
+        } else {
+            triangle(cx + 1.5f * u, 8 * u, true, Ink)
+        }
+        // Anterior y siguiente: triángulo y tope.
+        for (side in listOf(-1f, 1f)) {
+            val x = cx + side * 58 * u
+            triangle(x, 7 * u, side > 0, Paper)
+            drawRect(Paper, androidx.compose.ui.geometry.Offset(x + side * 8 * u - 1.5f * u, cy - 8 * u), androidx.compose.ui.geometry.Size(3 * u, 16 * u))
+        }
+        // Aleatorio: dos líneas que se cruzan; se ilumina cuando está activo.
+        val color = if (shuffle) highlight else Muted.copy(alpha = 0.55f)
+        val sx = cx - 104 * u
+        val stroke = 2.4f * u
+        drawLine(color, androidx.compose.ui.geometry.Offset(sx - 9 * u, cy - 6 * u), androidx.compose.ui.geometry.Offset(sx + 9 * u, cy + 6 * u), stroke)
+        drawLine(color, androidx.compose.ui.geometry.Offset(sx - 9 * u, cy + 6 * u), androidx.compose.ui.geometry.Offset(sx + 9 * u, cy - 6 * u), stroke)
+        for (dy in listOf(-6f, 6f)) drawCircle(color, 3.2f * u, androidx.compose.ui.geometry.Offset(sx + 9 * u, cy + dy * u))
     }
 }

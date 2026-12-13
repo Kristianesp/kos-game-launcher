@@ -21,10 +21,17 @@ sealed interface LaunchResult {
     data class NeedsFolder(val hint: Uri) : LaunchResult
 }
 
+fun installed(context: Context, pkg: String): Boolean =
+    runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
+
+/** Si el emulador activo del sistema está instalado. */
+fun installed(context: Context, launch: Launch): Boolean = when (launch) {
+    is Launch.RetroArch -> RETROARCH_PACKAGES.any { installed(context, it) }
+    is Launch.App -> installed(context, launch.pkg)
+}
+
 private fun retroArchPackage(context: Context): String =
-    RETROARCH_PACKAGES.firstOrNull { pkg ->
-        runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
-    } ?: RETROARCH_PACKAGES.last()
+    RETROARCH_PACKAGES.firstOrNull { installed(context, it) } ?: RETROARCH_PACKAGES.last()
 
 /** Identificador de documento del proveedor de almacenamiento: "primary:ROMs/psx/a.chd" o "E4DB-357F:Roms/psx/a.chd". */
 private fun documentId(file: File): String? {
@@ -49,9 +56,10 @@ private fun grantedDocumentUri(context: Context, docId: String): Uri? =
         ?.let { DocumentsContract.buildDocumentUriUsingTree(it.uri, docId) }
 
 fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
-    val intent = when (val launch = system.launch) {
+    val intent = when (val launch = system.active) {
         is Launch.RetroArch -> Intent(Intent.ACTION_MAIN).apply {
             val pkg = retroArchPackage(context)
+            if (!installed(context, pkg)) return LaunchResult.Failed(S.EMULATOR_MISSING.s("RetroArch"))
             component = ComponentName(pkg, "com.retroarch.browser.retroactivity.RetroActivityFuture")
             putExtra("ROM", game.file.absolutePath)
             putExtra("LIBRETRO", "/data/data/$pkg/cores/${launch.core}_libretro_android.so")
@@ -59,17 +67,18 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
         }
 
         is Launch.App -> {
+            if (!installed(context, launch.pkg)) return LaunchResult.Failed(S.EMULATOR_MISSING.s(launch.label))
             val docId = documentId(game.file) ?: return LaunchResult.Failed(S.CANT_OPEN_FROM.s(game.file.parent ?: ""))
             val uri = grantedDocumentUri(context, docId) ?: run {
                 // Abrimos el selector en la carpeta "Roms" que contiene la del sistema.
                 val romsId = documentId(game.file.parentFile?.parentFile ?: game.file) ?: docId
                 return LaunchResult.NeedsFolder(DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, romsId))
             }
-            Intent(Intent.ACTION_VIEW).apply {
-                component = ComponentName(launch.pkg, launch.pkg + launch.activity)
+            Intent(launch.action).apply {
+                component = ComponentName(launch.pkg, if (launch.activity.startsWith(".")) launch.pkg + launch.activity else launch.activity)
                 data = uri
                 clipData = ClipData.newRawUri(null, uri)
-                putExtra(launch.extra, uri.toString())
+                launch.extra?.let { putExtra(it, uri.toString()) }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }

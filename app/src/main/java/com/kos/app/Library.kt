@@ -1,16 +1,37 @@
 package com.kos.app
 
 import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.mutableStateMapOf
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
 
 sealed interface Launch {
-    /** Núcleo libretro dentro de RetroArch. */
-    data class RetroArch(val core: String) : Launch
+    /** Nombre que se muestra al elegir emulador; también identifica la elección guardada. */
+    val label: String
 
-    /** Emulador independiente al que se le pasa el juego como URI. */
-    data class App(val pkg: String, val activity: String, val extra: String) : Launch
+    /** Núcleo libretro dentro de RetroArch. */
+    data class RetroArch(val core: String) : Launch {
+        override val label: String get() = "RetroArch · ${CORE_NAMES[core] ?: core}"
+    }
+
+    /**
+     * Emulador independiente al que se le pasa el juego como URI. [activity] puede ser relativa al
+     * paquete (".Main") o completa; [extra] es el extra donde algunos esperan además la URI.
+     */
+    data class App(
+        override val label: String,
+        val pkg: String,
+        val activity: String,
+        val extra: String? = null,
+        val action: String = Intent.ACTION_VIEW,
+    ) : Launch
+}
+
+/** Emulador elegido para cada sistema (por su [Launch.label]); sin elección, el primero. */
+object Emulators {
+    val chosen = mutableStateMapOf<String, String>()
 }
 
 data class SystemDef(
@@ -19,42 +40,79 @@ data class SystemDef(
     val short: String,
     val color: Long,
     val launch: Launch,
-)
+    val alternatives: List<Launch> = emptyList(),
+) {
+    val options: List<Launch> get() = listOf(launch) + alternatives
+
+    /** El emulador con el que se abre ahora mismo el sistema. */
+    val active: Launch get() = options.firstOrNull { it.label == Emulators.chosen[id] } ?: launch
+}
 
 data class Game(val file: File, val title: String, val cover: File?)
 
 data class GameSystem(val def: SystemDef, val games: List<Game>)
 
-private val DUCKSTATION = Launch.App("com.github.stenzek.duckstation", ".EmulationActivity", "bootPath")
-private val AETHERSX2 = Launch.App("xyz.aethersx2.android", ".EmulationActivity", "bootPath")
-private val DOLPHIN = Launch.App("org.dolphinemu.dolphinemu", ".ui.main.MainActivity", "AutoStartFile")
+/** Nombre de cada núcleo: el que muestra RetroArch y el de su carpeta de configuración. */
+val CORE_NAMES = mapOf(
+    "mgba" to "mGBA", "gambatte" to "Gambatte", "sameboy" to "SameBoy", "vbam" to "VBA-M",
+    "fceumm" to "FCEUmm", "nestopia" to "Nestopia", "mesen" to "Mesen",
+    "snes9x" to "Snes9x", "snes9x2010" to "Snes9x 2010", "bsnes" to "bsnes",
+    "mupen64plus_next_gles3" to "Mupen64Plus-Next", "parallel_n64" to "ParaLLEl N64",
+    "melondsds" to "melonDS DS", "melonds" to "melonDS", "desmume" to "DeSmuME", "dolphin" to "Dolphin",
+    "genesis_plus_gx" to "Genesis Plus GX", "picodrive" to "PicoDrive", "flycast" to "Flycast",
+    "swanstation" to "SwanStation", "pcsx_rearmed" to "PCSX-ReARMed", "mednafen_psx_hw" to "Beetle PSX HW", "ppsspp" to "PPSSPP",
+    "mednafen_pce_fast" to "Beetle PCE Fast", "mednafen_pce" to "Beetle PCE",
+    "mednafen_ngp" to "Beetle NeoPop", "race" to "RACE",
+    "fbneo" to "FinalBurn Neo", "mame2003_plus" to "MAME 2003-Plus", "retro8" to "Retro8",
+)
 
-/** Sistemas conocidos, en el orden en que se muestran. El id es el nombre de carpeta de ES-DE. */
+private fun ra(core: String) = Launch.RetroArch(core)
+private fun cores(vararg cores: String): List<Launch> = cores.map { Launch.RetroArch(it) }
+
+private val DUCKSTATION = Launch.App("DuckStation", "com.github.stenzek.duckstation", ".EmulationActivity", "bootPath")
+private val AETHERSX2 = Launch.App("AetherSX2 / NetherSX2", "xyz.aethersx2.android", ".EmulationActivity", "bootPath")
+private val DOLPHIN = Launch.App("Dolphin", "org.dolphinemu.dolphinemu", ".ui.main.MainActivity", "AutoStartFile")
+private val PPSSPP = Launch.App("PPSSPP", "org.ppsspp.ppsspp", ".PpssppActivity")
+private val PPSSPP_GOLD = Launch.App("PPSSPP Gold", "org.ppsspp.ppssppgold", "org.ppsspp.ppsspp.PpssppActivity")
+private val FLYCAST = Launch.App("Flycast", "com.flycast.emulator", ".MainActivity")
+private val REDREAM = Launch.App("Redream", "io.recompiled.redream", ".MainActivity")
+private val MELONDS = Launch.App("melonDS", "me.magnum.melonds", ".ui.emulator.EmulatorActivity", "uri", "me.magnum.melonds.LAUNCH_ROM")
+private val M64PLUS = Launch.App("M64Plus FZ", "org.mupen64plusae.v3.fzurita", "paulscode.android.mupen64plusae.SplashActivity")
+
+/** Paquetes de los emuladores independientes; el manifiesto debe declararlos en <queries>. */
+private val FLYCAST_ALTERNATIVES = listOf(FLYCAST)
+
+/**
+ * Sistemas conocidos, en el orden en que se muestran. El id es el nombre de carpeta de ES-DE.
+ * El primer emulador es el de por defecto y los demás se pueden elegir en las opciones del sistema.
+ */
 val SYSTEMS = listOf(
-    SystemDef("gb", "Game Boy", "GB", 0xFF8BAC0F, Launch.RetroArch("mgba")),
-    SystemDef("gbc", "Game Boy Color", "GBC", 0xFF7B4FBF, Launch.RetroArch("mgba")),
-    SystemDef("gba", "Game Boy Advance", "GBA", 0xFF4B58C8, Launch.RetroArch("mgba")),
-    SystemDef("nes", "Nintendo Entertainment System", "NES", 0xFFC8343A, Launch.RetroArch("fceumm")),
-    SystemDef("snes", "Super Nintendo", "SNES", 0xFF6F62B5, Launch.RetroArch("snes9x")),
-    SystemDef("nds", "Nintendo DS", "NDS", 0xFF8C9199, Launch.RetroArch("melondsds")),
-    SystemDef("gc", "GameCube", "GC", 0xFF6A5ACD, DOLPHIN),
-    SystemDef("wii", "Wii", "Wii", 0xFF3AA0D8, DOLPHIN),
-    SystemDef("mastersystem", "Master System", "SMS", 0xFFD0392B, Launch.RetroArch("genesis_plus_gx")),
-    SystemDef("megadrive", "Mega Drive", "MD", 0xFF2A6FD6, Launch.RetroArch("genesis_plus_gx")),
-    SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, Launch.RetroArch("genesis_plus_gx")),
-    SystemDef("sega32x", "Sega 32X", "32X", 0xFFB58A2E, Launch.RetroArch("picodrive")),
-    SystemDef("dreamcast", "Dreamcast", "DC", 0xFFE0762A, Launch.RetroArch("flycast")),
-    SystemDef("psx", "PlayStation", "PSX", 0xFF7D8590, DUCKSTATION),
+    SystemDef("gb", "Game Boy", "GB", 0xFF8BAC0F, ra("mgba"), cores("gambatte", "sameboy")),
+    SystemDef("gbc", "Game Boy Color", "GBC", 0xFF7B4FBF, ra("mgba"), cores("gambatte", "sameboy")),
+    SystemDef("gba", "Game Boy Advance", "GBA", 0xFF4B58C8, ra("mgba"), cores("vbam")),
+    SystemDef("nes", "Nintendo Entertainment System", "NES", 0xFFC8343A, ra("fceumm"), cores("nestopia", "mesen")),
+    SystemDef("snes", "Super Nintendo", "SNES", 0xFF6F62B5, ra("snes9x"), cores("snes9x2010", "bsnes")),
+    SystemDef("n64", "Nintendo 64", "N64", 0xFF2E8B57, ra("mupen64plus_next_gles3"), cores("parallel_n64") + M64PLUS),
+    SystemDef("nds", "Nintendo DS", "NDS", 0xFF8C9199, ra("melondsds"), cores("melonds", "desmume") + MELONDS),
+    SystemDef("gc", "GameCube", "GC", 0xFF6A5ACD, DOLPHIN, cores("dolphin")),
+    SystemDef("wii", "Wii", "Wii", 0xFF3AA0D8, DOLPHIN, cores("dolphin")),
+    SystemDef("mastersystem", "Master System", "SMS", 0xFFD0392B, ra("genesis_plus_gx"), cores("picodrive")),
+    SystemDef("megadrive", "Mega Drive", "MD", 0xFF2A6FD6, ra("genesis_plus_gx"), cores("picodrive")),
+    SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, ra("genesis_plus_gx")),
+    SystemDef("sega32x", "Sega 32X", "32X", 0xFFB58A2E, ra("picodrive")),
+    SystemDef("dreamcast", "Dreamcast", "DC", 0xFFE0762A, ra("flycast"), listOf(FLYCAST, REDREAM)),
+    SystemDef("psx", "PlayStation", "PSX", 0xFF7D8590, DUCKSTATION, cores("swanstation", "pcsx_rearmed", "mednafen_psx_hw")),
     SystemDef("ps2", "PlayStation 2", "PS2", 0xFF2D4FA8, AETHERSX2),
-    SystemDef("tg16", "TurboGrafx-16", "TG16", 0xFFE08A1E, Launch.RetroArch("mednafen_pce_fast")),
-    SystemDef("ngpc", "Neo Geo Pocket Color", "NGPC", 0xFF3E8E5A, Launch.RetroArch("mednafen_ngp")),
-    SystemDef("neogeo", "Neo Geo", "NEO", 0xFFC9A227, Launch.RetroArch("fbneo")),
-    SystemDef("arcade", "Arcade", "ARC", 0xFFD64B7A, Launch.RetroArch("fbneo")),
-    SystemDef("cps", "Capcom Play System", "CPS", 0xFF3A76C4, Launch.RetroArch("fbneo")),
-    SystemDef("naomi", "Naomi", "NAO", 0xFFD9682B, Launch.RetroArch("flycast")),
-    SystemDef("naomi2", "Naomi 2", "NA2", 0xFFB5532A, Launch.RetroArch("flycast")),
-    SystemDef("atomiswave", "Atomiswave", "AW", 0xFF8E44AD, Launch.RetroArch("flycast")),
-    SystemDef("pico8", "PICO-8", "P8", 0xFFFF77A8, Launch.RetroArch("retro8")),
+    SystemDef("psp", "PSP", "PSP", 0xFF5B6A8A, PPSSPP, listOf(PPSSPP_GOLD) + cores("ppsspp")),
+    SystemDef("tg16", "TurboGrafx-16", "TG16", 0xFFE08A1E, ra("mednafen_pce_fast"), cores("mednafen_pce")),
+    SystemDef("ngpc", "Neo Geo Pocket Color", "NGPC", 0xFF3E8E5A, ra("mednafen_ngp"), cores("race")),
+    SystemDef("neogeo", "Neo Geo", "NEO", 0xFFC9A227, ra("fbneo"), cores("mame2003_plus")),
+    SystemDef("arcade", "Arcade", "ARC", 0xFFD64B7A, ra("fbneo"), cores("mame2003_plus")),
+    SystemDef("cps", "Capcom Play System", "CPS", 0xFF3A76C4, ra("fbneo"), cores("mame2003_plus")),
+    SystemDef("naomi", "Naomi", "NAO", 0xFFD9682B, ra("flycast"), FLYCAST_ALTERNATIVES),
+    SystemDef("naomi2", "Naomi 2", "NA2", 0xFFB5532A, ra("flycast"), FLYCAST_ALTERNATIVES),
+    SystemDef("atomiswave", "Atomiswave", "AW", 0xFF8E44AD, ra("flycast"), FLYCAST_ALTERNATIVES),
+    SystemDef("pico8", "PICO-8", "P8", 0xFFFF77A8, ra("retro8")),
 )
 
 /** Extensiones que nunca son juegos (guardados, metadatos, imágenes sueltas). */

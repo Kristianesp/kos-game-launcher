@@ -22,8 +22,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Filas del panel: las dos primeras son del sistema y el resto, generales. */
-fun settingsRows(general: Boolean): IntRange = if (general) 2..7 else 0..1
+/** Filas del panel: emulador (8), filtro (0) y encuadre (1) son del sistema; el resto, generales. */
+fun settingsRows(general: Boolean): List<Int> = if (general) (2..7).toList() else listOf(8, 0, 1)
 
 enum class Screen { Systems, Games, Music }
 
@@ -101,6 +101,10 @@ class MainActivity : ComponentActivity() {
     private var pending: Pair<SystemDef, Game>? = null
     private var scraping = false
 
+    /** Núcleo y momento del último juego abierto en RetroArch, para avisar si se cierra al instante. */
+    private var launchedCore: String? = null
+    private var launchedAt = 0L
+
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val waiting = pending
         pending = null
@@ -133,7 +137,11 @@ class MainActivity : ComponentActivity() {
         ui.boxes3d = prefs.getBoolean("boxes3d", false)
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
+        ui.music.preset = EqPreset.entries.getOrElse(prefs.getInt("eq", 0)) { EqPreset.Flat }
+        prefs.getString("eq_manual", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == EQ_BANDS.size }
+            ?.forEachIndexed { band, gain -> ui.music.manual[band] = gain.coerceIn(-EQ_MAX, EQ_MAX) }
         I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
+        for (def in SYSTEMS) prefs.getString("emu_${def.id}", null)?.let { Emulators.chosen[def.id] = it }
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
@@ -168,7 +176,23 @@ class MainActivity : ComponentActivity() {
 
     private fun onMusicKey(code: Int, repeat: Int) {
         val music = ui.music
+        if (music.eqOpen) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> music.eqBand = (music.eqBand - 1).coerceAtLeast(0)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> music.eqBand = (music.eqBand + 1).coerceAtMost(EQ_BANDS.lastIndex)
+                KeyEvent.KEYCODE_DPAD_UP -> music.nudge(1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> music.nudge(-1)
+                KeyEvent.KEYCODE_BUTTON_L1 -> if (repeat == 0) music.cyclePreset(-1)
+                KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0) music.cyclePreset(1)
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> {
+                    music.eqOpen = false
+                    prefs.edit().putInt("eq", music.preset.ordinal).putString("eq_manual", music.manual.joinToString(",")).apply()
+                }
+            }
+            return
+        }
         when (code) {
+            KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) music.eqOpen = true
             KeyEvent.KEYCODE_DPAD_UP -> music.move(-1)
             KeyEvent.KEYCODE_DPAD_DOWN -> music.move(1)
             KeyEvent.KEYCODE_BUTTON_L1 -> music.move(-10)
@@ -196,6 +220,12 @@ class MainActivity : ComponentActivity() {
         ui.hasAccess = access
         if (!access) ui.loading = false
         ui.launching = false
+        // Sin el núcleo, RetroArch se queda en negro y no avisa; Android no deja mirar sus núcleos,
+        // así que volver a los pocos segundos es la única pista de que no llegó a arrancar.
+        launchedCore?.let { core ->
+            if (android.os.SystemClock.elapsedRealtime() - launchedAt < QUICK_EXIT_MS) ui.message = S.CORE_HINT.s(core)
+        }
+        launchedCore = null
     }
 
     private fun rescan() {
@@ -240,8 +270,8 @@ class MainActivity : ComponentActivity() {
         if (ui.launching) return true
         if (ui.settingsOpen) {
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = (ui.settingsRow - 1).coerceAtLeast(settingsRows(ui.settingsGeneral).first)
-                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = (ui.settingsRow + 1).coerceAtMost(settingsRows(ui.settingsGeneral).last)
+                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = settingsRows(ui.settingsGeneral).let { it[(it.indexOf(ui.settingsRow) - 1).coerceAtLeast(0)] }
+                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = settingsRows(ui.settingsGeneral).let { it[(it.indexOf(ui.settingsRow) + 1).coerceAtMost(it.lastIndex)] }
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) changeSetting(system, -1)
                 KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) changeSetting(system, 1)
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
@@ -302,6 +332,8 @@ class MainActivity : ComponentActivity() {
             when (val result = launchGame(this@MainActivity, system.def, game)) {
                 LaunchResult.Started -> {
                     ui.message = notice
+                    launchedCore = (system.def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] ?: it.core }
+                    launchedAt = android.os.SystemClock.elapsedRealtime()
                     ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
                     prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
@@ -341,7 +373,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openSettings(general: Boolean) {
         ui.settingsGeneral = general
-        ui.settingsRow = settingsRows(general).first
+        ui.settingsRow = settingsRows(general).first()
         ui.settingsOpen = true
     }
 
@@ -381,6 +413,13 @@ class MainActivity : ComponentActivity() {
                 val options = listOf<Lang?>(null) + Lang.entries
                 I18n.choice = step(options, I18n.choice, delta)
                 prefs.edit().putInt("lang", I18n.choice?.ordinal ?: -1).apply()
+            }
+            8 -> {
+                if (def.options.size < 2) { ui.message = S.ONLY_EMULATOR.s(def.name); return }
+                val choice = step(def.options, def.active, delta)
+                Emulators.chosen[def.id] = choice.label
+                prefs.edit().putString("emu_${def.id}", choice.label).apply()
+                if (!installed(applicationContext, choice)) ui.message = S.EMULATOR_MISSING.s(choice.label.substringBefore(" · "))
             }
             7 -> {
                 ui.legend = !ui.legend
@@ -464,6 +503,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val QUICK_EXIT_MS = 30_000L
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

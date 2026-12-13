@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="K'Os"></p>
+<p align="center"><img src="docs/icon-2.png" width="128" alt="K'Os"></p>
 
 # K'Os Game Launcher
 
@@ -26,7 +26,9 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 | --- | --- |
 | ![Opciones del sistema](docs/ajustes-sistema-2.png) | ![Ajustes generales](docs/ajustes-6.png) |
 
-![Reproductor de música](docs/musica.png)
+| Reproductor de música | Ecualizador |
+| --- | --- |
+| ![Reproductor de música](docs/musica-2.png) | ![Ecualizador](docs/ecualizador.png) |
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
@@ -40,7 +42,10 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
-- **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
+- **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
+  de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
+  bandas manuales.
+- **Emulador a elegir por sistema**, con aviso cuando el elegido no está instalado.
 - **Barra de estado** con hora, batería, wifi y bluetooth.
 - **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
 - **Leyenda de botones** dibujada como teclas al pie de cada pantalla; se puede ocultar en ajustes.
@@ -71,13 +76,42 @@ para Vulkan. K'Os marca los archivos que escribe y **nunca toca una configuraci�
 
 | Fabricante | Sistemas |
 | --- | --- |
-| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo DS, GameCube, Wii |
+| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, GameCube, Wii |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
-| Sony | PlayStation, PlayStation 2 |
+| Sony | PlayStation, PlayStation 2, PSP |
 | Otros | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
 
-Los juegos se abren en **RetroArch** (con el núcleo adecuado para cada sistema), **DuckStation**,
-**AetherSX2** o **Dolphin**. Los emuladores se instalan aparte.
+### Emuladores
+
+Los emuladores se instalan aparte; K'Os solo abre el juego en ellos. Cada sistema tiene un emulador
+por defecto y, donde tiene sentido, alternativas: pulsa **Y** sobre un sistema y cambia la fila
+**Emulador**. La elección se guarda por sistema.
+
+| Sistema | Por defecto | Alternativas |
+| --- | --- | --- |
+| Game Boy / Game Boy Color | RetroArch · mGBA | Gambatte, SameBoy |
+| Game Boy Advance | RetroArch · mGBA | VBA-M |
+| NES | RetroArch · FCEUmm | Nestopia, Mesen |
+| Super Nintendo | RetroArch · Snes9x | Snes9x 2010, bsnes |
+| Nintendo 64 | RetroArch · Mupen64Plus-Next | ParaLLEl N64, Mupen64Plus FZ |
+| Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app) |
+| GameCube / Wii | Dolphin | RetroArch · Dolphin |
+| Master System / Mega Drive | RetroArch · Genesis Plus GX | PicoDrive |
+| Game Gear | RetroArch · Genesis Plus GX | — |
+| Sega 32X | RetroArch · PicoDrive | — |
+| Dreamcast / Naomi / Naomi 2 / Atomiswave | RetroArch · Flycast | Flycast (app), Redream |
+| PlayStation | DuckStation | SwanStation, PCSX-ReARMed, Beetle PSX HW |
+| PlayStation 2 | AetherSX2 | — |
+| PSP | PPSSPP | PPSSPP Gold, RetroArch · PPSSPP |
+| PC Engine / TurboGrafx-16 | RetroArch · Beetle PCE Fast | Beetle PCE |
+| Neo Geo Pocket Color | RetroArch · Beetle NeoPop | RACE |
+| Neo Geo / Arcade / CPS | RetroArch · FinalBurn Neo | MAME 2003-Plus |
+| PICO-8 | RetroArch · Retro8 | — |
+
+Si la aplicación elegida no está instalada, K'Os lo avisa en vez de fallar en silencio, y la fila de
+ajustes la marca como *no instalado*. Los núcleos de RetroArch se descargan desde el propio RetroArch
+(*Cargar núcleo → Descargar núcleo*); si un juego vuelve enseguida o se queda en negro, K'Os te
+recuerda qué núcleo falta seguramente.
 
 ## Controles
 
@@ -86,10 +120,13 @@ Los juegos se abren en **RetroArch** (con el núcleo adecuado para cada sistema)
 | **A** | Abrir sistema | Jugar |
 | **B** | — | Atrás |
 | **X** | Volver a buscar juegos | Descargar carátulas |
-| **Y** | Filtro y encuadre de ese sistema | Cambiar de vista |
+| **Y** | Emulador, filtro y encuadre de ese sistema | Cambiar de vista |
 | **L1 / R1** | Saltar 3 | Saltar 10 |
 | **SELECT** | Música | Favorito |
 | **START** | Ajustes generales | Ajustes generales |
+
+En el reproductor de música: **A** reproducir/pausa, **← →** anterior/siguiente, **X** aleatorio,
+**Y** volver a buscar, **START** ecualizador (**L1 / R1** preajuste, **← →** banda, **↑ ↓** ganancia).
 
 ## Instalación
 

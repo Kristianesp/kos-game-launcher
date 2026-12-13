@@ -26,7 +26,7 @@ fun screenScraperAccount(context: Context): ScreenScraperAccount? {
 /** Identificador de cada sistema en ScreenScraper. */
 private val SYSTEM_IDS = mapOf(
     "megadrive" to 1, "mastersystem" to 2, "nes" to 3, "snes" to 4, "gb" to 9, "gbc" to 10, "gba" to 12,
-    "gc" to 13, "nds" to 15, "wii" to 16, "sega32x" to 19, "gamegear" to 21, "dreamcast" to 23,
+    "gc" to 13, "n64" to 14, "nds" to 15, "psp" to 61, "wii" to 16, "sega32x" to 19, "gamegear" to 21, "dreamcast" to 23,
     "tg16" to 31, "atomiswave" to 53, "naomi" to 56, "psx" to 57, "ps2" to 58, "arcade" to 75,
     "cps" to 75, "ngpc" to 82, "neogeo" to 142, "naomi2" to 230, "pico8" to 234,
 )

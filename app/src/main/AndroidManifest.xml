@@ -14,6 +14,12 @@
         <package android:name="org.dolphinemu.dolphinemu" />
         <package android:name="xyz.aethersx2.android" />
         <package android:name="com.github.stenzek.duckstation" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="com.flycast.emulator" />
+        <package android:name="io.recompiled.redream" />
+        <package android:name="me.magnum.melonds" />
+        <package android:name="org.mupen64plusae.v3.fzurita" />
     </queries>
 
     <application

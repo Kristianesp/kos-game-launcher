@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" width="128" alt="K'Os"></p>
+<p align="center"><img src="docs/icon-2.png" width="128" alt="K'Os"></p>
 
 # K'Os Game Launcher
 
@@ -26,7 +26,9 @@ you install it and open it like any other app.
 | --- | --- |
 | ![System options](docs/ajustes-sistema-2.png) | ![General settings](docs/ajustes-6.png) |
 
-![Music player](docs/musica.png)
+| Music player | Equalizer |
+| --- | --- |
+| ![Music player](docs/musica-2.png) | ![Equalizer](docs/ecualizador.png) |
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
@@ -41,7 +43,9 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
 - **System cards** with text, logo, controller or console art, your choice.
-- **Background music player** with the songs in your `Music` folder.
+- **Background music player** with the songs in your `Music` folder: cover art (embedded or from
+  the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
+- **Emulator of your choice per system**, with a warning when the chosen one is not installed.
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
 - **4:3 and widescreen displays.** The interface scales itself to any resolution.
 - **Button legend** drawn as key caps at the bottom of each screen; it can be hidden in settings.
@@ -72,13 +76,42 @@ K'Os marks the files it writes and **never touches a configuration you made your
 
 | Maker | Systems |
 | --- | --- |
-| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo DS, GameCube, Wii |
+| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, GameCube, Wii |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
-| Sony | PlayStation, PlayStation 2 |
+| Sony | PlayStation, PlayStation 2, PSP |
 | Others | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
 
-Games open in **RetroArch** (with the right core for each system), **DuckStation**, **AetherSX2**
-or **Dolphin**. Emulators are installed separately.
+### Emulators
+
+Emulators are installed separately; K'Os only opens the game in them. Each system has a default
+emulator and, where it makes sense, alternatives: press **Y** on a system and change the
+**Emulator** row. The choice is saved per system.
+
+| System | Default | Alternatives |
+| --- | --- | --- |
+| Game Boy / Game Boy Color | RetroArch · mGBA | Gambatte, SameBoy |
+| Game Boy Advance | RetroArch · mGBA | VBA-M |
+| NES | RetroArch · FCEUmm | Nestopia, Mesen |
+| Super Nintendo | RetroArch · Snes9x | Snes9x 2010, bsnes |
+| Nintendo 64 | RetroArch · Mupen64Plus-Next | ParaLLEl N64, Mupen64Plus FZ |
+| Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app) |
+| GameCube / Wii | Dolphin | RetroArch · Dolphin |
+| Master System / Mega Drive | RetroArch · Genesis Plus GX | PicoDrive |
+| Game Gear | RetroArch · Genesis Plus GX | — |
+| Sega 32X | RetroArch · PicoDrive | — |
+| Dreamcast / Naomi / Naomi 2 / Atomiswave | RetroArch · Flycast | Flycast (app), Redream |
+| PlayStation | DuckStation | SwanStation, PCSX-ReARMed, Beetle PSX HW |
+| PlayStation 2 | AetherSX2 | — |
+| PSP | PPSSPP | PPSSPP Gold, RetroArch · PPSSPP |
+| PC Engine / TurboGrafx-16 | RetroArch · Beetle PCE Fast | Beetle PCE |
+| Neo Geo Pocket Color | RetroArch · Beetle NeoPop | RACE |
+| Neo Geo / Arcade / CPS | RetroArch · FinalBurn Neo | MAME 2003-Plus |
+| PICO-8 | RetroArch · Retro8 | — |
+
+If the chosen app is not installed, K'Os says so instead of failing silently, and the settings row
+shows it as *not installed*. RetroArch cores are downloaded from RetroArch itself (*Load Core →
+Download a Core*); if a game comes straight back or stays black, K'Os reminds you which core is
+probably missing.
 
 ## Controls
 
@@ -87,10 +120,13 @@ or **Dolphin**. Emulators are installed separately.
 | **A** | Open system | Play |
 | **B** | — | Back |
 | **X** | Rescan games | Download covers |
-| **Y** | Filter and framing for that system | Change view |
+| **Y** | Emulator, filter and framing for that system | Change view |
 | **L1 / R1** | Jump 3 | Jump 10 |
 | **SELECT** | Music | Favourite |
 | **START** | General settings | General settings |
+
+In the music player: **A** play/pause, **← →** previous/next, **X** shuffle, **Y** rescan,
+**START** equalizer (**L1 / R1** preset, **← →** band, **↑ ↓** gain).
 
 ## Installation
 
