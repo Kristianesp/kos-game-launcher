@@ -209,11 +209,11 @@ private fun naomi(color: Color) = Cartridge(
 
 /** Cartucho azul de CPS-2; también el de la carpeta «cps», que los trae todos mezclados. */
 private val CPS2 = Cartridge(
-    aspect = 1.30f, color = Color(0xFF2B57A6), label = Rect(0.065f, 0.085f, 0.64f, 0.675f), radius = 0.012f,
+    aspect = 1.30f, color = Color(0xFF2B57A6), label = Rect(0.065f, 0.085f, 0.845f, 0.675f), radius = 0.012f,
     outline = { b -> rounded(b, b.width * 0.035f) },
     details = { b, _ ->
         // Rejilla de ventilación a la derecha y el zócalo con sus tornillos.
-        ridgesH(b.part(0.70f, 0.10f, 0.935f, 0.66f), 9)
+        ridgesH(b.part(0.885f, 0.10f, 0.95f, 0.66f), 9)
         drawRect(Color.Black.copy(alpha = 0.16f), Offset(b.left, b.top + b.height * 0.76f), Size(b.width, b.height * 0.24f))
         seam(b, 0.76f)
         well(b.part(0.36f, 0.83f, 0.64f, 0.92f), b.height * 0.04f, depth = 0.22f)
@@ -383,7 +383,7 @@ private val CARTRIDGES = mapOf(
     "cps2" to CPS2,
     "cps1" to Cartridge(
         // CPS-1 no tenía cartucho: es la placa, con la pegatina del juego y el conector de abajo.
-        aspect = 1.34f, color = Color(0xFF1E6B3C), label = Rect(0.29f, 0.09f, 0.71f, 0.69f), radius = 0.012f,
+        aspect = 1.34f, color = Color(0xFF1E6B3C), label = Rect(0.165f, 0.07f, 0.835f, 0.70f), radius = 0.012f,
         outline = { b -> plus(rounded(b.part(0f, 0f, 1f, 0.875f), b.width * 0.012f), Path().apply { addRect(b.part(0.13f, 0.85f, 0.87f, 1f)) }) },
         details = { b, _ ->
             // Pistas del circuito.
@@ -393,7 +393,7 @@ private val CARTRIDGES = mapOf(
                 drawLine(trace, Offset(b.left + b.width * 0.05f, y), Offset(b.right - b.width * 0.05f, y), b.height * 0.004f)
             }
             // Integrados, con sus patillas, a los dos lados de la pegatina.
-            for (x in listOf(0.045f, 0.155f, 0.755f, 0.865f)) for (y in listOf(0.10f, 0.31f, 0.52f)) {
+            for (x in listOf(0.045f, 0.865f)) for (y in listOf(0.10f, 0.31f, 0.52f)) {
                 val chip = b.part(x, y, x + 0.085f, y + 0.16f)
                 for (k in 0 until 6) {
                     val py = chip.top + chip.height * (0.1f + 0.16f * k)
