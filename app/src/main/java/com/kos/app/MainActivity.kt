@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import android.content.Intent
 import android.net.Uri
@@ -82,7 +82,7 @@ class UiState {
 
 class MainActivity : ComponentActivity() {
     private val ui = UiState()
-    private val prefs by lazy { getSharedPreferences("estante", MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences("kos", MODE_PRIVATE) }
 
     /** Juego que esperaba a que el usuario diera acceso a su carpeta. */
     private var pending: Pair<SystemDef, Game>? = null
@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
             it.substringAfter('|') to at
         }.toMap()
-        setContent { EstanteApp(ui) }
+        setContent { KosApp(ui) }
     }
 
     override fun onStart() {

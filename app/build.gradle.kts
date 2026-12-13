@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.estante.app"
+    namespace = "com.kos.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.estante.app"
+        applicationId = "com.kos.app"
         minSdk = 26
         targetSdk = 34
         versionCode = 1

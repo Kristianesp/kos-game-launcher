@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import android.content.Context
 import java.io.File
@@ -23,15 +23,21 @@ enum class CardStyle(val label: String, val art: String?, val dark: Boolean, val
     // Solo la consola, sin cartucho ni disco. Recalbox separa algunas por región.
     Console(
         "Consola", "console-only", true,
-        listOf("$RECALBOX/%s/data/console.svg", "$RECALBOX/%s/data/eu/console.svg", "$RECALBOX/%s/data/us/console.svg", "$BATOCERA/%s.png"),
+        listOf("$RECALBOX/%s/data/console.svg", "$RECALBOX/%s/data/eu/console.svg", "$RECALBOX/%s/data/us/console.svg", "$RECALBOX_V9/%s/data/console.svg", "$BATOCERA/%s.png"),
     ),
 }
 
 private const val RECALBOX = "https://raw.githubusercontent.com/recalbox/recalbox-themes/master/themes/recalbox-multi"
 private const val BATOCERA = "https://raw.githubusercontent.com/fabricecaruso/es-theme-carbon/master/art/consoles"
 
-/** Sistemas que Recalbox guarda con otro nombre de carpeta. */
-private val RECALBOX_NAMES = mapOf("tg16" to "pcengine", "arcade" to "mame")
+// El tema actual de Recalbox solo está en GitLab; cubre los sistemas que le faltan al antiguo.
+private const val RECALBOX_V9 = "https://gitlab.com/recalbox/recalbox-themes/-/raw/master/themes/recalbox-next-v9"
+
+/** Sistemas que cada tema de Recalbox guarda con otro nombre de carpeta. */
+private val FOLDER_NAMES = mapOf(
+    RECALBOX to mapOf("tg16" to "pcengine", "arcade" to "mame"),
+    RECALBOX_V9 to mapOf("tg16" to "pcengine", "cps" to "auto-arcade-capcom"),
+)
 
 private const val MAX_BYTES = 3 * 1024 * 1024
 
@@ -54,7 +60,7 @@ suspend fun downloadArt(context: Context, systems: List<SystemDef>, style: CardS
             folder.mkdirs()
             val found = style.sources.any { source ->
                 runCatching {
-                    val name = if (source.startsWith(RECALBOX)) RECALBOX_NAMES[def.id] ?: def.id else def.id
+                    val name = FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
                     // Con la extensión real, para que cada imagen se abra con su decodificador.
                     fetch(source.format(name), File(folder, "${def.id}-$art.${source.substringAfterLast('.')}"))
                 }.getOrDefault(false)
@@ -67,7 +73,7 @@ suspend fun downloadArt(context: Context, systems: List<SystemDef>, style: CardS
 private fun fetch(url: String, target: File, attempt: Int = 0): Boolean {
     val connection = URL(url).openConnection() as HttpURLConnection
     connection.connectTimeout = 8000
-    connection.setRequestProperty("User-Agent", "Estante")
+    connection.setRequestProperty("User-Agent", "KOsGameLauncher")
     connection.readTimeout = 15000
     try {
         val code = connection.responseCode

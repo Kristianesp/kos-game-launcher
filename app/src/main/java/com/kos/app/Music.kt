@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import android.content.Context
 import android.media.AudioAttributes
@@ -25,7 +25,7 @@ fun scanMusic(context: Context): List<Track> =
         }
         .sortedWith(compareBy({ it.album.lowercase() }, { it.title.lowercase() }))
 
-/** Reproductor de fondo: suena mientras se navega por Estante y se calla al abrir un juego. */
+/** Reproductor de fondo: suena mientras se navega por K'Os y se calla al abrir un juego. */
 class MusicPlayer {
     var tracks by mutableStateOf<List<Track>>(emptyList())
     var scanned by mutableStateOf(false)
@@ -95,7 +95,7 @@ class MusicPlayer {
         }
     }
 
-    /** Al salir de Estante (por ejemplo, al abrir un juego). */
+    /** Al salir de K'Os (por ejemplo, al abrir un juego). */
     fun interrupt() {
         if (!playing) return
         player?.pause()
@@ -103,7 +103,7 @@ class MusicPlayer {
         interrupted = true
     }
 
-    /** Al volver a Estante: sigue donde estaba si se calló solo. */
+    /** Al volver a K'Os: sigue donde estaba si se calló solo. */
     fun resume() {
         if (!interrupted) return
         interrupted = false

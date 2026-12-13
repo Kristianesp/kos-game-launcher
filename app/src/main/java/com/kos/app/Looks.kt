@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -18,7 +18,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Filtro de imagen que Estante configura en RetroArch. */
+/** Filtro de imagen que K'Os configura en RetroArch. */
 enum class Filter(val label: String, val shader: String?) {
     None("Ninguno", null), Crt("CRT", "crt"), Lcd("LCD", "lcd")
 }
@@ -54,13 +54,13 @@ private val GEOMETRY = mapOf(
 /** Sistemas con resoluciones variadas: admiten filtro pero no un marco de tamaño fijo. */
 private val FILTER_ONLY = setOf("arcade", "cps")
 
-private const val MARK = "# estante"
+private const val MARK = "# kos"
 
 /** Índices de «Relación de aspecto» en RetroArch. */
 private const val ASPECT_CUSTOM = 23
 private const val ASPECT_FULL = 24
 private val RETROARCH get() = File(Environment.getExternalStorageDirectory(), "RetroArch")
-private val ASSETS get() = File(RETROARCH, "estante")
+private val ASSETS get() = File(RETROARCH, "kos")
 
 private fun folderOf(def: SystemDef): String? = (def.launch as? Launch.RetroArch)?.let { CORE_FOLDERS[it.core] }
 

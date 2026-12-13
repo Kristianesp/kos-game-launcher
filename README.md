@@ -30,7 +30,7 @@ sirve para instalarlo a mano, no para publicarlo en una tienda.
 
 ## ScreenScraper (opcional)
 
-Crea el archivo `Android/data/com.estante.app/files/screenscraper.properties` en el dispositivo:
+Crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo:
 
 ```
 devid=...

@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager

@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -74,7 +74,7 @@ private fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color
     TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = Display, textAlign = align)
 
 @Composable
-fun EstanteApp(ui: UiState) {
+fun KosApp(ui: UiState) {
     val accent by animateColorAsState(
         targetValue = ui.current?.def?.color?.let { Color(it) } ?: Muted,
         animationSpec = tween(450),
@@ -87,7 +87,7 @@ fun EstanteApp(ui: UiState) {
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.42f), Ink))),
     ) {
         when {
-            !ui.hasAccess -> Notice("Estante necesita leer tus juegos", "Pulsa A y activa «Permitir acceso a todos los archivos»")
+            !ui.hasAccess -> Notice("K'Os necesita leer tus juegos", "Pulsa A y activa «Permitir acceso a todos los archivos»")
             ui.loading -> Notice("Buscando juegos…", "")
             ui.systems.isEmpty() -> Notice("No hay juegos", "No encuentro una carpeta «Roms» con sistemas. Pulsa X para volver a buscar")
             else -> AnimatedContent(

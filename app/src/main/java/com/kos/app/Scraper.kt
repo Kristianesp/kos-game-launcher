@@ -1,4 +1,4 @@
-package com.estante.app
+package com.kos.app
 
 import android.content.Context
 import android.net.Uri
