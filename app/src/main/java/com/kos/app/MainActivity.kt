@@ -22,6 +22,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Filas del panel: las dos primeras son del sistema y el resto, generales. */
+fun settingsRows(general: Boolean): IntRange = if (general) 2..6 else 0..1
+
 enum class Screen { Systems, Games, Music }
 
 enum class ViewMode { Row, Column, Cube }
@@ -52,6 +55,9 @@ class UiState {
     var oled by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
     var settingsRow by mutableStateOf(0)
+
+    /** El panel muestra los ajustes generales (START) o solo los del sistema seleccionado (Y). */
+    var settingsGeneral by mutableStateOf(true)
 
     /** Cambia al terminar una descarga de logos, para que las tarjetas vuelvan a mirar el disco. */
     var art by mutableStateOf<Map<String, java.io.File>>(emptyMap())
@@ -232,11 +238,11 @@ class MainActivity : ComponentActivity() {
         if (ui.launching) return true
         if (ui.settingsOpen) {
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = (ui.settingsRow - 1).coerceAtLeast(0)
-                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = (ui.settingsRow + 1).coerceAtMost(SETTINGS_ROWS - 1)
+                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = (ui.settingsRow - 1).coerceAtLeast(settingsRows(ui.settingsGeneral).first)
+                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = (ui.settingsRow + 1).coerceAtMost(settingsRows(ui.settingsGeneral).last)
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) changeSetting(system, -1)
                 KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) changeSetting(system, 1)
-                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
             }
             return true
         }
@@ -261,7 +267,8 @@ class MainActivity : ComponentActivity() {
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
-                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings()
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) openSettings(general = false)
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -277,7 +284,7 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putInt("view", ui.view.ordinal).apply()
                 }
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) toggleFavorite(system)
-                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings()
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
             }
         }
@@ -330,8 +337,9 @@ class MainActivity : ComponentActivity() {
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
         options[(options.indexOf(current) + delta + options.size) % options.size]
 
-    private fun openSettings() {
-        ui.settingsRow = 0
+    private fun openSettings(general: Boolean) {
+        ui.settingsGeneral = general
+        ui.settingsRow = settingsRows(general).first
         ui.settingsOpen = true
     }
 
@@ -458,6 +466,5 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
         )
-        const val SETTINGS_ROWS = 7
     }
 }

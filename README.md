@@ -20,9 +20,11 @@ you install it and open it like any other app.
 | --- | --- |
 | ![Column view](docs/juegos-columna-3.png) | ![Cube view](docs/juegos-cubo-3.png) |
 
-| Settings | Music player |
+| System options (Y) | General settings (START) |
 | --- | --- |
-| ![Settings panel](docs/ajustes-4.png) | ![Music player](docs/musica.png) |
+| ![System options](docs/ajustes-sistema.png) | ![General settings](docs/ajustes-5.png) |
+
+![Music player](docs/musica.png)
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
@@ -82,10 +84,10 @@ or **Dolphin**. Emulators are installed separately.
 | **A** | Open system | Play |
 | **B** | — | Back |
 | **X** | Rescan games | Download covers |
-| **Y** | — | Change view |
+| **Y** | Filter and framing for that system | Change view |
 | **L1 / R1** | Jump 3 | Jump 10 |
 | **SELECT** | Music | Favourite |
-| **START** | Settings | Settings |
+| **START** | General settings | General settings |
 
 ## Installation
 

@@ -38,7 +38,6 @@ enum class S(private vararg val t: String) {
 
     SETTINGS("SETTINGS", "AJUSTES", "RÉGLAGES", "EINSTELLUNGEN", "IMPOSTAZIONI", "DEFINIÇÕES"),
     IMAGE_OF("{0} picture", "Imagen de {0}", "Image de {0}", "Bild von {0}", "Immagine di {0}", "Imagem de {0}"),
-    GENERAL("General", "General", "Général", "Allgemein", "Generale", "Geral"),
     FILTER("Filter", "Filtro", "Filtre", "Filter", "Filtro", "Filtro"),
     FRAMING("Framing", "Encuadre", "Cadrage", "Bildformat", "Inquadratura", "Enquadramento"),
     SYSTEM_CARDS("System cards", "Tarjetas de sistema", "Cartes des systèmes", "Systemkarten", "Schede dei sistemi", "Cartões de sistema"),
@@ -54,12 +53,12 @@ enum class S(private vararg val t: String) {
         "↑ ↓  Wählen     ← →  Ändern     B  Schließen", "↑ ↓  Scegli     ← →  Cambia     B  Chiudi", "↑ ↓  Escolher     ← →  Alterar     B  Fechar",
     ),
     HINTS_SYSTEMS(
-        "A  Open     L1 / R1  Jump     X  Rescan     SELECT  Music     START  Settings",
-        "A  Abrir     L1 / R1  Saltar     X  Volver a buscar     SELECT  Música     START  Ajustes",
-        "A  Ouvrir     L1 / R1  Sauter     X  Actualiser     SELECT  Musique     START  Réglages",
-        "A  Öffnen     L1 / R1  Springen     X  Neu suchen     SELECT  Musik     START  Einstellungen",
-        "A  Apri     L1 / R1  Salta     X  Aggiorna     SELECT  Musica     START  Impostazioni",
-        "A  Abrir     L1 / R1  Saltar     X  Atualizar     SELECT  Música     START  Definições",
+        "A  Open     L1 / R1  Jump     X  Rescan     Y  Filters     SELECT  Music     START  Settings",
+        "A  Abrir     L1 / R1  Saltar     X  Volver a buscar     Y  Filtros     SELECT  Música     START  Ajustes",
+        "A  Ouvrir     L1 / R1  Sauter     X  Actualiser     Y  Filtres     SELECT  Musique     START  Réglages",
+        "A  Öffnen     L1 / R1  Springen     X  Neu suchen     Y  Filter     SELECT  Musik     START  Einstellungen",
+        "A  Apri     L1 / R1  Salta     X  Aggiorna     Y  Filtri     SELECT  Musica     START  Impostazioni",
+        "A  Abrir     L1 / R1  Saltar     X  Atualizar     Y  Filtros     SELECT  Música     START  Definições",
     ),
     HINTS_GAMES(
         "A  Play     B  Back     X  Covers     Y  View     SELECT  Favourite     START  Settings",

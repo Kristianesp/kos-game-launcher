@@ -342,12 +342,11 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
             .background(Color(0xFF1B1D24))
             .padding(horizontal = 26.dp, vertical = 24.dp),
     ) {
-        BasicText(S.SETTINGS.s, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
+        BasicText(if (ui.settingsGeneral) S.SETTINGS.s else S.IMAGE_OF.s(def.name).uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
         Spacer(Modifier.height(16.dp))
-        rows.forEachIndexed { index, (name, value) ->
+        for (index in settingsRows(ui.settingsGeneral)) {
+            val (name, value) = rows[index]
             val selected = index == ui.settingsRow
-            if (index == 0) BasicText(S.IMAGE_OF.s(def.name), style = text(13, color = Muted), modifier = Modifier.padding(bottom = 6.dp))
-            if (index == 2) BasicText(S.GENERAL.s, style = text(13, color = Muted), modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
             Row(
                 Modifier
                     .fillMaxWidth()

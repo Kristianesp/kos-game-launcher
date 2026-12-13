@@ -20,9 +20,11 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 | --- | --- |
 | ![Vista en columna](docs/juegos-columna-3.png) | ![Vista en cubo](docs/juegos-cubo-3.png) |
 
-| Ajustes | Reproductor de música |
+| Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Panel de ajustes](docs/ajustes-4.png) | ![Reproductor de música](docs/musica.png) |
+| ![Opciones del sistema](docs/ajustes-sistema.png) | ![Ajustes generales](docs/ajustes-5.png) |
+
+![Reproductor de música](docs/musica.png)
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
@@ -81,10 +83,10 @@ Los juegos se abren en **RetroArch** (con el núcleo adecuado para cada sistema)
 | **A** | Abrir sistema | Jugar |
 | **B** | — | Atrás |
 | **X** | Volver a buscar juegos | Descargar carátulas |
-| **Y** | — | Cambiar de vista |
+| **Y** | Filtro y encuadre de ese sistema | Cambiar de vista |
 | **L1 / R1** | Saltar 3 | Saltar 10 |
 | **SELECT** | Música | Favorito |
-| **START** | Ajustes | Ajustes |
+| **START** | Ajustes generales | Ajustes generales |
 
 ## Instalación
 
