@@ -132,6 +132,7 @@ private fun Screens(ui: UiState) {
         if (ui.screen != Screen.Music) ui.music.now?.let { NowPlaying(it, ui.music.playing) }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
         ui.message?.let { Toast(it) }
+        if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
 }
 
@@ -359,6 +360,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.GAME_ORDER.s to ui.sort.label,
         S.BUTTON_LEGEND.s to if (ui.legend) S.SHOWN.s else S.HIDDEN.s,
         S.EMULATOR.s to def.active.label + if (ready) "" else "  (${S.NOT_INSTALLED.s})",
+        S.UPDATE.s to ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" },
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,17 +14,30 @@ android {
         applicationId = "com.kos.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+    }
+    // Clave de publicación: vive fuera del repositorio y se indica en keystore.properties (ignorado
+    // por git) o en la variable KOS_KEYSTORE_PROPERTIES. Sin ella se firma con la de depuración.
+    val signing = listOfNotNull(System.getenv("KOS_KEYSTORE_PROPERTIES")?.let(::File), rootProject.file("keystore.properties"))
+        .firstOrNull { it.isFile }
+        ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = File(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
     }
     buildTypes {
-        // Compose va mucho más fluido optimizado y sin depuración. Se firma con la clave de
-        // depuración porque la app solo se instala a mano en la consola.
+        // Compose va mucho más fluido optimizado y sin depuración. Las actualizaciones solo se
+        // instalan si van firmadas con la misma clave que la versión instalada.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

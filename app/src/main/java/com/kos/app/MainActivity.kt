@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Filas del panel: emulador (8), filtro (0) y encuadre (1) son del sistema; el resto, generales. */
-fun settingsRows(general: Boolean): List<Int> = if (general) (2..7).toList() else listOf(8, 0, 1)
+fun settingsRows(general: Boolean): List<Int> = if (general) (2..7).toList() + 9 else listOf(8, 0, 1)
 
 enum class Screen { Systems, Games, Music }
 
@@ -55,6 +55,15 @@ class UiState {
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
     var settingsOpen by mutableStateOf(false)
+
+    /** Animación de entrada: tapa la pantalla mientras se carga la biblioteca. */
+    var intro by mutableStateOf(true)
+
+    /** Actualizaciones: versión instalada, la nueva si la hay y el texto de estado de la fila. */
+    var version by mutableStateOf("")
+    var update by mutableStateOf<Release?>(null)
+    var updateStatus by mutableStateOf("")
+    var updating by mutableStateOf(false)
     var settingsRow by mutableStateOf(0)
 
     /** El panel muestra los ajustes generales (START) o solo los del sistema seleccionado (Y). */
@@ -137,6 +146,9 @@ class MainActivity : ComponentActivity() {
         ui.boxes3d = prefs.getBoolean("boxes3d", false)
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
+        ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
+        onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
+        checkUpdate(silent = true)
         ui.music.preset = EqPreset.entries.getOrElse(prefs.getInt("eq", 0)) { EqPreset.Flat }
         prefs.getString("eq_manual", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == EQ_BANDS.size }
             ?.forEachIndexed { band, gain -> ui.music.manual[band] = gain.coerceIn(-EQ_MAX, EQ_MAX) }
@@ -161,6 +173,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        onUpdateFailed = null
         ui.music.release()
         super.onDestroy()
     }
@@ -261,6 +274,7 @@ class MainActivity : ComponentActivity() {
 
     /** Devuelve true si la tecla se ha gestionado. */
     private fun onKey(code: Int, repeat: Int): Boolean {
+        if (ui.intro) return true
         if (!scraping) ui.message = null
         if (!ui.hasAccess) {
             if (code in CONFIRM && repeat == 0) askAccess()
@@ -377,9 +391,47 @@ class MainActivity : ComponentActivity() {
         ui.settingsOpen = true
     }
 
+    /** Busca una versión nueva en GitHub. En silencio (al arrancar, una vez al día) solo avisa si la hay. */
+    private fun checkUpdate(silent: Boolean) {
+        if (ui.updating) return
+        if (silent && System.currentTimeMillis() - prefs.getLong("update_checked", 0) < DAY_MS) return
+        ui.updating = true
+        if (!silent) ui.updateStatus = S.UPDATE_CHECKING.s
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { latestRelease() } }
+            ui.updating = false
+            if (result.isSuccess) prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply()
+            ui.update = result.getOrNull()?.takeIf { isNewer(it.version, ui.version) }
+            ui.updateStatus = when {
+                ui.update != null -> ""
+                result.isFailure -> if (silent) "" else S.UPDATE_OFFLINE.s
+                else -> S.UPDATE_NONE.s
+            }
+            if (silent) ui.update?.let { ui.message = S.UPDATE_AVAILABLE.s(it.version) }
+        }
+    }
+
+    /** Descarga el APK nuevo y lo pasa al instalador del sistema, que pide confirmación. */
+    private fun installUpdate(release: Release) {
+        if (ui.updating) return
+        ui.updating = true
+        lifecycleScope.launch {
+            val failed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val apk = downloadUpdate(applicationContext, release) { ui.updateStatus = S.UPDATE_DOWNLOADING.s(it) }
+                    commitUpdate(applicationContext, apk)
+                }.isFailure
+            }
+            ui.updating = false
+            ui.updateStatus = ""
+            if (failed) ui.message = S.UPDATE_FAILED.s
+        }
+    }
+
     private fun changeSetting(system: GameSystem, delta: Int) {
         val def = system.def
         when (ui.settingsRow) {
+            9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             0 -> {
                 val options = filtersFor(def)
                 if (options.size < 2) { ui.message = S.FILTERS_ELSEWHERE.s(def.name); return }
@@ -504,6 +556,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val QUICK_EXIT_MS = 30_000L
+        const val DAY_MS = 24 * 60 * 60 * 1000L
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

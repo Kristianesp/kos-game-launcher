@@ -45,6 +45,8 @@ The screenshots show the app with a personal collection; box art and console ima
 - **System cards** with text, logo, controller or console art, your choice.
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
+- **Start-up animation** that covers the screen while the library loads.
+- **Updates from inside the app.** K'Os checks GitHub for a new release and installs it from settings.
 - **Emulator of your choice per system**, with a warning when the chosen one is not installed.
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
 - **4:3 and widescreen displays.** The interface scales itself to any resolution.
@@ -135,6 +137,15 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
 2. On first launch, grant file access so it can read your games.
 3. Put your games in `Roms/<system>` using ES-DE folder names (`gb`, `snes`, `psx`…).
 
+### Updates
+
+Once a day, on start-up, K'Os asks GitHub whether there is a newer release and tells you if so. To
+install it open **START → Update**: the APK is downloaded and handed to the Android installer, which
+asks for confirmation (the first time, also for permission to install apps from K'Os). You can
+check by hand from that same row. Android only accepts the update if it is signed with the same key
+as the installed version. The 0.1 beta has no updater and was signed with a different key:
+uninstall it and install 0.2 by hand once (favourites and settings start from scratch).
+
 ### Building
 
 You need the Android SDK and JDK 17.
@@ -143,8 +154,10 @@ You need the Android SDK and JDK 17.
 ./gradlew assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/release/`. It is signed with the machine's debug key:
-fine for sideloading, not for publishing on a store.
+The APK is written to `app/build/outputs/apk/release/`. Without a signing key it is signed with the
+machine's debug key, so it will not install over an official release. To use your own key, create
+`keystore.properties` in the project root (ignored by git) with `storeFile`, `storePassword`,
+`keyAlias` and `keyPassword`, or point `KOS_KEYSTORE_PROPERTIES` to such a file.
 
 ## Covers and ScreenScraper
 
@@ -184,6 +197,8 @@ as soon as the service reports that the quota has been reached.
 | `Looks.kt` | Filters, bezels and framing for RetroArch |
 | `Logos.kt` | System card images |
 | `Music.kt` | Music player |
+| `Update.kt` | Update check, download and install |
+| `Intro.kt` | Start-up animation |
 | `Status.kt` | Status bar |
 | `Strings.kt` | Interface translations |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |

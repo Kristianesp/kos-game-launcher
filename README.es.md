@@ -45,6 +45,8 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
+- **Animación de entrada** que tapa la pantalla mientras se carga la biblioteca.
+- **Actualizaciones desde la propia app.** K'Os mira en GitHub si hay una versión nueva y la instala desde ajustes.
 - **Emulador a elegir por sistema**, con aviso cuando el elegido no está instalado.
 - **Barra de estado** con hora, batería, wifi y bluetooth.
 - **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
@@ -135,6 +137,15 @@ En el reproductor de música: **A** reproducir/pausa, **← →** anterior/sigui
 2. Al abrirlo, concede el acceso a los archivos para que pueda leer tus juegos.
 3. Coloca los juegos en `Roms/<sistema>` con los nombres de carpeta de ES-DE (`gb`, `snes`, `psx`…).
 
+### Actualizaciones
+
+Una vez al día, al arrancar, K'Os pregunta a GitHub si hay una versión más nueva y te avisa. Para
+instalarla abre **START → Actualización**: descarga el APK y se lo pasa al instalador de Android, que
+pide confirmación (la primera vez, también permiso para instalar aplicaciones desde K'Os). Desde esa
+misma fila puedes buscar a mano. Android solo acepta la actualización si va firmada con la misma
+clave que la versión instalada. La 0.1 beta no trae actualizador y se firmó con otra clave:
+desinstálala e instala la 0.2 a mano una vez (favoritos y ajustes empiezan de cero).
+
 ### Compilar
 
 Hace falta el SDK de Android y un JDK 17.
@@ -143,8 +154,10 @@ Hace falta el SDK de Android y un JDK 17.
 ./gradlew assembleRelease
 ```
 
-El APK queda en `app/build/outputs/apk/release/`. Se firma con la clave de depuración del equipo:
-sirve para instalarlo a mano, no para publicarlo en una tienda.
+El APK queda en `app/build/outputs/apk/release/`. Sin clave de firma se firma con la de depuración
+de la máquina, así que no se instala encima de una versión oficial. Para usar tu propia clave, crea
+`keystore.properties` en la raíz del proyecto (git lo ignora) con `storeFile`, `storePassword`,
+`keyAlias` y `keyPassword`, o apunta `KOS_KEYSTORE_PROPERTIES` a un archivo así.
 
 ## Carátulas y ScreenScraper
 
@@ -184,6 +197,8 @@ aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota
 | `Looks.kt` | Filtros, marcos y encuadre para RetroArch |
 | `Logos.kt` | Imágenes de las tarjetas de sistema |
 | `Music.kt` | Reproductor de música |
+| `Update.kt` | Búsqueda, descarga e instalación de actualizaciones |
+| `Intro.kt` | Animación de entrada |
 | `Status.kt` | Barra de estado |
 | `Strings.kt` | Traducciones de la interfaz |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
