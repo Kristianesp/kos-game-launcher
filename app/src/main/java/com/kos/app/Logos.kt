@@ -48,10 +48,10 @@ fun artFile(context: Context, def: SystemDef, style: CardStyle): File? =
     }
 
 /**
- * Descarga el arte que falte para [style], avisando con [onEach] tras cada sistema.
+ * Descarga el arte que falte para [style].
  * Devuelve cuántos sistemas se quedan sin él.
  */
-suspend fun downloadArt(context: Context, systems: List<SystemDef>, style: CardStyle, onEach: () -> Unit): Int =
+suspend fun downloadArt(context: Context, systems: List<SystemDef>, style: CardStyle): Int =
     withContext(Dispatchers.IO) {
         systems.count { def ->
             val art = style.art ?: return@count false
@@ -65,7 +65,6 @@ suspend fun downloadArt(context: Context, systems: List<SystemDef>, style: CardS
                     fetch(source.format(name), File(folder, "${def.id}-$art.${source.substringAfterLast('.')}"))
                 }.getOrDefault(false)
             }
-            if (found) onEach()
             !found
         }
     }

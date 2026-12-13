@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
+import coil.memory.MemoryCache
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -77,7 +78,7 @@ private fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color
 fun KosApp(ui: UiState) {
     val accent by animateColorAsState(
         targetValue = ui.current?.def?.color?.let { Color(it) } ?: Muted,
-        animationSpec = tween(450),
+        animationSpec = tween(280),
         label = "accent",
     )
     Box(
@@ -94,8 +95,8 @@ fun KosApp(ui: UiState) {
                 targetState = ui.screen,
                 transitionSpec = {
                     val into = targetState != Screen.Systems
-                    (fadeIn(tween(220)) + scaleIn(tween(260), initialScale = if (into) 0.9f else 1.1f)) togetherWith
-                        (fadeOut(tween(160)) + scaleOut(tween(220), targetScale = if (into) 1.12f else 0.9f))
+                    (fadeIn(tween(140)) + scaleIn(tween(170), initialScale = if (into) 0.9f else 1.1f)) togetherWith
+                        (fadeOut(tween(100)) + scaleOut(tween(140), targetScale = if (into) 1.12f else 0.9f))
                 },
                 label = "screen",
             ) { screen ->
@@ -164,13 +165,14 @@ private fun Carousel(
 ) {
     val position by animateFloatAsState(
         targetValue = selected.toFloat(),
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+        // Rápido y casi sin rebote: sigue el mando sin quedarse atrás al mantener pulsado.
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 1100f),
         label = "carousel",
     )
     val step = with(LocalDensity.current) { spacing.toPx() }
     val center = position.roundToInt()
     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
-        for (index in (center - 4).coerceAtLeast(0)..(center + 4).coerceAtMost(count - 1)) {
+        for (index in (center - 3).coerceAtLeast(0)..(center + 3).coerceAtMost(count - 1)) {
             key(index) {
                 Box(
                     Modifier
@@ -214,7 +216,7 @@ private fun SystemsScreen(ui: UiState) {
             vertical = false,
             spacing = 250.dp,
             modifier = Modifier.fillMaxWidth().weight(1f),
-        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.artRevision) }
+        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.art[ui.systems[index].def.id]) }
         BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
         Spacer(Modifier.height(6.dp))
         BasicText("${system.games.size} juegos", style = text(15, color = Muted))
@@ -224,17 +226,16 @@ private fun SystemsScreen(ui: UiState) {
 }
 
 @Composable
-private fun SystemCard(system: GameSystem, style: CardStyle, artRevision: Int) {
+private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?) {
     val color = Color(system.def.color)
     val context = LocalContext.current
-    val art = remember(system.def.id, style, artRevision) { artFile(context, system.def, style) }
     val shape = RoundedCornerShape(28.dp)
     if (art != null) {
         // Los logos están pensados para fondo claro: tarjeta clara con una franja del color del sistema.
         Box(Modifier.size(width = 270.dp, height = 320.dp).shadow(24.dp, shape).clip(shape).background(if (style.dark) Color(0xFF23262E) else Color(0xFFF1EFE9))) {
             AsyncImage(
                 model = art,
-                imageLoader = svgLoader(context),
+                imageLoader = imageLoader(context),
                 contentDescription = system.def.name,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 26.dp).padding(bottom = 30.dp).size(218.dp),
@@ -275,9 +276,18 @@ private fun SystemCard(system: GameSystem, style: CardStyle, artRevision: Int) {
 
 private var loader: ImageLoader? = null
 
-/** Cargador de imágenes que entiende SVG, compartido por todas las tarjetas. */
-private fun svgLoader(context: Context): ImageLoader =
-    loader ?: ImageLoader.Builder(context.applicationContext).components { add(SvgDecoder.Factory()) }.build().also { loader = it }
+/**
+ * Único cargador de imágenes de la app. Entiende SVG, guarda las imágenes opacas con 16 bits
+ * por píxel (la mitad de memoria) y limita la caché a una fracción pequeña de la memoria.
+ */
+private fun imageLoader(context: Context): ImageLoader =
+    loader ?: ImageLoader.Builder(context.applicationContext)
+        .components { add(SvgDecoder.Factory()) }
+        .allowRgb565(true)
+        .crossfade(false)
+        .memoryCache { MemoryCache.Builder(context.applicationContext).maxSizePercent(0.10).build() }
+        .build()
+        .also { loader = it }
 
 /** Panel de ajustes: los dos primeros son del sistema seleccionado y el tercero es general. */
 @Composable
@@ -328,7 +338,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val title = if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title
     val header = "${system.def.name.uppercase()}   ${index + 1} / ${games.size}   ${ui.sort.label.uppercase()}"
     val hints = "A  Jugar     B  Atrás     X  Carátulas     Y  Vista     SELECT  Favorito     START  Orden"
-    val zoom by animateFloatAsState(if (ui.launching) 1.35f else 1f, tween(260), label = "launch")
+    val zoom by animateFloatAsState(if (ui.launching) 1.35f else 1f, tween(160), label = "launch")
 
     if (ui.view == ViewMode.Column) {
         Column(Modifier.fillMaxSize()) {
@@ -387,6 +397,7 @@ private fun Cover(game: Game, accent: Color, size: Dp) {
         if (game.cover != null) {
             AsyncImage(
                 model = game.cover,
+                imageLoader = imageLoader(LocalContext.current),
                 contentDescription = game.title,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),

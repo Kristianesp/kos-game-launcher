@@ -48,7 +48,7 @@ class UiState {
     var settingsRow by mutableStateOf(0)
 
     /** Cambia al terminar una descarga de logos, para que las tarjetas vuelvan a mirar el disco. */
-    var artRevision by mutableStateOf(0)
+    var art by mutableStateOf<Map<String, java.io.File>>(emptyMap())
 
     /** Favoritos y última vez jugado, por clave de juego. */
     var favorites by mutableStateOf<Set<String>>(emptySet())
@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
     private fun play(system: GameSystem, game: Game) {
         ui.launching = true
         lifecycleScope.launch {
-            delay(260)
+            delay(170)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
             when (val result = launchGame(this@MainActivity, system.def, game)) {
                 LaunchResult.Started -> {
@@ -348,6 +348,7 @@ class MainActivity : ComponentActivity() {
             }
             2 -> {
                 ui.cards = step(CardStyle.entries, ui.cards, delta)
+                ui.art = emptyMap()
                 prefs.edit().putInt("cards", ui.cards.ordinal).apply()
                 fetchArt()
             }
@@ -359,9 +360,18 @@ class MainActivity : ComponentActivity() {
         val style = ui.cards
         if (style == CardStyle.Text) return
         lifecycleScope.launch {
-            val missing = downloadArt(applicationContext, ui.systems.map { it.def }, style) { ui.artRevision++ }
-            ui.artRevision++
-            if (missing == ui.systems.size) ui.message = "No he podido descargar los logos. Revisa la conexión"
+            val systems = ui.systems.map { it.def }
+            // Los archivos se buscan fuera del hilo de la interfaz: pintar una tarjeta no toca el disco.
+            suspend fun refresh() {
+                val found = withContext(Dispatchers.IO) {
+                    systems.mapNotNull { def -> artFile(applicationContext, def, style)?.let { def.id to it } }.toMap()
+                }
+                if (ui.cards == style) ui.art = found
+            }
+            refresh()
+            val missing = downloadArt(applicationContext, systems, style)
+            refresh()
+            if (missing == systems.size) ui.message = "No he podido descargar los logos. Revisa la conexión"
         }
     }
 

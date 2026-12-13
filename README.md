@@ -1,23 +1,91 @@
 # K'Os Game Launcher
 
-Aplicación Android para consolas portátiles con mando: muestra tu colección de juegos por sistema
-con sus carátulas y los abre en el emulador que toque. Está pensada para una Retroid Pocket Classic
-(pantalla de 1240 × 1080), pero no depende de ella.
+**Tu colección de juegos retro, con sus carátulas, en una aplicación ligera pensada para jugar con mando.**
 
-No es un lanzador de inicio: es una aplicación normal que se abre como cualquier otra.
+K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por sistema, descarga las
+carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
+lanzador de inicio: se instala y se abre como cualquier otra aplicación.
+
+> *K'Os is a lightweight, controller-first Android front-end for retro handhelds: box-art browser,
+> cover scraper, CRT/LCD filters and a background music player. Free, personal, non-commercial project.*
+
+![Selector de sistemas](docs/sistemas.png)
+
+## Capturas
+
+| Fila | Columna | Cubo |
+| --- | --- | --- |
+| ![Vista en fila](docs/juegos-fila.png) | ![Vista en columna](docs/juegos-columna.png) | ![Vista en cubo](docs/juegos-cubo.png) |
+
+| Ajustes por sistema | Reproductor de música |
+| --- | --- |
+| ![Panel de ajustes](docs/ajustes.png) | ![Reproductor de música](docs/musica.png) |
+
+Las carátulas de las capturas son ilustraciones de demostración creadas para este repositorio.
 
 ## Qué hace
 
-- Lee las carpetas `Roms/<sistema>` de la tarjeta SD y de la memoria interna, con los nombres de carpeta de ES-DE.
-- Tres vistas de juegos (fila, columna y cubo), favoritos y orden por nombre, favoritos o recientes.
-- Abre los juegos en RetroArch, DuckStation, AetherSX2 o Dolphin.
-- Descarga las carátulas que falten de los repositorios de miniaturas de libretro y, si configuras una cuenta, de ScreenScraper.
-- Filtros CRT y LCD ligeros, marcos y encuadre (original, píxel perfecto, con marco o estirado) por sistema, escritos como configuración de RetroArch «por carpeta de contenido».
-- Tarjetas de sistema con texto, logo, mando o consola.
-- Reproductor de música de fondo con las canciones de la carpeta `Music`.
-- Barra de estado con hora, batería, wifi y bluetooth.
+- **Biblioteca automática.** Lee las carpetas `Roms/<sistema>` de la tarjeta SD y de la memoria
+  interna, con los nombres de carpeta de ES-DE. No hay nada que configurar.
+- **Tres vistas de juegos**: fila, columna y cubo giratorio. Favoritos y orden por nombre,
+  favoritos o jugados recientemente.
+- **Carátulas.** Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
+- **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
+- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
+- **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
+- **Barra de estado** con hora, batería, wifi y bluetooth.
+- **Ligera.** Menú a 60 fps y unos 60 MB de memoria en una Retroid Pocket Classic.
 
-## Compilar
+## Filtros de imagen
+
+![Comparación de filtros](docs/filtros.png)
+
+*Simulación ilustrativa del efecto de cada filtro.*
+
+Los filtros son dos sombreadores propios, pequeños y de una sola pasada, pensados para no restar
+rendimiento en equipos modestos. Para cada sistema puedes elegir:
+
+| Filtro | Encuadre |
+| --- | --- |
+| Ninguno | Original |
+| CRT: líneas de barrido y máscara de fósforo | Píxel perfecto (escala entera) |
+| LCD: rejilla de píxeles | Píxel perfecto con marco |
+| | Estirada a toda la pantalla |
+
+Se guardan como configuración de RetroArch «por carpeta de contenido», con versión para OpenGL y
+para Vulkan. K'Os marca los archivos que escribe y **nunca toca una configuración que hayas hecho tú**.
+
+## Sistemas
+
+| Fabricante | Sistemas |
+| --- | --- |
+| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo DS, GameCube, Wii |
+| Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
+| Sony | PlayStation, PlayStation 2 |
+| Otros | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS, PICO-8 |
+
+Los juegos se abren en **RetroArch** (con el núcleo adecuado para cada sistema), **DuckStation**,
+**AetherSX2** o **Dolphin**. Los emuladores se instalan aparte.
+
+## Controles
+
+| Botón | Sistemas | Juegos |
+| --- | --- | --- |
+| **A** | Abrir sistema | Jugar |
+| **B** | — | Atrás |
+| **X** | Volver a buscar juegos | Descargar carátulas |
+| **Y** | Ajustes | Cambiar de vista |
+| **L1 / R1** | Saltar 3 | Saltar 10 |
+| **SELECT** | Música | Favorito |
+| **START** | — | Cambiar orden |
+
+## Instalación
+
+1. Compila el APK (ver abajo) e instálalo en el dispositivo.
+2. Al abrirlo, concede el acceso a los archivos para que pueda leer tus juegos.
+3. Coloca los juegos en `Roms/<sistema>` con los nombres de carpeta de ES-DE (`gb`, `snes`, `psx`…).
+
+### Compilar
 
 Hace falta el SDK de Android y un JDK 17.
 
@@ -28,9 +96,16 @@ Hace falta el SDK de Android y un JDK 17.
 El APK queda en `app/build/outputs/apk/release/`. Se firma con la clave de depuración del equipo:
 sirve para instalarlo a mano, no para publicarlo en una tienda.
 
-## ScreenScraper (opcional)
+## Carátulas y ScreenScraper
 
-Crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo:
+Con **X** en la lista de juegos, K'Os busca las carátulas que falten:
+
+1. Primero en los repositorios de miniaturas de [libretro](https://github.com/libretro-thumbnails),
+   sin necesidad de cuenta.
+2. Después, para las que sigan faltando, en [ScreenScraper](https://www.screenscraper.fr), si has
+   configurado tu cuenta.
+
+Para ScreenScraper, crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo:
 
 ```
 devid=...
@@ -40,13 +115,39 @@ sspassword=...
 ```
 
 `devid` y `devpassword` son las credenciales de desarrollador que ScreenScraper concede a cada
-programa; `ssid` y `sspassword`, las de tu cuenta. Este repositorio no incluye ninguna.
+programa; `ssid` y `sspassword`, las de tu cuenta. **Este repositorio no incluye ninguna
+credencial.** Las consultas se hacen de una en una, solo para los juegos sin carátula, y la
+aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota.
+
+## Cómo está hecha
+
+- Kotlin y Jetpack Compose, una sola actividad, sin servicios en segundo plano.
+- Sin publicidad, sin telemetría y sin cuentas: solo se conecta a internet cuando pides descargar
+  carátulas o imágenes de sistemas.
+- Unas 2.100 líneas de código en `app/src/main/java/com/kos/app/`:
+
+| Archivo | Contenido |
+| --- | --- |
+| `Library.kt` | Sistemas admitidos y lectura de la biblioteca |
+| `Launcher.kt` | Apertura de juegos en cada emulador |
+| `Scraper.kt`, `ScreenScraper.kt` | Descarga de carátulas |
+| `Looks.kt` | Filtros, marcos y encuadre para RetroArch |
+| `Logos.kt` | Imágenes de las tarjetas de sistema |
+| `Music.kt` | Reproductor de música |
+| `Status.kt` | Barra de estado |
+| `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
+
+## Inspiración
+
+La idea de un explorador de juegos sencillo, con carátulas grandes y manejo con mando, está
+inspirada en [TortOS](https://tortos.games/). K'Os es un proyecto independiente, escrito desde cero,
+que no comparte código ni recursos con él.
 
 ## Contenido de terceros
 
-El repositorio solo contiene código propio. No incluye juegos, BIOS, carátulas, logos ni imágenes
-de consolas: la aplicación los lee de tu dispositivo o los descarga, cuando tú lo pides, de estas
-fuentes, cada una con su propia licencia:
+El repositorio solo contiene código e imágenes propias. No incluye juegos, BIOS, carátulas, logos
+ni imágenes de consolas: la aplicación los lee de tu dispositivo o los descarga, cuando tú lo pides,
+de estas fuentes, cada una con su propia licencia:
 
 - Carátulas: [libretro-thumbnails](https://github.com/libretro-thumbnails) y [ScreenScraper](https://www.screenscraper.fr).
 - Logos y mandos: tema [Carbon](https://github.com/RetroPie/es-theme-carbon) de RetroPie y una réplica del tema Slate de ES-DE.
