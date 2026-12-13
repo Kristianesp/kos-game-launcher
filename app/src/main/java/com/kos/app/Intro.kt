@@ -142,7 +142,7 @@ fun Intro(ready: Boolean, onDone: () -> Unit) {
             }
             Spacer(Modifier.height(9.dp))
             BasicText(
-                "K'Os GAME LAUNCHER",
+                "GAME LAUNCHER",
                 modifier = Modifier.graphicsLayer { val show = settle(window(enter.value, 0.5f, 1f)); alpha = show; translationY = (1 - show) * 8.dp.toPx() },
                 style = TextStyle(color = Color(0xFF9A9DA6), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp),
             )

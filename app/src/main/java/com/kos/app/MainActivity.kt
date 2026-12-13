@@ -50,7 +50,7 @@ class UiState {
     val gameIndex = mutableStateMapOf<String, Int>()
     val filters = mutableStateMapOf<String, Filter>()
     val frames = mutableStateMapOf<String, Frame>()
-    var cards by mutableStateOf(CardStyle.Text)
+    var cards by mutableStateOf(CardStyle.Logo)
     var boxes3d by mutableStateOf(false)
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
         }
         ui.view = ViewMode.entries.getOrElse(prefs.getInt("view", 0)) { ViewMode.Row }
         ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
-        ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", 0)) { CardStyle.Text }
+        ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", CardStyle.Logo.ordinal)) { CardStyle.Logo }
         ui.boxes3d = prefs.getBoolean("boxes3d", false)
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
