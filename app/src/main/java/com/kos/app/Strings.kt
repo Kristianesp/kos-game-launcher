@@ -1,0 +1,165 @@
+package com.kos.app
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.util.Locale
+
+/** Idiomas de la interfaz, en el mismo orden que las traducciones de [S]. */
+enum class Lang(val code: String, val label: String) {
+    En("en", "English"), Es("es", "Español"), Fr("fr", "Français"), De("de", "Deutsch"), It("it", "Italiano"), Pt("pt", "Português")
+}
+
+object I18n {
+    /** Idioma elegido en ajustes, o null para seguir al del sistema. */
+    var choice by mutableStateOf<Lang?>(null)
+
+    val lang: Lang
+        get() = choice ?: Lang.entries.firstOrNull { it.code == Locale.getDefault().language } ?: Lang.En
+}
+
+/** Textos de la interfaz. Los huecos {0} y {1} se rellenan con [S.s]. */
+enum class S(private vararg val t: String) {
+    SORT_NAME("A–Z", "A–Z", "A–Z", "A–Z", "A–Z", "A–Z"),
+    SORT_FAVORITES("Favourites first", "Favoritos primero", "Favoris d'abord", "Favoriten zuerst", "Prima i preferiti", "Favoritos primeiro"),
+    SORT_RECENT("Recent", "Recientes", "Récents", "Zuletzt gespielt", "Recenti", "Recentes"),
+    SORT_MESSAGE("Sort: {0}", "Orden: {0}", "Tri : {0}", "Sortierung: {0}", "Ordine: {0}", "Ordem: {0}"),
+
+    FILTER_NONE("None", "Ninguno", "Aucun", "Keiner", "Nessuno", "Nenhum"),
+    FRAME_ORIGINAL("Original", "Original", "Original", "Original", "Originale", "Original"),
+    FRAME_INTEGER("Pixel perfect", "Píxel perfecto", "Pixel perfect", "Pixelgenau", "Pixel perfect", "Pixel perfeito"),
+    FRAME_BEZEL("Pixel perfect with bezel", "Píxel perfecto con marco", "Pixel perfect avec cadre", "Pixelgenau mit Rahmen", "Pixel perfect con cornice", "Pixel perfeito com moldura"),
+    FRAME_STRETCH("Stretched to full screen", "Estirada a toda la pantalla", "Étirée en plein écran", "Auf Vollbild gestreckt", "Estesa a tutto schermo", "Esticada ao ecrã inteiro"),
+
+    CARD_TEXT("Text", "Texto", "Texte", "Text", "Testo", "Texto"),
+    CARD_LOGO("Console logo", "Logo de la consola", "Logo de la console", "Konsolenlogo", "Logo della console", "Logótipo da consola"),
+    CARD_CONTROLLER("Controller", "Mando", "Manette", "Controller", "Controller", "Comando"),
+    CARD_CONSOLE("Console", "Consola", "Console", "Konsole", "Console", "Consola"),
+
+    SETTINGS("SETTINGS", "AJUSTES", "RÉGLAGES", "EINSTELLUNGEN", "IMPOSTAZIONI", "DEFINIÇÕES"),
+    IMAGE_OF("{0} picture", "Imagen de {0}", "Image de {0}", "Bild von {0}", "Immagine di {0}", "Imagem de {0}"),
+    GENERAL("General", "General", "Général", "Allgemein", "Generale", "Geral"),
+    FILTER("Filter", "Filtro", "Filtre", "Filter", "Filtro", "Filtro"),
+    FRAMING("Framing", "Encuadre", "Cadrage", "Bildformat", "Inquadratura", "Enquadramento"),
+    SYSTEM_CARDS("System cards", "Tarjetas de sistema", "Cartes des systèmes", "Systemkarten", "Schede dei sistemi", "Cartões de sistema"),
+    COVERS("Covers", "Carátulas", "Jaquettes", "Cover", "Copertine", "Capas"),
+    BEZELS("Bezels", "Marcos", "Cadres", "Rahmen", "Cornici", "Molduras"),
+    BEZEL_COLOR("Coloured", "Con color", "En couleur", "Farbig", "A colori", "Com cor"),
+    BEZEL_BLACK("Pure black (OLED)", "Negro puro (OLED)", "Noir pur (OLED)", "Reines Schwarz (OLED)", "Nero puro (OLED)", "Preto puro (OLED)"),
+    LANGUAGE("Language", "Idioma", "Langue", "Sprache", "Lingua", "Idioma"),
+    AUTOMATIC("Automatic", "Automático", "Automatique", "Automatisch", "Automatica", "Automático"),
+
+    HINTS_SETTINGS(
+        "↑ ↓  Choose     ← →  Change     B  Close", "↑ ↓  Elegir     ← →  Cambiar     B  Cerrar", "↑ ↓  Choisir     ← →  Modifier     B  Fermer",
+        "↑ ↓  Wählen     ← →  Ändern     B  Schließen", "↑ ↓  Scegli     ← →  Cambia     B  Chiudi", "↑ ↓  Escolher     ← →  Alterar     B  Fechar",
+    ),
+    HINTS_SYSTEMS(
+        "A  Open     L1 / R1  Jump     X  Rescan     Y  Settings     SELECT  Music",
+        "A  Abrir     L1 / R1  Saltar     X  Volver a buscar     Y  Ajustes     SELECT  Música",
+        "A  Ouvrir     L1 / R1  Sauter     X  Actualiser     Y  Réglages     SELECT  Musique",
+        "A  Öffnen     L1 / R1  Springen     X  Neu suchen     Y  Einstellungen     SELECT  Musik",
+        "A  Apri     L1 / R1  Salta     X  Aggiorna     Y  Impostazioni     SELECT  Musica",
+        "A  Abrir     L1 / R1  Saltar     X  Atualizar     Y  Definições     SELECT  Música",
+    ),
+    HINTS_GAMES(
+        "A  Play     B  Back     X  Covers     Y  View     SELECT  Favourite     START  Sort",
+        "A  Jugar     B  Atrás     X  Carátulas     Y  Vista     SELECT  Favorito     START  Orden",
+        "A  Jouer     B  Retour     X  Jaquettes     Y  Vue     SELECT  Favori     START  Tri",
+        "A  Spielen     B  Zurück     X  Cover     Y  Ansicht     SELECT  Favorit     START  Sortierung",
+        "A  Gioca     B  Indietro     X  Copertine     Y  Vista     SELECT  Preferito     START  Ordine",
+        "A  Jogar     B  Voltar     X  Capas     Y  Vista     SELECT  Favorito     START  Ordem",
+    ),
+    HINTS_MUSIC(
+        "A  Play / Pause     ← →  Previous / Next     X  Shuffle     Y  Rescan     B  Back",
+        "A  Reproducir / Pausa     ← →  Anterior / Siguiente     X  Aleatorio     Y  Volver a buscar     B  Atrás",
+        "A  Lecture / Pause     ← →  Précédent / Suivant     X  Aléatoire     Y  Actualiser     B  Retour",
+        "A  Wiedergabe / Pause     ← →  Zurück / Weiter     X  Zufall     Y  Neu suchen     B  Zurück",
+        "A  Riproduci / Pausa     ← →  Precedente / Successivo     X  Casuale     Y  Aggiorna     B  Indietro",
+        "A  Reproduzir / Pausa     ← →  Anterior / Seguinte     X  Aleatório     Y  Atualizar     B  Voltar",
+    ),
+
+    NEED_ACCESS("K'Os needs to read your games", "K'Os necesita leer tus juegos", "K'Os doit lire vos jeux", "K'Os muss deine Spiele lesen", "K'Os deve leggere i tuoi giochi", "O K'Os precisa de ler os teus jogos"),
+    NEED_ACCESS_HOW(
+        "Press A and enable «Allow access to all files»", "Pulsa A y activa «Permitir acceso a todos los archivos»",
+        "Appuyez sur A et activez « Autoriser l'accès à tous les fichiers »", "Drücke A und aktiviere «Zugriff auf alle Dateien erlauben»",
+        "Premi A e attiva «Consenti l'accesso a tutti i file»", "Prime A e ativa «Permitir acesso a todos os ficheiros»",
+    ),
+    SEARCHING_GAMES("Looking for games…", "Buscando juegos…", "Recherche des jeux…", "Spiele werden gesucht…", "Ricerca dei giochi…", "A procurar jogos…"),
+    NO_GAMES("No games", "No hay juegos", "Aucun jeu", "Keine Spiele", "Nessun gioco", "Sem jogos"),
+    NO_GAMES_HOW(
+        "I can't find a «Roms» folder with systems. Press X to search again", "No encuentro una carpeta «Roms» con sistemas. Pulsa X para volver a buscar",
+        "Aucun dossier « Roms » avec des systèmes. Appuyez sur X pour relancer la recherche", "Kein «Roms»-Ordner mit Systemen gefunden. Drücke X, um erneut zu suchen",
+        "Non trovo una cartella «Roms» con dei sistemi. Premi X per cercare di nuovo", "Não encontro uma pasta «Roms» com sistemas. Prime X para procurar de novo",
+    ),
+    GAMES_COUNT("{0} games", "{0} juegos", "{0} jeux", "{0} Spiele", "{0} giochi", "{0} jogos"),
+
+    NO_FOLDER_ACCESS(
+        "Without access to the folder I can't open this emulator", "Sin acceso a la carpeta no puedo abrir este emulador",
+        "Sans accès au dossier, impossible d'ouvrir cet émulateur", "Ohne Zugriff auf den Ordner kann ich diesen Emulator nicht öffnen",
+        "Senza accesso alla cartella non posso aprire questo emulatore", "Sem acesso à pasta não consigo abrir este emulador",
+    ),
+    WRONG_FOLDER(
+        "That folder doesn't contain this game. Choose the «Roms» folder", "Esa carpeta no contiene este juego. Elige la carpeta «Roms»",
+        "Ce dossier ne contient pas ce jeu. Choisissez le dossier « Roms »", "Dieser Ordner enthält das Spiel nicht. Wähle den Ordner «Roms»",
+        "Quella cartella non contiene questo gioco. Scegli la cartella «Roms»", "Essa pasta não contém este jogo. Escolhe a pasta «Roms»",
+    ),
+    PICK_FOLDER(
+        "Choose the «Roms» folder and confirm", "Elige la carpeta «Roms» y pulsa «Usar esta carpeta»",
+        "Choisissez le dossier « Roms » et validez", "Wähle den Ordner «Roms» und bestätige",
+        "Scegli la cartella «Roms» e conferma", "Escolhe a pasta «Roms» e confirma",
+    ),
+    CANT_OPEN_FROM("I can't open games from {0}", "No sé abrir juegos desde {0}", "Impossible d'ouvrir des jeux depuis {0}", "Spiele aus {0} kann ich nicht öffnen", "Non so aprire giochi da {0}", "Não consigo abrir jogos de {0}"),
+    LAUNCH_FAILED(
+        "Couldn't open {0}: the emulator is missing or rejects the game", "No se pudo abrir {0}: falta el emulador o no acepta el juego",
+        "Impossible d'ouvrir {0} : l'émulateur manque ou refuse le jeu", "{0} ließ sich nicht öffnen: Der Emulator fehlt oder lehnt das Spiel ab",
+        "Impossibile aprire {0}: manca l'emulatore o non accetta il gioco", "Não foi possível abrir {0}: falta o emulador ou não aceita o jogo",
+    ),
+    FILTERS_ELSEWHERE(
+        "{0} filters are set in its emulator", "Los filtros de {0} se ajustan en su emulador", "Les filtres de {0} se règlent dans son émulateur",
+        "Die Filter für {0} stellst du im Emulator ein", "I filtri di {0} si regolano nel suo emulatore", "Os filtros de {0} ajustam-se no emulador",
+    ),
+    FRAMING_ELSEWHERE(
+        "{0} framing is set in its emulator", "El encuadre de {0} se ajusta en su emulador", "Le cadrage de {0} se règle dans son émulateur",
+        "Das Bildformat für {0} stellst du im Emulator ein", "L'inquadratura di {0} si regola nel suo emulatore", "O enquadramento de {0} ajusta-se no emulador",
+    ),
+    OWN_CONFIG(
+        "You already have your own «{0}» configuration in RetroArch; leaving it untouched", "Ya tienes una configuración propia de «{0}» en RetroArch; no la toco",
+        "Vous avez déjà votre propre configuration « {0} » dans RetroArch ; je n'y touche pas", "Du hast in RetroArch schon eine eigene Konfiguration für «{0}»; sie bleibt unverändert",
+        "Hai già una tua configurazione di «{0}» in RetroArch; non la tocco", "Já tens uma configuração própria de «{0}» no RetroArch; não lhe mexo",
+    ),
+    ART_FAILED(
+        "Couldn't download the images. Check your connection", "No he podido descargar los logos. Revisa la conexión",
+        "Impossible de télécharger les images. Vérifiez la connexion", "Die Bilder konnten nicht geladen werden. Prüfe die Verbindung",
+        "Impossibile scaricare le immagini. Controlla la connessione", "Não consegui transferir as imagens. Verifica a ligação",
+    ),
+
+    NO_MISSING_COVERS("No covers missing in {0}", "No falta ninguna carátula en {0}", "Aucune jaquette manquante pour {0}", "In {0} fehlt kein Cover", "Non manca nessuna copertina in {0}", "Não falta nenhuma capa em {0}"),
+    NO_ONLINE_COVERS("No online covers for {0}", "No hay carátulas en línea para {0}", "Pas de jaquettes en ligne pour {0}", "Keine Online-Cover für {0}", "Nessuna copertina online per {0}", "Não há capas online para {0}"),
+    SEARCHING_COVERS("Looking for covers… {0} / {1}", "Buscando carátulas… {0} / {1}", "Recherche des jaquettes… {0} / {1}", "Cover werden gesucht… {0} / {1}", "Ricerca copertine… {0} / {1}", "A procurar capas… {0} / {1}"),
+    COVERS_RESULT("{0} new covers, {1} not found", "{0} carátulas nuevas, {1} sin encontrar", "{0} nouvelles jaquettes, {1} introuvables", "{0} neue Cover, {1} nicht gefunden", "{0} copertine nuove, {1} non trovate", "{0} capas novas, {1} não encontradas"),
+    SS_REJECTED(
+        "ScreenScraper rejects the credentials", "ScreenScraper rechaza las credenciales", "ScreenScraper refuse les identifiants",
+        "ScreenScraper lehnt die Zugangsdaten ab", "ScreenScraper rifiuta le credenziali", "O ScreenScraper rejeita as credenciais",
+    ),
+    SS_QUOTA(
+        "ScreenScraper has stopped for today (quota or overload)", "ScreenScraper ha cortado por hoy (cupo o saturación)", "ScreenScraper s'arrête pour aujourd'hui (quota ou saturation)",
+        "ScreenScraper macht für heute Schluss (Kontingent oder Überlastung)", "ScreenScraper si ferma per oggi (quota o sovraccarico)", "O ScreenScraper parou por hoje (quota ou sobrecarga)",
+    ),
+
+    MUSIC("MUSIC", "MÚSICA", "MUSIQUE", "MUSIK", "MUSICA", "MÚSICA"),
+    SHUFFLE_TAG("SHUFFLE", "ALEATORIO", "ALÉATOIRE", "ZUFALL", "CASUALE", "ALEATÓRIO"),
+    SHUFFLE_ON("Shuffle", "Orden aleatorio", "Lecture aléatoire", "Zufällige Wiedergabe", "Ordine casuale", "Ordem aleatória"),
+    SHUFFLE_OFF("List order", "Orden de la lista", "Ordre de la liste", "Reihenfolge der Liste", "Ordine dell'elenco", "Ordem da lista"),
+    SEARCHING_MUSIC("Looking for music…", "Buscando música…", "Recherche de musique…", "Musik wird gesucht…", "Ricerca della musica…", "A procurar música…"),
+    NO_MUSIC("No music", "No hay música", "Aucune musique", "Keine Musik", "Nessuna musica", "Sem música"),
+    NO_MUSIC_HOW(
+        "Copy songs to the «Music» folder on the SD card or internal storage and press Y", "Copia canciones a la carpeta «Music» de la SD o de la memoria interna y pulsa Y",
+        "Copiez des morceaux dans le dossier « Music » de la carte SD ou de la mémoire interne et appuyez sur Y", "Kopiere Lieder in den Ordner «Music» auf der SD-Karte oder im internen Speicher und drücke Y",
+        "Copia dei brani nella cartella «Music» della SD o della memoria interna e premi Y", "Copia músicas para a pasta «Music» do cartão SD ou da memória interna e prime Y",
+    ),
+    CANT_PLAY("Can't play «{0}»", "No puedo reproducir «{0}»", "Impossible de lire « {0} »", "«{0}» lässt sich nicht abspielen", "Non riesco a riprodurre «{0}»", "Não consigo reproduzir «{0}»");
+
+    val s: String get() = t[I18n.lang.ordinal]
+
+    fun s(vararg args: Any): String = args.foldIndexed(s) { index, text, arg -> text.replace("{$index}", arg.toString()) }
+}

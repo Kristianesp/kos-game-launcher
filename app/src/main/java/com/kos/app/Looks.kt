@@ -19,16 +19,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Filtro de imagen que K'Os configura en RetroArch. */
-enum class Filter(val label: String, val shader: String?) {
-    None("Ninguno", null), Crt("CRT", "crt"), Lcd("LCD", "lcd")
+enum class Filter(val shader: String?) {
+    None(null), Crt("crt"), Lcd("lcd");
+
+    val label: String get() = if (this == None) S.FILTER_NONE.s else name.uppercase()
 }
 
 /** Cómo se encaja la imagen del juego en la pantalla. */
-enum class Frame(val label: String) {
-    Original("Original"),
-    Integer("Píxel perfecto"),
-    Bezel("Píxel perfecto con marco"),
-    Stretch("Estirada a toda la pantalla"),
+enum class Frame(private val text: S) {
+    Original(S.FRAME_ORIGINAL),
+    Integer(S.FRAME_INTEGER),
+    Bezel(S.FRAME_BEZEL),
+    Stretch(S.FRAME_STRETCH);
+
+    val label: String get() = text.s
 }
 
 /** Resolución nativa del sistema. Sin [aspect] los píxeles son cuadrados. */
@@ -89,7 +93,7 @@ fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, fo
     val presets = listOf("glsl", "slang").associateWith { File(config, "$folder.${it}p") }
     if (!ours(override) || presets.values.any { !ours(it) }) {
         val untouched = filter == Filter.None && frame == Frame.Original
-        return if (untouched) null else "Ya tienes una configuración propia de «$folder» en RetroArch; no la toco"
+        return if (untouched) null else S.OWN_CONFIG.s(folder)
     }
     return runCatching {
         config.mkdirs()
@@ -324,5 +328,5 @@ void main() {
 /** El mismo filtro en los dos lenguajes de RetroArch; solo cambia la cabecera. */
 private fun shaderSource(filter: Filter, language: String): String {
     val body = if (filter == Filter.Crt) CRT_BODY else LCD_BODY
-    return if (language == "glsl") "// K'Os: ${filter.label}$GLSL_HEAD$body#endif\n" else "$SLANG_HEAD$body"
+    return if (language == "glsl") "// K'Os: ${filter.name}$GLSL_HEAD$body#endif\n" else "$SLANG_HEAD$body"
 }

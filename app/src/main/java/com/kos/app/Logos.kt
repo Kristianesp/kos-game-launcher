@@ -16,15 +16,17 @@ private const val SLATE = "https://raw.githubusercontent.com/GeekRhapsody/slate-
  * preferencia, del arte de los temas Carbon (RetroPie) y Slate (ES-DE); «%s» es la carpeta del
  * sistema, que en ambos coincide con la de ES-DE. [dark] indica el fondo para el que está dibujado.
  */
-enum class CardStyle(val label: String, val art: String?, val dark: Boolean, val sources: List<String>) {
-    Text("Texto", null, false, emptyList()),
-    Logo("Logo de la consola", "system", false, listOf("$CARBON/%s/art/system.svg", "$SLATE/%s/images/logo.svg")),
-    Controller("Mando", "controller", true, listOf("$CARBON/%s/art/controller.svg", "$SLATE/%s/images/controller.svg")),
+enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, val sources: List<String>) {
+    Text(S.CARD_TEXT, null, false, emptyList()),
+    Logo(S.CARD_LOGO, "system", false, listOf("$CARBON/%s/art/system.svg", "$SLATE/%s/images/logo.svg")),
+    Controller(S.CARD_CONTROLLER, "controller", true, listOf("$CARBON/%s/art/controller.svg", "$SLATE/%s/images/controller.svg")),
     // Solo la consola, sin cartucho ni disco. Recalbox separa algunas por región.
     Console(
-        "Consola", "console-only", true,
+        S.CARD_CONSOLE, "console-only", true,
         listOf("$RECALBOX/%s/data/console.svg", "$RECALBOX/%s/data/eu/console.svg", "$RECALBOX/%s/data/us/console.svg", "$RECALBOX_V9/%s/data/console.svg", "$BATOCERA/%s.png"),
-    ),
+    );
+
+    val label: String get() = text.s
 }
 
 private const val RECALBOX = "https://raw.githubusercontent.com/recalbox/recalbox-themes/master/themes/recalbox-multi"

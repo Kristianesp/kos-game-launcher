@@ -39,6 +39,8 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
 - **Barra de estado** con hora, batería, wifi y bluetooth.
 - **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
+- **Seis idiomas.** Español, inglés, francés, alemán, italiano y portugués; sigue el idioma del
+  sistema o el que elijas en ajustes.
 - **Ligera.** Menú a 60 fps y unos 60 MB de memoria en una Retroid Pocket Classic.
 
 ## Filtros de imagen
@@ -130,7 +132,7 @@ aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota
 - Kotlin y Jetpack Compose, una sola actividad, sin servicios en segundo plano.
 - Sin publicidad, sin telemetría y sin cuentas: solo se conecta a internet cuando pides descargar
   carátulas o imágenes de sistemas.
-- Unas 2.100 líneas de código en `app/src/main/java/com/kos/app/`:
+- Unas 2.400 líneas de código en `app/src/main/java/com/kos/app/`:
 
 | Archivo | Contenido |
 | --- | --- |
@@ -141,6 +143,7 @@ aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota
 | `Logos.kt` | Imágenes de las tarjetas de sistema |
 | `Music.kt` | Reproductor de música |
 | `Status.kt` | Barra de estado |
+| `Strings.kt` | Traducciones de la interfaz |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
 
 ## Inspiración

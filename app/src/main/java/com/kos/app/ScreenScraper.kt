@@ -63,8 +63,8 @@ fun screenScraperCover(account: ScreenScraperAccount, def: SystemDef, game: Game
     val (code, body) = runCatching { get(query) }.getOrElse { return ScrapeResult.Missing }
     when (code) {
         200 -> Unit
-        401, 403 -> return ScrapeResult.Stop("ScreenScraper rechaza las credenciales")
-        423, 426, 429, 430, 431 -> return ScrapeResult.Stop("ScreenScraper ha cortado por hoy (cupo o saturación)")
+        401, 403 -> return ScrapeResult.Stop(S.SS_REJECTED.s)
+        423, 426, 429, 430, 431 -> return ScrapeResult.Stop(S.SS_QUOTA.s)
         else -> return ScrapeResult.Missing
     }
     val url = runCatching { coverUrl(JSONObject(String(body))) }.getOrNull() ?: return ScrapeResult.Missing

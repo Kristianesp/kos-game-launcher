@@ -106,9 +106,9 @@ private fun Screens(ui: UiState) {
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.42f), Ink))),
     ) {
         when {
-            !ui.hasAccess -> Notice("K'Os necesita leer tus juegos", "Pulsa A y activa «Permitir acceso a todos los archivos»")
-            ui.loading -> Notice("Buscando juegos…", "")
-            ui.systems.isEmpty() -> Notice("No hay juegos", "No encuentro una carpeta «Roms» con sistemas. Pulsa X para volver a buscar")
+            !ui.hasAccess -> Notice(S.NEED_ACCESS.s, S.NEED_ACCESS_HOW.s)
+            ui.loading -> Notice(S.SEARCHING_GAMES.s, "")
+            ui.systems.isEmpty() -> Notice(S.NO_GAMES.s, S.NO_GAMES_HOW.s)
             else -> AnimatedContent(
                 targetState = ui.screen,
                 transitionSpec = {
@@ -250,9 +250,9 @@ private fun SystemsScreen(ui: UiState) {
         ) { index -> SystemCard(ui.systems[index], ui.cards, ui.art[ui.systems[index].def.id]) }
         BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
         Spacer(Modifier.height(6.dp))
-        BasicText("${system.games.size} juegos", style = text(15, color = Muted))
+        BasicText(S.GAMES_COUNT.s(system.games.size), style = text(15, color = Muted))
         Spacer(Modifier.height(34.dp))
-        Hints("A  Abrir     L1 / R1  Saltar     X  Volver a buscar     Y  Ajustes     SELECT  Música")
+        Hints(S.HINTS_SYSTEMS.s)
     }
 }
 
@@ -325,11 +325,12 @@ private fun imageLoader(context: Context): ImageLoader =
 private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     val def = system.def
     val rows = listOf(
-        "Filtro" to (ui.filters[def.id] ?: Filter.None).label,
-        "Encuadre" to (ui.frames[def.id] ?: Frame.Original).label,
-        "Tarjetas de sistema" to ui.cards.label,
-        "Carátulas" to if (ui.boxes3d) "3D" else "2D",
-        "Marcos" to if (ui.oled) "Negro puro (OLED)" else "Con color",
+        S.FILTER.s to (ui.filters[def.id] ?: Filter.None).label,
+        S.FRAMING.s to (ui.frames[def.id] ?: Frame.Original).label,
+        S.SYSTEM_CARDS.s to ui.cards.label,
+        S.COVERS.s to if (ui.boxes3d) "3D" else "2D",
+        S.BEZELS.s to if (ui.oled) S.BEZEL_BLACK.s else S.BEZEL_COLOR.s,
+        S.LANGUAGE.s to (I18n.choice?.label ?: S.AUTOMATIC.s),
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(
@@ -340,12 +341,12 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
             .background(Color(0xFF1B1D24))
             .padding(horizontal = 26.dp, vertical = 24.dp),
     ) {
-        BasicText("AJUSTES", style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
+        BasicText(S.SETTINGS.s, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
         Spacer(Modifier.height(16.dp))
         rows.forEachIndexed { index, (name, value) ->
             val selected = index == ui.settingsRow
-            if (index == 0) BasicText("Imagen de ${def.name}", style = text(13, color = Muted), modifier = Modifier.padding(bottom = 6.dp))
-            if (index == 2) BasicText("General", style = text(13, color = Muted), modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+            if (index == 0) BasicText(S.IMAGE_OF.s(def.name), style = text(13, color = Muted), modifier = Modifier.padding(bottom = 6.dp))
+            if (index == 2) BasicText(S.GENERAL.s, style = text(13, color = Muted), modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -359,7 +360,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
             }
         }
         Spacer(Modifier.height(18.dp))
-        BasicText("↑ ↓  Elegir     ← →  Cambiar     B  Cerrar", style = text(13, color = Muted))
+        BasicText(S.HINTS_SETTINGS.s, style = text(13, color = Muted))
     }
 }
 
@@ -370,7 +371,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val game = games[index]
     val title = if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title
     val header = "${system.def.name.uppercase()}   ${index + 1} / ${games.size}   ${ui.sort.label.uppercase()}"
-    val hints = "A  Jugar     B  Atrás     X  Carátulas     Y  Vista     SELECT  Favorito     START  Orden"
+    val hints = S.HINTS_GAMES.s
     val zoom by animateFloatAsState(if (ui.launching) 1.35f else 1f, tween(160), label = "launch")
 
     if (ui.view == ViewMode.Column) {
@@ -492,15 +493,15 @@ private fun MusicScreen(music: MusicPlayer, accent: Color) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(44.dp))
         val count = if (music.tracks.isEmpty()) "" else "   ${music.selected + 1} / ${music.tracks.size}"
-        BasicText("MÚSICA$count" + if (music.shuffle) "   ALEATORIO" else "", style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
+        BasicText(S.MUSIC.s + count + if (music.shuffle) "   ${S.SHUFFLE_TAG.s}" else "", style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
         when {
             !music.scanned -> Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BasicText("Buscando música…", style = text(20, FontWeight.Bold))
+                BasicText(S.SEARCHING_MUSIC.s, style = text(20, FontWeight.Bold))
             }
             music.tracks.isEmpty() -> Column(Modifier.weight(1f).padding(40.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                BasicText("No hay música", style = text(24, FontWeight.Bold))
+                BasicText(S.NO_MUSIC.s, style = text(24, FontWeight.Bold))
                 Spacer(Modifier.height(10.dp))
-                BasicText("Copia canciones a la carpeta «Music» de la SD o de la memoria interna y pulsa Y", style = text(15, color = Muted, align = TextAlign.Center))
+                BasicText(S.NO_MUSIC_HOW.s, style = text(15, color = Muted, align = TextAlign.Center))
             }
             else -> Carousel(music.tracks.size, music.selected, vertical = true, spacing = 62.dp, modifier = Modifier.fillMaxWidth().weight(1f), shrink = 0.12f) { index ->
                 TrackRow(music.tracks[index], index == music.current, music.playing, accent)
@@ -508,7 +509,7 @@ private fun MusicScreen(music: MusicPlayer, accent: Color) {
         }
         music.now?.let { ProgressBar(music, accent) }
         Spacer(Modifier.height(16.dp))
-        Hints("A  Reproducir / Pausa     ← →  Anterior / Siguiente     X  Aleatorio     Y  Volver a buscar     B  Atrás")
+        Hints(S.HINTS_MUSIC.s)
     }
 }
 

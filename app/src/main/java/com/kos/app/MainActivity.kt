@@ -26,7 +26,11 @@ enum class Screen { Systems, Games, Music }
 
 enum class ViewMode { Row, Column, Cube }
 
-enum class Sort(val label: String) { Name("A–Z"), Favorites("Favoritos primero"), Recent("Recientes") }
+enum class Sort(private val text: S) {
+    Name(S.SORT_NAME), Favorites(S.SORT_FAVORITES), Recent(S.SORT_RECENT);
+
+    val label: String get() = text.s
+}
 
 /** Estado de la interfaz. Lo modifica el mando y lo pinta Compose. */
 class UiState {
@@ -94,7 +98,7 @@ class MainActivity : ComponentActivity() {
         val waiting = pending
         pending = null
         if (tree == null) {
-            ui.message = "Sin acceso a la carpeta no puedo abrir este emulador"
+            ui.message = S.NO_FOLDER_ACCESS.s
             return@registerForActivityResult
         }
         contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -103,7 +107,7 @@ class MainActivity : ComponentActivity() {
         waiting?.let { (system, game) ->
             when (val result = launchGame(this, system, game)) {
                 is LaunchResult.Failed -> ui.message = result.message
-                is LaunchResult.NeedsFolder -> ui.message = "Esa carpeta no contiene este juego. Elige la carpeta «Roms»"
+                is LaunchResult.NeedsFolder -> ui.message = S.WRONG_FOLDER.s
                 LaunchResult.Started -> Unit
             }
         }
@@ -121,6 +125,7 @@ class MainActivity : ComponentActivity() {
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", 0)) { CardStyle.Text }
         ui.boxes3d = prefs.getBoolean("boxes3d", false)
         ui.oled = prefs.getBoolean("oled", false)
+        I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
@@ -165,7 +170,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) music.skip(-1)?.let { ui.message = it }
             KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) {
                 music.shuffle = !music.shuffle
-                ui.message = if (music.shuffle) "Orden aleatorio" else "Orden de la lista"
+                ui.message = if (music.shuffle) S.SHUFFLE_ON.s else S.SHUFFLE_OFF.s
             }
             KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
                 music.release()
@@ -279,7 +284,7 @@ class MainActivity : ComponentActivity() {
                     val sort = Sort.entries[(ui.sort.ordinal + 1) % Sort.entries.size]
                     prefs.edit().putInt("sort", sort.ordinal).apply()
                     reorder(system) { ui.sort = sort }
-                    ui.message = "Orden: ${sort.label}"
+                    ui.message = S.SORT_MESSAGE.s(sort.label)
                 }
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
             }
@@ -306,7 +311,7 @@ class MainActivity : ComponentActivity() {
                 is LaunchResult.Failed -> ui.message = result.message
                 is LaunchResult.NeedsFolder -> {
                     pending = system.def to game
-                    ui.message = "Elige la carpeta «Roms» y pulsa «Usar esta carpeta»"
+                    ui.message = S.PICK_FOLDER.s
                     pickFolder.launch(result.hint)
                 }
             }
@@ -338,14 +343,14 @@ class MainActivity : ComponentActivity() {
         when (ui.settingsRow) {
             0 -> {
                 val options = filtersFor(def)
-                if (options.size < 2) { ui.message = "Los filtros de ${def.name} se ajustan en su emulador"; return }
+                if (options.size < 2) { ui.message = S.FILTERS_ELSEWHERE.s(def.name); return }
                 val filter = step(options, filterOf(def), delta)
                 prefs.edit().putInt("filter_${def.id}", filter.ordinal).apply()
                 ui.filters[def.id] = filter
             }
             1 -> {
                 val options = framesFor(def)
-                if (options.size < 2) { ui.message = "El encuadre de ${def.name} se ajusta en su emulador"; return }
+                if (options.size < 2) { ui.message = S.FRAMING_ELSEWHERE.s(def.name); return }
                 val frame = step(options, frameOf(def), delta)
                 prefs.edit().putInt("frame_${def.id}", frame.ordinal).apply()
                 ui.frames[def.id] = frame
@@ -363,6 +368,12 @@ class MainActivity : ComponentActivity() {
             4 -> {
                 ui.oled = !ui.oled
                 prefs.edit().putBoolean("oled", ui.oled).apply()
+            }
+            5 -> {
+                // Automático y, después, cada idioma.
+                val options = listOf<Lang?>(null) + Lang.entries
+                I18n.choice = step(options, I18n.choice, delta)
+                prefs.edit().putInt("lang", I18n.choice?.ordinal ?: -1).apply()
             }
         }
     }
@@ -383,7 +394,7 @@ class MainActivity : ComponentActivity() {
             refresh()
             val missing = downloadArt(applicationContext, systems, style)
             refresh()
-            if (missing == systems.size) ui.message = "No he podido descargar los logos. Revisa la conexión"
+            if (missing == systems.size) ui.message = S.ART_FAILED.s
         }
     }
 
@@ -406,14 +417,14 @@ class MainActivity : ComponentActivity() {
         if (scraping) return
         val missing = system.games.filter { it.cover == null }
         when {
-            missing.isEmpty() -> { ui.message = "No falta ninguna carátula en ${system.def.name}"; return }
-            !canScrape(system.def) -> { ui.message = "No hay carátulas en línea para ${system.def.name}"; return }
+            missing.isEmpty() -> { ui.message = S.NO_MISSING_COVERS.s(system.def.name); return }
+            !canScrape(system.def) -> { ui.message = S.NO_ONLINE_COVERS.s(system.def.name); return }
         }
         scraping = true
-        ui.message = "Buscando carátulas… 0 / ${missing.size}"
+        ui.message = S.SEARCHING_COVERS.s(0, missing.size)
         lifecycleScope.launch {
             val (found, stopped) = scrapeCovers(applicationContext, system.def, missing) { done ->
-                ui.message = "Buscando carátulas… $done / ${missing.size}"
+                ui.message = S.SEARCHING_COVERS.s(done, missing.size)
             }
             if (found > 0) {
                 val selected = ui.key(system, ui.games(system)[ui.indexOf(system)])
@@ -423,7 +434,7 @@ class MainActivity : ComponentActivity() {
                     ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
                 }
             }
-            ui.message = "$found carátulas nuevas, ${missing.size - found} sin encontrar" + (stopped?.let { ". $it" } ?: "")
+            ui.message = S.COVERS_RESULT.s(found, missing.size - found) + (stopped?.let { ". $it" } ?: "")
             scraping = false
         }
     }
@@ -445,6 +456,6 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
         )
-        const val SETTINGS_ROWS = 5
+        const val SETTINGS_ROWS = 6
     }
 }

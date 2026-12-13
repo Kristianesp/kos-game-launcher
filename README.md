@@ -8,8 +8,6 @@ K'Os is an Android app for handheld consoles: it sorts your games by system, dow
 covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
 you install it and open it like any other app.
 
-The interface is currently in Spanish.
-
 ![System selector](docs/sistemas-3.png)
 
 ## Screenshots
@@ -42,6 +40,8 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Background music player** with the songs in your `Music` folder.
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
 - **4:3 and widescreen displays.** The interface scales itself to any resolution.
+- **Six languages.** English, Spanish, French, German, Italian and Portuguese; follows the system
+  language or the one you pick in settings.
 - **Lightweight.** 60 fps menu and about 60 MB of memory on a Retroid Pocket Classic.
 
 ## Image filters
@@ -133,7 +133,7 @@ as soon as the service reports that the quota has been reached.
 - Kotlin and Jetpack Compose, a single activity, no background services.
 - No ads, no telemetry and no accounts: it only goes online when you ask it to download covers
   or system images.
-- About 2,100 lines of code in `app/src/main/java/com/kos/app/`:
+- About 2,400 lines of code in `app/src/main/java/com/kos/app/`:
 
 | File | Contents |
 | --- | --- |
@@ -144,6 +144,7 @@ as soon as the service reports that the quota has been reached.
 | `Logos.kt` | System card images |
 | `Music.kt` | Music player |
 | `Status.kt` | Status bar |
+| `Strings.kt` | Interface translations |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
 
 ## Inspiration

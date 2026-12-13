@@ -91,7 +91,7 @@ class MusicPlayer {
             null
         }.getOrElse {
             release()
-            "No puedo reproducir «${track.title}»"
+            S.CANT_PLAY.s(track.title)
         }
     }
 

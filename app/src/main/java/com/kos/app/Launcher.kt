@@ -59,7 +59,7 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
         }
 
         is Launch.App -> {
-            val docId = documentId(game.file) ?: return LaunchResult.Failed("No sé abrir juegos desde ${game.file.parent}")
+            val docId = documentId(game.file) ?: return LaunchResult.Failed(S.CANT_OPEN_FROM.s(game.file.parent ?: ""))
             val uri = grantedDocumentUri(context, docId) ?: run {
                 // Abrimos el selector en la carpeta "Roms" que contiene la del sistema.
                 val romsId = documentId(game.file.parentFile?.parentFile ?: game.file) ?: docId
@@ -80,6 +80,6 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
         context.startActivity(intent)
         LaunchResult.Started
     } catch (e: Exception) {
-        LaunchResult.Failed("No se pudo abrir ${system.name}: falta el emulador o no acepta el juego")
+        LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))
     }
 }
