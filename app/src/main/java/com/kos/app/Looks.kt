@@ -82,7 +82,7 @@ private fun ours(file: File) = !file.exists() || file.useLines { it.firstOrNull(
  * archivos «por carpeta de contenido», que mandan sobre los del núcleo sin modificarlos.
  * Devuelve un aviso si no ha podido aplicarla.
  */
-fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String): String? {
+fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String, oled: Boolean = false): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
     // Un preset por controlador de vídeo: RetroArch carga .glslp con OpenGL y .slangp con Vulkan.
@@ -120,9 +120,9 @@ fun applyLook(context: Context, def: SystemDef, filter: Filter, frame: Frame, fo
                 lines += "custom_viewport_width = \"${view.width().toInt()}\""
                 lines += "custom_viewport_height = \"${view.height().toInt()}\""
                 if (frame == Frame.Bezel) {
-                    val name = "${def.id}-${filter.shader ?: "plain"}"
+                    val name = "${def.id}-${filter.shader ?: "plain"}" + if (oled) "-oled" else ""
                     val image = File(ASSETS, "$name.png")
-                    drawBezel(def, filter, screen, view, image)
+                    drawBezel(def, filter, screen, view, image, oled)
                     val overlay = File(ASSETS, "$name.cfg")
                     overlay.writeText("overlays = 1\noverlay0_overlay = \"${image.name}\"\noverlay0_full_screen = true\noverlay0_descs = 0\n")
                     lines += "input_overlay = \"${overlay.path}\""
@@ -179,8 +179,12 @@ private fun viewport(geometry: Geometry, screen: Point): RectF {
     return RectF(left.toFloat(), top.toFloat(), (left + width).toFloat(), (top + height).toFloat())
 }
 
-/** Marco a pantalla completa con un hueco transparente del tamaño exacto de la imagen. */
-private fun drawBezel(def: SystemDef, filter: Filter, screen: Point, view: RectF, target: File) {
+/**
+ * Marco a pantalla completa con un hueco transparente del tamaño exacto de la imagen.
+ * Con [oled] es negro puro, sin rótulo y con una línea muy tenue: en esas pantallas el negro
+ * apaga los píxeles y un marco fijo con color acabaría marcándose.
+ */
+private fun drawBezel(def: SystemDef, filter: Filter, screen: Point, view: RectF, target: File, oled: Boolean) {
     val bitmap = Bitmap.createBitmap(screen.x, screen.y, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -189,27 +193,28 @@ private fun drawBezel(def: SystemDef, filter: Filter, screen: Point, view: RectF
         fun ch(shift: Int) = (((a shr shift and 0xFF) * (1 - t) + (b shr shift and 0xFF) * t).roundToInt() and 0xFF) shl shift
         return (0xFF shl 24) or ch(16) or ch(8) or ch(0)
     }
-    val dark = 0xFF0B0C10.toInt()
-    paint.shader = LinearGradient(
+    val dark = if (oled) 0xFF000000.toInt() else 0xFF0B0C10.toInt()
+    if (!oled) paint.shader = LinearGradient(
         0f, 0f, 0f, screen.y.toFloat(),
         blend(dark, accent, if (filter == Filter.Lcd) 0.30f else 0.12f), dark, Shader.TileMode.CLAMP,
     )
+    paint.color = dark
     canvas.drawRect(0f, 0f, screen.x.toFloat(), screen.y.toFloat(), paint)
     paint.shader = null
 
     val radius = if (filter == Filter.Crt) 14f else 4f
     // Bisel: un borde oscuro y una línea del color del sistema alrededor del hueco.
     val bevel = RectF(view).apply { inset(-10f, -10f) }
-    paint.color = 0xFF050608.toInt()
+    paint.color = if (oled) dark else 0xFF050608.toInt()
     canvas.drawRoundRect(bevel, radius + 10f, radius + 10f, paint)
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = 2f
-    paint.color = blend(dark, accent, 0.65f)
+    paint.color = blend(dark, accent, if (oled) 0.16f else 0.65f)
     canvas.drawRoundRect(bevel, radius + 10f, radius + 10f, paint)
     paint.style = Paint.Style.FILL
 
     val room = screen.y - bevel.bottom
-    if (room >= 44f) {
+    if (room >= 44f && !oled) {
         paint.color = blend(dark, 0xFFFFFFFF.toInt(), 0.42f)
         paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         paint.textSize = 20f

@@ -45,6 +45,7 @@ class UiState {
     val frames = mutableStateMapOf<String, Frame>()
     var cards by mutableStateOf(CardStyle.Text)
     var boxes3d by mutableStateOf(false)
+    var oled by mutableStateOf(false)
     var settingsOpen by mutableStateOf(false)
     var settingsRow by mutableStateOf(0)
 
@@ -119,6 +120,7 @@ class MainActivity : ComponentActivity() {
         ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", 0)) { CardStyle.Text }
         ui.boxes3d = prefs.getBoolean("boxes3d", false)
+        ui.oled = prefs.getBoolean("oled", false)
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
@@ -325,7 +327,7 @@ class MainActivity : ComponentActivity() {
     /** La configuración va por carpeta de juegos, así que se escribe para la del juego que se abre. */
     private fun applyLook(system: GameSystem, game: Game): String? {
         val folder = game.file.parentFile?.name ?: return null
-        return applyLook(applicationContext, system.def, filterOf(system.def), frameOf(system.def), folder)
+        return applyLook(applicationContext, system.def, filterOf(system.def), frameOf(system.def), folder, ui.oled)
     }
 
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
@@ -357,6 +359,10 @@ class MainActivity : ComponentActivity() {
             3 -> {
                 ui.boxes3d = !ui.boxes3d
                 prefs.edit().putBoolean("boxes3d", ui.boxes3d).apply()
+            }
+            4 -> {
+                ui.oled = !ui.oled
+                prefs.edit().putBoolean("oled", ui.oled).apply()
             }
         }
     }
@@ -439,6 +445,6 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
         )
-        const val SETTINGS_ROWS = 4
+        const val SETTINGS_ROWS = 5
     }
 }

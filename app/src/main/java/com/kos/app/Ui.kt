@@ -329,6 +329,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         "Encuadre" to (ui.frames[def.id] ?: Frame.Original).label,
         "Tarjetas de sistema" to ui.cards.label,
         "Carátulas" to if (ui.boxes3d) "3D" else "2D",
+        "Marcos" to if (ui.oled) "Negro puro (OLED)" else "Con color",
     )
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
     Column(

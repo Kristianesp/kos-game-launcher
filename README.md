@@ -9,21 +9,21 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 > *K'Os is a lightweight, controller-first Android front-end for retro handhelds: box-art browser,
 > cover scraper, CRT/LCD filters and a background music player. Free, personal, non-commercial project.*
 
-![Selector de sistemas](docs/sistemas-2.png)
+![Selector de sistemas](docs/sistemas-3.png)
 
 ## Capturas
 
 | Carrusel 3D | Fila |
 | --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d.png) | ![Vista en fila](docs/juegos-fila-2.png) |
+| ![Carrusel 3D con reflejo](docs/juegos-3d-2.png) | ![Vista en fila](docs/juegos-fila-3.png) |
 
 | Columna | Cubo |
 | --- | --- |
-| ![Vista en columna](docs/juegos-columna-2.png) | ![Vista en cubo](docs/juegos-cubo-2.png) |
+| ![Vista en columna](docs/juegos-columna-3.png) | ![Vista en cubo](docs/juegos-cubo-3.png) |
 
 | Ajustes por sistema | Reproductor de música |
 | --- | --- |
-| ![Panel de ajustes](docs/ajustes-2.png) | ![Reproductor de música](docs/musica.png) |
+| ![Panel de ajustes](docs/ajustes-3.png) | ![Reproductor de música](docs/musica.png) |
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
@@ -35,6 +35,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   favoritos o jugados recientemente.
 - **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
+- **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`.
 - **Barra de estado** con hora, batería, wifi y bluetooth.
@@ -43,9 +44,9 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 
 ## Filtros de imagen
 
-![Comparación de filtros](docs/filtros.png)
+![Comparación de filtros](docs/filtros-2.png)
 
-*Simulación ilustrativa del efecto de cada filtro.*
+*El mismo fotograma capturado en la consola con cada filtro; abajo, un detalle ampliado.*
 
 Los filtros son dos sombreadores propios, pequeños y de una sola pasada, pensados para no restar
 rendimiento en equipos modestos. Para cada sistema puedes elegir:
