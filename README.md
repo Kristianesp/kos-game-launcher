@@ -13,15 +13,19 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 ## Capturas
 
-| Fila | Columna | Cubo |
-| --- | --- | --- |
-| ![Vista en fila](docs/juegos-fila.png) | ![Vista en columna](docs/juegos-columna.png) | ![Vista en cubo](docs/juegos-cubo.png) |
+| Carrusel 3D | Fila |
+| --- | --- |
+| ![Carrusel 3D con reflejo](docs/juegos-3d.png) | ![Vista en fila](docs/juegos-fila.png) |
+
+| Columna | Cubo |
+| --- | --- |
+| ![Vista en columna](docs/juegos-columna.png) | ![Vista en cubo](docs/juegos-cubo.png) |
 
 | Ajustes por sistema | Reproductor de música |
 | --- | --- |
 | ![Panel de ajustes](docs/ajustes.png) | ![Reproductor de música](docs/musica.png) |
 
-Las carátulas de las capturas son ilustraciones de demostración creadas para este repositorio.
+Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
 ## Qué hace
 
@@ -146,7 +150,7 @@ que no comparte código ni recursos con él.
 
 ## Contenido de terceros
 
-El repositorio solo contiene código e imágenes propias. No incluye juegos, BIOS, carátulas, logos
+El código es propio y la aplicación no incluye juegos, BIOS, carátulas, logos
 ni imágenes de consolas: la aplicación los lee de tu dispositivo o los descarga, cuando tú lo pides,
 de estas fuentes, cada una con su propia licencia:
 
