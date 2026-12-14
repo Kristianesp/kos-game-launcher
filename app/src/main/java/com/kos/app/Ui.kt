@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -235,6 +236,8 @@ private fun Carousel(
     modifier: Modifier = Modifier,
     cube: Boolean = false,
     flow: Boolean = false,
+    /** Con [flow], cada elemento gira sus propias caras (las cajas con grosor) en vez de girar aquí como un plano. */
+    selfTurn: Boolean = false,
     zoom: Float = 1f,
     shrink: Float = 0.3f,
     item: @Composable (index: Int) -> Unit,
@@ -246,13 +249,14 @@ private fun Carousel(
         label = "carousel",
     )
     val step = with(LocalDensity.current) { spacing.toPx() }
-    val center = position.roundToInt()
+    // La posición solo se lee al dibujar: leerla al componer rehacía todos los elementos en cada fotograma del desplazamiento.
+    val center by remember { derivedStateOf { position.roundToInt() } }
     Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
         for (index in (center - 3).coerceAtLeast(0)..(center + 3).coerceAtMost(count - 1)) {
             key(index) {
                 Box(
                     Modifier
-                        .zIndex(-abs(index - position))
+                        .zIndex(-abs(index - center).toFloat())
                         .graphicsLayer {
                             // La transparencia se aplica al dibujar, sin capa intermedia: menos trabajo de GPU.
                             compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -268,9 +272,12 @@ private fun Carousel(
                             } else if (flow) {
                                 // Carátulas en perspectiva: la central de frente y las vecinas giradas hacia ella.
                                 translationX = distance * step + FLOW_GAP * step * distance.coerceIn(-1f, 1f)
-                                rotationY = FLOW_ANGLE * distance.coerceIn(-1f, 1f)
+                                if (!selfTurn) rotationY = FLOW_ANGLE * distance.coerceIn(-1f, 1f)
                                 cameraDistance = 10f * density
-                                val scale = (1f - 0.18f * near) * (1f + (zoom - 1f) * (1f - near))
+                                // Las cajas de más allá de la vecina siguen menguando: de ellas solo asoma el borde
+                                // cercano, el más alto, y a su tamaño parecían mayores que las de delante.
+                                val far = if (selfTurn) 0.13f * (abs(distance) - 1f).coerceIn(0f, 2f) else 0f
+                                val scale = (1f - 0.18f * near - far) * (1f + (zoom - 1f) * (1f - near))
                                 scaleX = scale
                                 scaleY = scale
                                 alpha = (1.15f - 0.25f * abs(distance)).coerceIn(0f, 1f)
@@ -282,7 +289,12 @@ private fun Carousel(
                                 alpha = (1f - 0.22f * abs(distance)).coerceIn(0f, 1f)
                             }
                         },
-                ) { item(index) }
+                ) {
+                    if (flow && selfTurn) {
+                        val angle = remember(index) { { FLOW_ANGLE * (index - position).coerceIn(-1f, 1f) } }
+                        CompositionLocalProvider(LocalFlowAngle provides angle) { item(index) }
+                    } else item(index)
+                }
             }
         }
     }
@@ -550,7 +562,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp, media = media, launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index)
+                    Cover(games[it], accent, 200.dp, media = media, launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = system.def)
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -566,12 +578,12 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 games.size, index, vertical = false,
                 spacing = if (cube) 320.dp else if (flow) 150.dp else 240.dp,
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
-                cube = cube, flow = flow, zoom = zoom,
+                cube = cube, flow = flow, zoom = zoom, selfTurn = flow && hasCarton(system.def),
             ) {
                 val chosen = it == index
                 if (cube) CubeFace(games[it], accent, media, going && chosen, clip.takeIf { chosen }, chosen)
-                else if (flow) Cover(games[it], accent, 250.dp, reflect = true)
-                else Cover(games[it], accent, 300.dp, media = media, launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen)
+                else if (flow) Cover(games[it], accent, 250.dp, reflect = true, tilt = chosen, box = system.def)
+                else Cover(games[it], accent, 300.dp, media = media, launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = system.def)
             }
             BasicText(
                 title,
@@ -589,10 +601,12 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
 private fun CubeFace(game: Game, accent: Color, media: SystemDef?, launch: Boolean, video: Clip?, chosen: Boolean) {
+    // El cartucho o el disco van sueltos, sin el recuadro de la cara.
+    val loose = media != null && (game.media != null || hasMedia(media))
     Box(
         Modifier
             .size(320.dp)
-            .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f))))
+            .then(if (loose) Modifier else Modifier.background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f)))))
             .padding(14.dp),
         contentAlignment = Alignment.Center,
     ) { Cover(game, accent, 292.dp, media = media, launch = launch, video = video, chosen = chosen) }
@@ -602,11 +616,24 @@ private fun CubeFace(game: Game, accent: Color, media: SystemDef?, launch: Boole
 @Composable
 internal fun Cover(
     game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null,
-    launch: Boolean = false, video: Clip? = null, chosen: Boolean = false, tilt: Boolean = false,
+    launch: Boolean = false, video: Clip? = null, chosen: Boolean = false, tilt: Boolean = false, box: SystemDef? = null,
 ) {
     if (media != null && (game.media != null || hasMedia(media))) {
         MediaCover(media, game, accent, size, imageLoader(LocalContext.current), launch, video, chosen, tilt)
         return
+    }
+    // Con caja modelada para el sistema, la carátula es su caja de cartón.
+    if (box != null && hasCarton(box)) {
+        val angle = LocalFlowAngle.current
+        if (game.cover != null) {
+            CartonCover(box, game, size, video, tilt, angle)
+            return
+        }
+        // Sin carátula no hay caja, pero en el carrusel en perspectiva tiene que girar igual que las demás.
+        if (angle != null) {
+            Box(Modifier.graphicsLayer { rotationY = angle(); cameraDistance = 10f * density }) { Cover(game, accent, size, reflect, media, launch, video, chosen, tilt) }
+            return
+        }
     }
     if (reflect && game.cover != null) {
         val loader = imageLoader(LocalContext.current)

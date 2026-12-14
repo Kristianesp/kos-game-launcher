@@ -102,6 +102,8 @@ object Dual {
 
     /** La segunda ventana ha llegado a abrirse en la otra pantalla alguna vez. */
     var placed = false
+    /** La consola se durmió: la ventana de la otra pantalla, que se cierra al suspender, se deshace también al volver. */
+    var slept = false
 
     /** Avisa cuando una pantalla se enciende, se apaga o cambia: al volver de la suspensión se reabre la segunda ventana. */
     fun watch(activity: MainActivity) {
@@ -201,7 +203,15 @@ class SecondActivity : ComponentActivity() {
         Dual.second = this
         Dual.placed = true
         val display = displayId
-        setContent { Rested(display) { if (Dual.mode == 2) KosApp(main.ui) else Stage(main.ui); Viewer(main.ui, display); Wake(main.ui.wake) } }
+        var woke = 0L
+        if (Dual.slept) {
+            // Si la principal aún la está esperando, se adelanta la hora común y van las dos a la vez;
+            // si ya empezó, esta se deshace por su cuenta.
+            val soon = android.os.SystemClock.uptimeMillis() + WAKE_MS
+            if (soon < main.ui.wake) main.ui.wake = soon else woke = soon
+        }
+        Dual.slept = false
+        setContent { Rested(display) { if (Dual.mode == 2) KosApp(main.ui) else Stage(main.ui); Viewer(main.ui, display); Wake(maxOf(main.ui.wake, woke)) } }
     }
 
     override fun onResume() {
@@ -381,6 +391,9 @@ fun Viewer(ui: UiState, display: Int) {
     }
 }
 
+/** Lo que tarda el escaparate en cambiar de cartucho cuando la selección se queda quieta. */
+private const val SETTLE_MILLIS = 140L
+
 /** Escaparate: el juego elegido con su cartucho o disco en grande, o el sistema si aún no se ha entrado. */
 @Composable
 fun Stage(ui: UiState) {
@@ -419,7 +432,12 @@ fun Stage(ui: UiState) {
                 Spacer(Modifier.height(10.dp))
                 // Su vídeo sale donde la carátula a los dos segundos de quedarse quieta la selección.
                 val side = min(390f, wide - 56f).dp
-                Cover(game, accent, side, media = system.def, launch = launch, video = clipOf(ui, game, !launch), chosen = true, tilt = true)
+                // Al pasar juegos deprisa el cartucho espera a que la selección pare: montarlo, con su etiqueta
+                // y su vaivén, en cada paso hacía ir a tirones la lista de la otra pantalla. Al abrir no espera.
+                var settled by remember(system.def.id) { mutableStateOf(game) }
+                LaunchedEffect(game) { delay(SETTLE_MILLIS); settled = game }
+                val shown = if (launch) game else settled
+                Cover(shown, accent, side, media = system.def, launch = launch, video = clipOf(ui, shown, !launch), chosen = true, tilt = true)
                 Spacer(Modifier.height(10.dp))
                 BasicText(
                     if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title,

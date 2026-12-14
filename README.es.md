@@ -26,6 +26,12 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 | --- | --- |
 | ![Cartuchos de Game Boy](docs/soporte-cartucho-3.png) | ![Cartuchos de Game Boy Advance](docs/soporte-gba-2.png) |
 
+| Super Nintendo | Colores de carcasa |
+| --- | --- |
+| ![Cartucho de Super Nintendo con los cantos del frente redondeados](docs/soporte-snes.png) | ![Pokémon Oro en su cartucho dorado](docs/cartucho-color.png) |
+
+![Cajas de Game Boy Color con grosor en el carrusel 3D](docs/cajas-3d.png)
+
 | Discos | Mega Drive |
 | --- | --- |
 | ![Discos de PlayStation](docs/soporte-disco.png) | ![Cartuchos de Mega Drive](docs/soporte-megadrive-3.png) |
@@ -63,14 +69,16 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Juego › Segunda pantalla**.
 - **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juego** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca. **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo.
 - **Animación al abrir un juego.** Todo lo demás se apaga, el cartucho da una vuelta en 3D y cae en la ranura que asoma abajo; el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra en círculo, tapando el arranque del emulador, y se abre igual al volver.
-- **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
+- **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES y Super Nintendo están redibujados a partir de fotos de los reales, cada uno con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y cada placa de recreativa tiene su color.
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
-- **Animación de entrada** que tapa la pantalla mientras se carga la biblioteca. Al despertar la consola, la pantalla se deshace en baldosas igual, sin el logo.
+- **Colores de carcasa por juego.** Los cartuchos que se vendieron en un color especial salen de ese color: Pokémon Rojo, Azul, Amarillo, Oro, Plata y Cristal, Donkey Kong Land, los Pokémon de Game Boy Advance, Famicom Mini, los Zelda dorados y varias decenas más, reconocidos por el nombre del archivo y su región. En Game Boy Color el resto lo dice la cabecera de la ROM: carcasa transparente si el juego solo va en la Color y negra si también va en la Game Boy clásica.
+- **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas de Game Boy y Game Boy Color son cajas de cartón con sus proporciones reales: las de los lados enseñan el canto, teñido del color principal de cada carátula. Los demás sistemas siguen de momento con la carátula plana.
+- **Animación de entrada** que tapa la pantalla mientras se carga la biblioteca. Al despertar la consola, la pantalla se deshace en baldosas igual, sin el logo; con dos pantallas, las dos a la vez.
 - **Atajos dentro del juego**: salir al lanzador, guardar y cargar estado, y un menú sobre los emuladores independientes.
 - **Actualizaciones desde la propia app.** K'Os mira en GitHub si hay una versión nueva y la instala desde ajustes.
 - **Emulador a elegir por sistema**, con aviso cuando el elegido no está instalado.

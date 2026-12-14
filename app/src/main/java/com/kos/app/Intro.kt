@@ -15,7 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import android.os.SystemClock
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -78,27 +79,27 @@ private fun DrawScope.curtain(out: Float) {
 
 /**
  * Al despertar la consola, la pantalla se deshace en baldosas como al entrar, sin el icono.
- * [at] es el momento del último despertar; hasta que empieza a deshacerse, la pantalla sigue en negro.
- * Una ventana creada justo al despertar (la de la segunda pantalla) también lo hace.
+ * [start] es el momento en que empieza a deshacerse; hasta entonces sigue en negro. Lo que se ve
+ * depende solo del reloj: con dos pantallas, las dos ventanas van a la vez con el mismo [start].
  */
 @Composable
-fun Wake(at: Long) {
-    val out = remember { Animatable(1f) }
-    var done by remember { mutableLongStateOf(if (SystemClock.uptimeMillis() - at < WAKE_RECENT_MS) 0L else at) }
-    LaunchedEffect(at) {
-        if (at == done) return@LaunchedEffect
-        out.snapTo(0f)
-        done = at
-        // El panel tarda un instante en encenderse.
-        delay(WAKE_MS)
-        out.animateTo(1f, tween(EXIT_MS, easing = LinearEasing))
+fun Wake(start: Long) {
+    fun at() = ((SystemClock.uptimeMillis() - start).toFloat() / EXIT_MS).coerceIn(0f, 1f)
+    val out = remember(start) { mutableFloatStateOf(at()) }
+    LaunchedEffect(start) {
+        while (out.floatValue < 1f) {
+            withFrameNanos { }
+            out.floatValue = at()
+        }
     }
-    val waiting = at != done
-    Canvas(Modifier.fillMaxSize()) { if (waiting) drawRect(Color.Black) else if (out.value < 1f) curtain(out.value) }
+    Canvas(Modifier.fillMaxSize()) { if (out.floatValue < 1f) curtain(out.floatValue) }
 }
 
-private const val WAKE_MS = 250L
-private const val WAKE_RECENT_MS = 2500L
+/** El panel tarda un instante en encenderse: lo que se espera en negro antes de deshacer la pantalla. */
+internal const val WAKE_MS = 250L
+
+/** Lo más que espera la pantalla principal a que vuelva la ventana de la otra, para deshacerse a la vez. */
+internal const val WAKE_WAIT_MS = 1200L
 
 /**
  * Entrada de la app: el icono aparece con un destello y, cuando la biblioteca

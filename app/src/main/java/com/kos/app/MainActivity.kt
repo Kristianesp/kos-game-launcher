@@ -85,7 +85,7 @@ class UiState {
     /** Animación de entrada: tapa la pantalla mientras se carga la biblioteca. */
     var intro by mutableStateOf(true)
 
-    /** Cuándo se despertó la consola con K'Os a la vista: cada vez se deshace la pantalla ([Wake]). */
+    /** Cuándo empieza a deshacerse la pantalla ([Wake]) tras despertar la consola con K'Os a la vista. */
     var wake by mutableStateOf(0L)
 
     /** Actualizaciones: versión instalada, la nueva si la hay y el texto de estado de la fila. */
@@ -211,13 +211,16 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         ui.music.resume()
-        if (asleep) ui.wake = android.os.SystemClock.uptimeMillis()
+        // Con la otra pantalla en uso, su ventana se cerró al suspender: se la espera un momento para
+        // que las dos se deshagan a la vez; al volver, ella adelanta la hora.
+        if (asleep) ui.wake = android.os.SystemClock.uptimeMillis() + if (Dual.placed && Dual.second == null) WAKE_WAIT_MS else WAKE_MS
         asleep = false
     }
 
     override fun onStop() {
         ui.music.interrupt()
         asleep = !getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (asleep) Dual.slept = true
         super.onStop()
     }
 

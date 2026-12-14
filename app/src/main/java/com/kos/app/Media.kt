@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -114,7 +115,26 @@ private class Cartridge(
     val rise: Float = 0.3f,
     /** Relieves del dorso, si no es el genérico. */
     val back: (DrawScope.(Rect) -> Unit)? = null,
-)
+    /**
+     * Cantos del frente redondeados: radio de cada lado (izquierda, arriba, derecha, abajo), en
+     * fracción del lado más largo. El dorso queda plano, con la arista viva.
+     */
+    val bevel: Rect? = null,
+) {
+    /** El mismo cartucho con la carcasa de otro color. */
+    fun dyed(color: Color) = Cartridge(aspect, color, label, radius, outline, details, title, crop, mark, deep, raised, rise, back, bevel)
+
+    /** Radio mayor de los cantos redondeados. */
+    val round: Float get() = bevel?.let { maxOf(it.left, it.top, it.right, it.bottom) } ?: 0f
+
+    /** El cuerpo a una profundidad [t] bajo el frente (fracción del lado más largo): se encoge según la curva del canto. */
+    fun inset(b: Rect, t: Float): Rect {
+        val v = bevel ?: return b
+        val long = maxOf(b.width, b.height)
+        fun side(r: Float) = if (r <= 0f || t >= r) 0f else (r - kotlin.math.sqrt(2f * r * t - t * t)) * long
+        return Rect(b.left + side(v.left), b.top + side(v.top), b.right - side(v.right), b.bottom - side(v.bottom))
+    }
+}
 
 /** Franja de arriba del cartucho de Game Boy Advance, con las orejas; el lomo se comba un poco en el centro. */
 private fun gbaEars(b: Rect) = Path().apply {
@@ -151,6 +171,21 @@ private fun gbaArch(b: Rect, level: Float): Path {
     }
     val edge = gbaEars(b).apply { translate(Offset(0f, b.height * 0.014f * level)) }
     return Path.combine(PathOperation.Intersect, edge, under)
+}
+
+/**
+ * Silueta del cartucho de NES: de y 0,81 hacia abajo, la parte que entra en la consola, algo más
+ * estrecha; arriba, dos muescas pequeñas en el canto.
+ */
+private fun nesOutline(b: Rect): Path {
+    val r = b.width * 0.012f
+    val body = plus(rounded(b.part(0f, 0f, 1f, 0.815f), r, r, 0f), rounded(b.part(0.062f, 0.80f, 0.938f, 1f), 0f, 0f, r))
+    val notch = b.height * 0.006f
+    val cuts = Path().apply {
+        addRect(Rect(b.left + b.width * 0.10f, b.top - 1f, b.left + b.width * 0.15f, b.top + notch))
+        addRect(Rect(b.left + b.width * 0.885f, b.top - 1f, b.left + b.width * 0.92f, b.top + notch))
+    }
+    return minus(body, cuts)
 }
 
 /** Disco: radio del agujero central y de la zona sin imprimir, en fracción del radio. */
@@ -347,7 +382,7 @@ private val UPRIGHT = setOf("megadrive", "sega32x", "cps", "cps1", "cps2", "cps3
 
 private val CARTRIDGES = mapOf(
     "gb" to GAME_BOY,
-    "gbc" to Cartridge(GAME_BOY.aspect, Color(0xFF2A2B30), GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details, mark = GAME_BOY.mark, deep = GAME_BOY.deep),
+    "gbc" to Cartridge(GAME_BOY.aspect, Color(0xFF74767B), GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details, mark = GAME_BOY.mark, deep = GAME_BOY.deep),
     "gba" to Cartridge(
         // Medidas del original: 57 × 34,5 mm; 5,5 mm de grueso, y 8 en lo alto del arco.
         deep = 0.097f, aspect = 1.66f, color = Color(0xFF45474A), label = Rect(0.135f, 0.215f, 0.865f, 0.865f), radius = 0.02f,
@@ -401,32 +436,144 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "nes" to Cartridge(
-        deep = 0.13f, aspect = 0.90f, color = Color(0xFFA9AAAD), label = Rect(0.215f, 0.04f, 0.955f, 0.80f), radius = 0.01f,
-        outline = { b -> rounded(b, b.width * 0.015f) },
+        // Medidas del original: 120 × 133 mm y unos 19 mm de grueso. La etiqueta sale del canto de
+        // arriba, por donde dobla hacia el dorso.
+        deep = 0.143f, aspect = 0.902f, color = Color(0xFF848484), label = Rect(0.405f, 0.012f, 0.86f, 0.672f), radius = 0.012f,
+        outline = ::nesOutline,
         details = { b, _ ->
-            // Columna de estrías a la izquierda y el rebaje de abajo con la flecha.
-            ridgesH(b.part(0.04f, 0.045f, 0.175f, 0.80f), 18)
-            well(b.part(0.04f, 0.835f, 0.96f, 0.955f), b.width * 0.01f, depth = 0.14f)
-            arrow(b.part(0.46f, 0.865f, 0.54f, 0.925f))
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
+            // Canal rehundido de la izquierda: arriba un tramo liso más hondo, las estrías y abajo un tope liso.
+            val channel = b.part(0.16f, 0f, 0.375f, 1f)
+            drawRect(Color.Black.copy(alpha = 0.07f), channel.topLeft, channel.size)
+            val top = b.part(0.16f, 0f, 0.375f, 0.13f)
+            drawRect(Color.Black.copy(alpha = 0.12f), top.topLeft, top.size)
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent), top.top, top.top + b.height * 0.03f),
+                top.topLeft, Size(top.width, b.height * 0.03f),
+            )
+            drawLine(Shine, at(0.16f, 0.13f), at(0.375f, 0.13f), b.height * 0.004f)
+            ridgesH(b.part(0.168f, 0.135f, 0.367f, 0.89f), 28)
+            val foot = b.part(0.172f, 0.902f, 0.363f, 0.985f)
+            drawRoundRect(Shine, foot.topLeft, foot.size, CornerRadius(b.width * 0.012f), style = Stroke(b.width * 0.004f))
+            // Juntas del molde: los dos bordes del canal y la banda lisa de la derecha.
+            for (x in listOf(0.157f, 0.378f, 0.875f)) {
+                drawLine(Shade, at(x, 0f), at(x, 1f), b.width * 0.005f)
+                drawLine(Shine, at(x + 0.005f, 0f), at(x + 0.005f, 1f), b.width * 0.003f)
+            }
+            // Triángulo rehundido bajo la etiqueta, centrado en el cartucho.
+            val arrow = Path().apply {
+                moveTo(at(0.455f, 0.735f).x, at(0.455f, 0.735f).y); lineTo(at(0.545f, 0.735f).x, at(0.545f, 0.735f).y)
+                lineTo(at(0.5f, 0.81f).x, at(0.5f, 0.81f).y); close()
+            }
+            drawPath(arrow, Color.Black.copy(alpha = 0.18f))
+            drawPath(arrow, Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent), at(0f, 0.735f).y, at(0f, 0.765f).y))
+            drawPath(arrow, Shine, style = Stroke(b.width * 0.004f))
+        },
+        back = { b ->
+            // El dorso se ve en espejo: lo que en el original queda a la derecha se dibuja a la izquierda.
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * (1f - x), b.top + b.height * y)
+            fun part(l: Float, t: Float, r: Float, bottom: Float) = b.part(1f - r, t, 1f - l, bottom)
+            // Marco liso a los lados y arriba.
+            for (x in listOf(0.04f, 0.96f)) {
+                drawLine(Shade, at(x, 0.04f), at(x, 0.81f), b.width * 0.004f)
+                drawLine(Shine, at(x - 0.004f, 0.04f), at(x - 0.004f, 0.81f), b.width * 0.0025f)
+            }
+            drawLine(Shade, at(0.04f, 0.04f), at(0.628f, 0.04f), b.height * 0.004f)
+            drawLine(Shine, at(0.04f, 0.044f), at(0.628f, 0.044f), b.height * 0.0025f)
+            // Arriba a la derecha asoma el canal de agarre del frente, con cuatro estrías.
+            val grip = part(0.628f, 0f, 0.843f, 0.131f)
+            well(grip, b.width * 0.006f, depth = 0.16f)
+            ridgesH(part(0.636f, 0.012f, 0.835f, 0.126f), 4)
+            // Tres tornillos: uno en medio y dos donde el cuerpo se estrecha.
+            screw(at(0.50f, 0.44f), b.width * 0.018f)
+            for (x in listOf(0.058f, 0.942f)) screw(at(x, 0.755f), b.width * 0.018f)
+            // Placa de advertencia, con renglones grabados en vez de texto: el título subrayado y
+            // los avisos alineados a la izquierda.
+            val plate = part(0.164f, 0.485f, 0.836f, 0.72f)
+            well(plate, b.width * 0.008f, depth = 0.12f)
+            val ink = Color.White.copy(alpha = 0.16f)
+            drawLine(ink, at(0.42f, 0.515f), at(0.58f, 0.515f), b.height * 0.018f)
+            drawLine(ink, at(0.38f, 0.54f), at(0.62f, 0.54f), b.height * 0.004f)
+            for ((y, end) in listOf(0.567f to 0.80f, 0.601f to 0.59f, 0.635f to 0.77f, 0.661f to 0.72f)) {
+                drawLine(ink, at(0.21f, y), at(end, y), b.height * 0.010f)
+            }
+            drawLine(ink, at(0.40f, 0.693f), at(0.60f, 0.693f), b.height * 0.010f)
+            // Abajo, la placa del fabricante, con dos renglones tenues.
+            val foot = part(0.289f, 0.80f, 0.714f, 0.92f)
+            well(foot, b.width * 0.006f, depth = 0.08f)
+            val faint = Color.White.copy(alpha = 0.10f)
+            drawLine(faint, at(0.37f, 0.837f), at(0.52f, 0.837f), b.height * 0.014f)
+            drawLine(faint, at(0.33f, 0.885f), at(0.69f, 0.885f), b.height * 0.008f)
         },
     ),
     "snes" to Cartridge(
-        deep = 0.16f, aspect = 1.30f, color = Color(0xFFADADB0), label = Rect(0.075f, 0.06f, 0.925f, 0.505f), radius = 0.035f,
-        outline = { b -> rounded(b, b.width * 0.02f) },
+        // Medidas del original (europeo y japonés, que son iguales): 130 × 86 mm y 18 de grueso.
+        deep = 0.138f, aspect = 1.51f, color = Color(0xFFB9BABD), label = Rect(0.093f, 0.05f, 0.907f, 0.46f), radius = 0.015f,
+        // Por delante los cantos son redondos (el de abajo, apenas); por detrás es plano.
+        bevel = Rect(0.030f, 0.028f, 0.030f, 0.012f),
+        // Hombros de arriba redondeados, donde el lomo se curva hacia atrás; abajo, esquinas casi vivas.
+        outline = { b -> rounded(b, b.width * 0.04f, b.width * 0.04f, b.width * 0.018f) },
         details = { b, _ ->
-            // Ranuras de agarre arriba, en cada columna.
-            ridgesH(b.part(0.008f, 0.09f, 0.05f, 0.32f), 4)
-            ridgesH(b.part(0.95f, 0.09f, 0.992f, 0.32f), 4)
-            // Juntas de las columnas, bajo la etiqueta.
-            for (x in listOf(0.165f, 0.835f)) {
-                val at = b.left + b.width * x
-                drawLine(Shade, Offset(at, b.top + b.height * 0.53f), Offset(at, b.bottom), b.width * 0.006f)
-                drawLine(Shine, Offset(at + b.width * 0.006f, b.top + b.height * 0.53f), Offset(at + b.width * 0.006f, b.bottom), b.width * 0.004f)
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
+            fun joint(x: Float, from: Float, to: Float) {
+                drawLine(Shade, at(x, from), at(x, to), b.width * 0.005f)
+                drawLine(Shine, at(x + 0.005f, from), at(x + 0.005f, to), b.width * 0.003f)
             }
-            // Rebaje del cierre, con el escalón del centro, y los dos tornillos.
-            well(b.part(0.255f, 0.645f, 0.745f, 0.725f), b.height * 0.035f, depth = 0.22f)
-            well(b.part(0.41f, 0.655f, 0.59f, 0.715f), b.height * 0.01f, depth = 0.18f)
-            for (x in listOf(0.075f, 0.925f)) screw(Offset(b.left + b.width * x, b.top + b.height * 0.905f), b.width * 0.016f)
+            // Ranuras de agarre arriba, en cada costado: la curva del lateral, que asoma por delante.
+            ridgesH(b.part(0.015f, 0.08f, 0.044f, 0.27f), 6)
+            ridgesH(b.part(0.956f, 0.08f, 0.985f, 0.27f), 6)
+            // Juntas de las columnas: sobre la etiqueta, la franja del lomo; bajo ella, el panel del cierre.
+            for (x in listOf(0.172f, 0.828f)) joint(x, 0f, 0.048f)
+            for (x in listOf(0.157f, 0.835f)) joint(x, 0.47f, 1f)
+            // Rebaje del cierre en forma de píldora; el tramo del centro, menos hondo, entre dos escalones.
+            val slot = b.part(0.21f, 0.61f, 0.80f, 0.69f)
+            well(slot, slot.height / 2, depth = 0.20f)
+            val middle = b.part(0.385f, 0.61f, 0.60f, 0.69f)
+            drawRect(Color.White.copy(alpha = 0.07f), middle.topLeft, middle.size)
+            for (x in listOf(0.385f, 0.60f)) drawLine(Shade, at(x, 0.61f), at(x, 0.69f), b.width * 0.004f)
+            for (x in listOf(0.063f, 0.937f)) screw(at(x, 0.91f), b.width * 0.016f)
+        },
+        back = { b ->
+            // El dorso se ve en espejo: se dibuja con las medidas tomadas mirándolo por detrás.
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * (1f - x), b.top + b.height * y)
+            fun part(l: Float, t: Float, r: Float, bottom: Float) = b.part(1f - r, t, 1f - l, bottom)
+            // Panel central entre las dos columnas, con estrías finas; encima, la placa y la pegatina, lisas.
+            val panel = part(0.20f, 0f, 0.80f, 1f)
+            val plate = part(0.35f, 0.125f, 0.64f, 0.345f)
+            val sticker = part(0.235f, 0.55f, 0.755f, 0.92f)
+            val smooth = plus(rounded(plate, b.width * 0.02f), rounded(sticker, b.width * 0.008f))
+            clipPath(minus(Path().apply { addRect(panel) }, smooth)) {
+                for (n in 0 until 46) {
+                    val y = (n + 0.5f) / 46f
+                    drawLine(Color.Black.copy(alpha = 0.12f), at(0.20f, y), at(0.80f, y), b.height * 0.006f)
+                }
+            }
+            for (x in listOf(0.20f, 0.80f)) {
+                drawLine(Shade, at(x, 0f), at(x, 1f), b.width * 0.005f)
+                drawLine(Shine, at(x, 0f) + Offset(b.width * 0.005f, 0f), at(x, 1f) + Offset(b.width * 0.005f, 0f), b.width * 0.003f)
+            }
+            // Las ranuras del costado, que también asoman por detrás.
+            ridgesH(part(0.045f, 0.16f, 0.075f, 0.31f), 5)
+            ridgesH(part(0.925f, 0.16f, 0.955f, 0.31f), 5)
+            // Placa de arriba: un óvalo vacío y un renglón.
+            well(plate, b.width * 0.02f, depth = 0.08f)
+            val oval = part(0.40f, 0.165f, 0.59f, 0.245f)
+            drawRoundRect(Shine, oval.topLeft, oval.size, CornerRadius(oval.height / 2), style = Stroke(b.width * 0.004f))
+            val ink = Color.White.copy(alpha = 0.16f)
+            drawLine(ink, at(0.41f, 0.29f), at(0.58f, 0.29f), b.height * 0.010f)
+            // Pegatina de advertencia hacia los contactos: renglones en vez de texto, alineados a la izquierda.
+            well(sticker, b.width * 0.008f, depth = 0.10f)
+            drawLine(ink, at(0.27f, 0.60f), at(0.42f, 0.60f), b.height * 0.026f)
+            for ((y, end) in listOf(0.665f to 0.66f, 0.715f to 0.69f, 0.765f to 0.71f, 0.815f to 0.64f)) {
+                drawLine(ink, at(0.29f, y), at(end, y), b.height * 0.013f)
+            }
+            drawLine(ink, at(0.27f, 0.875f), at(0.50f, 0.875f), b.height * 0.011f)
+            // Los agujeros de los tornillos, abajo en cada columna.
+            for (x in listOf(0.10f, 0.90f)) {
+                val hole = at(x, 0.90f)
+                drawCircle(Color.Black.copy(alpha = 0.40f), b.width * 0.011f, hole)
+                drawCircle(Shine, b.width * 0.011f, hole, style = Stroke(b.width * 0.003f))
+            }
         },
     ),
     "n64" to Cartridge(
@@ -655,6 +802,137 @@ private val CARTRIDGES = mapOf(
 /** Los mismos cartuchos ya girados, según se van pidiendo. */
 private val TURNED = HashMap<String, Cartridge>()
 
+/**
+ * Cartuchos que salieron con la carcasa de otro color: sistemas, palabras del nombre del archivo
+ * (en minúsculas y sin acentos) y color. [without] descarta ediciones que salieron con la corriente.
+ */
+private class Shell(val systems: Set<String>, words: String, val color: Color, without: String? = null) {
+    val words = Regex("\\b($words)\\b")
+    val without = without?.let { Regex("\\b($it)\\b") }
+}
+
+private val GB_IDS = setOf("gb", "gbc")
+private val GBA_ID = setOf("gba")
+private val BLACK_SHELL = Color(0xFF2A2B30)
+private val CLEAR_SHELL = Color(0xFFC6CBCD)
+private val WHITE_SHELL = Color(0xFFE4E4E0)
+private val YELLOW_SHELL = Color(0xFFE2C024)
+
+// El orden importa: gana la primera regla que encaja.
+private val SHELLS = listOf(
+    // Game Boy: en Japón los tres Pokémon salieron en gris.
+    Shell(GB_IDS, "pokemon.*(red|roj[ao])", Color(0xFFC0272D), without = "japan"),
+    Shell(GB_IDS, "pokemon.*(blue|azul)", Color(0xFF2A4FA5), without = "japan"),
+    Shell(GB_IDS, "pokemon.*(yellow|amarill[ao])", Color(0xFFE3BE1E), without = "japan"),
+    Shell(GB_IDS, "donkey kong land", YELLOW_SHELL),
+    Shell(GB_IDS, "game de hakken.*tamagotchi 2", YELLOW_SHELL),
+    Shell(GB_IDS, "game de hakken.*osucchi", Color(0xFF8CC8E8)),
+    Shell(GB_IDS, "game de hakken.*tamagotchi", WHITE_SHELL),
+    Shell(GB_IDS, "purikura pocket", WHITE_SHELL),
+    Shell(GB_IDS, "daikaijuu? monogatari.*miracle of the zone", BLACK_SHELL),
+    // Game Boy Color: Oro y Plata eran de dos colores en Japón; se usa el del frente.
+    Shell(GB_IDS, "pokemon.*(gold|oro)", Color(0xFF2B3A67), without = "usa|europe|spain|france|germany|italy|world"),
+    Shell(GB_IDS, "pokemon.*(silver|plata)", Color(0xFF4A4C52), without = "usa|europe|spain|france|germany|italy|world"),
+    Shell(GB_IDS, "pokemon.*(gold|oro)", Color(0xFFC6A032)),
+    Shell(GB_IDS, "pokemon.*(silver|plata)", Color(0xFFB7BBC0)),
+    Shell(GB_IDS, "pokemon.*(crystal|cristal)", Color(0xFF7FB4D6)),
+    Shell(GB_IDS, "kirby.*tilt|koro koro kirby", Color(0xFFE98BB0)),
+    Shell(GB_IDS, "command master", Color(0xFF2FA7A0)),
+    Shell(GB_IDS, "mobile golf|mobile trainer", Color(0xFF4C7FD0)),
+    Shell(GB_IDS, "pocket family gb ?2", Color(0xFF4E9A4B)),
+    // Game Boy Advance.
+    Shell(GBA_ID, "pokemon.*(fire ?red|rojo fuego)", Color(0xFFD9502B)),
+    Shell(GBA_ID, "pokemon.*(leaf ?green|verde hoja)", Color(0xFF55A83F)),
+    Shell(GBA_ID, "pokemon.*(ruby|rubi)", Color(0xFFB3152F)),
+    Shell(GBA_ID, "pokemon.*(sapphire|zafiro)", Color(0xFF2350B0)),
+    Shell(GBA_ID, "pokemon.*(emerald|esmeralda)", Color(0xFF1F9C58)),
+    Shell(GBA_ID, "rockman exe 4.*red sun", Color(0xFFC62828)),
+    Shell(GBA_ID, "rockman exe 4.*blue moon", Color(0xFF2350B0)),
+    Shell(GBA_ID, "rockman exe 5.*colonel", Color(0xFF2FA7A0)),
+    Shell(GBA_ID, "boktai|bokura no taiyou", CLEAR_SHELL),
+    Shell(GBA_ID, "yoshi.*(universal gravitation|topsy|banyuu inryoku)", Color(0xFF5DB04A)),
+    Shell(GBA_ID, "drill dozer|screw breaker", Color(0xFF7A5A3C)),
+    Shell(GBA_ID, "mawaru made in wario", WHITE_SHELL),
+    Shell(GBA_ID, "hikaru no go 3", Color(0xFF7B4FA8)),
+    Shell(GBA_ID, "bit generations|prince of tennis 2004|tennis no ouji-?sama 2004", BLACK_SHELL),
+    // Famicom Mini: los del tercer volumen (del 21 al 30), amarillos; los demás, rojo oscuro.
+    Shell(GBA_ID, "famicom mini.*(2[1-9]|30)", Color(0xFFE0B62A)),
+    Shell(GBA_ID, "famicom mini", Color(0xFF9E2A2B)),
+    Shell(GBA_ID, "classic nes series", Color(0xFF8A8C90)),
+    Shell(GBA_ID, "game boy advance video", Color(0xFFB5B7BA)),
+    Shell(setOf("nes"), "legend of zelda|zelda ii|adventure of link", Color(0xFFC4A341)),
+    Shell(setOf("n64"), "ocarina of time|majora", Color(0xFFC4A341)),
+    Shell(setOf("n64"), "donkey kong 64", YELLOW_SHELL),
+)
+
+private val DYED = HashMap<String, Cartridge>()
+
+/** Color de carcasa de cada juego por su nombre, por ruta; null es la corriente de su sistema. */
+private val NAMED = HashMap<String, Color?>()
+
+/** Color de carcasa leído de la cabecera de la ROM, por ruta. */
+private val READ = mutableStateMapOf<String, Color>()
+private val shellReads = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+
+/**
+ * Color de la carcasa con la que salió ese juego, si no fue la corriente de su sistema. Primero
+ * por nombre; en Game Boy Color, si no, por la cabecera de la ROM, que se lee aparte: hasta
+ * entonces sale la corriente.
+ */
+private fun shell(id: String, game: Game): Color? {
+    val key = game.file.path
+    READ[key]?.let { return it }
+    if (key in NAMED) return NAMED[key]
+    val plain = java.text.Normalizer.normalize(game.file.name.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+    val named = SHELLS.firstOrNull { id in it.systems && it.words.containsMatchIn(plain) && it.without?.containsMatchIn(plain) != true }?.color
+    NAMED[key] = named
+    if (named == null && id == "gbc") shellReads.launch { gbcShell(game.file)?.let { READ[key] = it } }
+    return named
+}
+
+/** Llena [into] desde [from] y dice cuánto ha leído. */
+private fun fill(from: java.io.InputStream, into: ByteArray): Int {
+    var got = 0
+    while (got < into.size) {
+        val read = from.read(into, got, into.size - got)
+        if (read < 0) break
+        got += read
+    }
+    return got
+}
+
+/**
+ * La cabecera de una ROM de Game Boy dice en 0x143 si el juego es solo de Game Boy Color (salía en
+ * cartucho transparente) o también va en la clásica (negro). Se lee suelta o dentro de un zip.
+ */
+private fun gbcShell(file: java.io.File): Color? = try {
+    val head = ByteArray(0x144)
+    val got = if (file.extension.equals("zip", true)) {
+        java.util.zip.ZipFile(file).use { zip ->
+            val entry = zip.entries().asSequence().firstOrNull { !it.isDirectory } ?: return null
+            zip.getInputStream(entry).use { fill(it, head) }
+        }
+    } else if (file.extension.lowercase() in setOf("gbc", "gb", "sgb", "cgb")) {
+        file.inputStream().use { fill(it, head) }
+    } else 0
+    if (got < head.size) null else when (head[0x143].toInt() and 0xFF) {
+        0xC0 -> CLEAR_SHELL
+        0x80 -> BLACK_SHELL
+        else -> null
+    }
+} catch (e: Exception) {
+    null
+}
+
+/** El cartucho dibujado de ese juego: el de su sistema, tumbado o de pie, con el color de su carcasa. */
+private fun cartridge(def: SystemDef, game: Game): Cartridge? {
+    val flat = CARTRIDGES[def.id] ?: return null
+    val up = standsUpright(def)
+    val base = if (up) TURNED.getOrPut(def.id) { flat.turned() } else flat
+    val color = shell(def.id, game) ?: return base
+    return DYED.getOrPut("${def.id}/$up/${color.toArgb()}") { base.dyed(color) }
+}
+
 /** El mismo cartucho girado un cuarto de vuelta, con la luz y la etiqueta derechas. */
 private fun Cartridge.turned(): Cartridge {
     val flat = this
@@ -673,6 +951,7 @@ private fun Cartridge.turned(): Cartridge {
             }
         },
         crop = flat.crop, deep = flat.deep,
+        bevel = flat.bevel?.let { Rect(it.bottom, it.left, it.top, it.right) },
     )
 }
 
@@ -709,8 +988,8 @@ internal const val TILT = 0f
 internal const val PITCH = 6f
 
 /** Cuánto se mece el soporte recién elegido, en segundos, y cuánto tarda en quedarse quieto al final. */
-private const val SWAY_SECONDS = 7f
-private const val SWAY_FADE = 2.5f
+internal const val SWAY_SECONDS = 7f
+internal const val SWAY_FADE = 2.5f
 
 /** Dónde está en su ventana el soporte elegido: de ahí sale al abrir el juego. */
 internal class Spot {
@@ -793,7 +1072,7 @@ internal fun Solid(
     roll: () -> Float = { 0f }, glint: () -> Float = { 0f }, pitch: () -> Float = { 0f }, turn: () -> Float,
 ) {
     // El cartucho dibujado por código tiene contorno: con él se le hace el dorso y se le da luz.
-    val cart = CARTRIDGES[def.id]?.takeIf { game.media == null }?.let { if (standsUpright(def)) TURNED.getOrPut(def.id) { it.turned() } else it }
+    val cart = if (game.media == null) cartridge(def, game) else null
     val depth = with(LocalDensity.current) { size.toPx() } * 0.97f * (cart?.deep ?: 0.075f)
     fun Modifier.face(z: Float, shown: (Float) -> Boolean = { true }): Modifier = graphicsLayer {
         val angle = turn()
@@ -815,8 +1094,11 @@ internal fun Solid(
     Box {
         if (thick) {
             if (baked != null) {
-                for (i in 0..EDGE) Box(Modifier.face(-0.5f + i.toFloat() / EDGE).image(baked.wall))
+                // Con el canto del frente redondeado, la pared recta acaba antes y siguen rebanadas cada vez menores.
+                val curve = cart!!.round / cart.deep
+                for (i in 0..EDGE) Box(Modifier.face(-0.5f + (1f - curve) * i / EDGE).image(baked.wall))
                 Box(Modifier.face(-0.5f) { it < 0f }.image(baked.back))
+                baked.rims.forEachIndexed { n, img -> Box(Modifier.face(0.5f - curve * rimDepth(RIM - 1 - n)) { it >= 0f }.image(img)) }
             } else {
                 val shell = Plain
                 for (i in 0..EDGE / 2) Box(Modifier.face(-0.5f + i * 2f / EDGE)) { Shape(def, game, accent, size, loader, lerp(shell, Color.Black, 0.5f - 0.25f * i * 2 / EDGE)) }
@@ -825,10 +1107,21 @@ internal fun Solid(
         }
         Box(Modifier.face(0.5f) { it >= 0f }) {
             // La cara lleva sombras difuminadas, caras de recalcular: se pinta una vez en su propia capa.
-            Box(Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            Box(
+                Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.then(
+                    // La cara plana no llega al borde cuando los cantos son redondos.
+                    if (thick && cart?.bevel != null) Modifier.drawWithCache {
+                        var flat: Path? = null
+                        onDrawWithContent {
+                            val edge = flat ?: cart.outline(cart.inset(body(cart), 0f)).also { flat = it }
+                            clipPath(edge) { this@onDrawWithContent.drawContent() }
+                        }
+                    } else Modifier,
+                ),
+            ) {
                 MediaBody(def, game, accent, size, loader, video) { roll() - glint() }
             }
-            if (baked != null) Sheen(baked.wall, size, turn)
+            if (baked != null) Sheen(baked.front ?: baked.wall, size, turn)
         }
         // Lo que sobresale del frente: rebanadas algo menores cada vez.
         if (baked != null && cart != null) {
@@ -842,7 +1135,7 @@ internal fun Solid(
  * en cada fotograma tenía ocupado un núcleo entero mientras el cartucho se mecía; así se pintan una
  * vez y luego solo se mueven. Se guardan las últimas, para no repintar al pasar de un juego a otro.
  */
-private class Baked(val wall: ImageBitmap, val lifts: List<ImageBitmap>, val back: ImageBitmap)
+private class Baked(val wall: ImageBitmap, val lifts: List<ImageBitmap>, val back: ImageBitmap, val rims: List<ImageBitmap>, val front: ImageBitmap?)
 
 private val BAKED = LinkedHashMap<Pair<Cartridge, Int>, Baked>()
 
@@ -857,6 +1150,9 @@ private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
         wall = bake { wall(cart) },
         lifts = if (cart.raised == null) emptyList() else (1..RISE).map { step -> bake { lift(cart, step) } },
         back = bake { back(cart) },
+        // Del fondo de la curva hacia el frente.
+        rims = if (cart.bevel == null) emptyList() else (RIM - 1 downTo 1).map { step -> bake { rim(cart, step) } },
+        front = if (cart.bevel == null) null else bake { drawPath(cart.outline(cart.inset(body(cart), 0f)), Color.White) },
     )
     if (BAKED.size >= 3) BAKED.remove(BAKED.keys.first())
     BAKED[cart to px] = made
@@ -935,6 +1231,36 @@ private fun DrawScope.lift(cart: Cartridge, step: Int) {
     drawPath(path, Brush.verticalGradient(listOf(lerp(cart.color, Color.White, 0.24f), lerp(cart.color, Color.Black, 0.10f)), b.top, b.top + b.height * 0.10f))
 }
 
+/** Rebanadas del canto redondeado del frente. */
+private const val RIM = 6
+
+/** Profundidad bajo el frente de la rebanada [step] del canto redondeado, de 0 (el frente) a 1 (donde empieza la pared recta). */
+private fun rimDepth(step: Int): Float = (step.toFloat() / RIM).let { it * it }
+
+/**
+ * Una rebanada del canto redondeado del frente. De ella solo se ve un anillo, que mira cada vez más
+ * de frente: la luz pasa del tono de la pared al de la cara. Lleva los relieves, que siguen por la curva.
+ */
+private fun DrawScope.rim(cart: Cartridge, step: Int) {
+    val whole = body(cart)
+    val depth = rimDepth(step)
+    val path = cart.outline(cart.inset(whole, cart.round * depth))
+    val ahead = 1f - depth
+    val aside = kotlin.math.sqrt(1f - ahead * ahead)
+    fun tone(light: Float) = if (light >= LIGHT_Z) lerp(cart.color, Color.White, ((light - LIGHT_Z) * 0.6f).coerceAtMost(0.3f))
+    else lerp(cart.color, Color.Black, ((LIGHT_Z - light) * 0.5f).coerceAtMost(0.7f))
+    val reach = hypot(LIGHT_X, LIGHT_Y)
+    val along = Offset(LIGHT_X / reach, LIGHT_Y / reach) * (hypot(whole.width, whole.height) * 0.46f)
+    drawPath(
+        path,
+        Brush.linearGradient(
+            listOf(tone(ahead * LIGHT_Z - aside * reach), tone(ahead * LIGHT_Z), tone(ahead * LIGHT_Z + aside * reach)),
+            start = whole.center - along, end = whole.center + along,
+        ),
+    )
+    clipPath(path) { cart.details(this, whole, cart.color) }
+}
+
 /** Rebanadas de lo que sobresale del frente. */
 private const val RISE = 4
 
@@ -1001,8 +1327,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
         return
     }
     DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader, video, spin) }
-    val flat = CARTRIDGES[def.id] ?: return
-    val cart = if (standsUpright(def)) TURNED.getOrPut(def.id) { flat.turned() } else flat
+    val cart = cartridge(def, game) ?: return
     val box = size * 0.97f
     val w = if (cart.aspect >= 1f) box else box * cart.aspect
     val h = if (cart.aspect >= 1f) box / cart.aspect else box
