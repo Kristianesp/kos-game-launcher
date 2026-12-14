@@ -1,19 +1,42 @@
 package com.kos.app
 
 import android.os.Build
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import kotlin.math.hypot
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.min
 import androidx.compose.foundation.background
@@ -53,6 +76,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,7 +107,51 @@ private class Cartridge(
     val crop: Boolean = false,
     /** Hueco donde va grabado en el plástico el nombre de la consola. */
     val mark: Rect? = null,
+    /** Grosor del original, en fracción de su lado más largo. */
+    val deep: Float = 0.13f,
+    /** Parte del frente que sobresale hacia delante, a cada altura (de 0, su base, a 1), y cuánto, en fracción del grosor. */
+    val raised: ((Rect, Float) -> Path)? = null,
+    val rise: Float = 0.3f,
+    /** Relieves del dorso, si no es el genérico. */
+    val back: (DrawScope.(Rect) -> Unit)? = null,
 )
+
+/** Franja de arriba del cartucho de Game Boy Advance, con las orejas; el lomo se comba un poco en el centro. */
+private fun gbaEars(b: Rect) = Path().apply {
+    fun x(f: Float) = b.left + b.width * f
+    fun y(f: Float) = b.top + b.height * f
+    val r = b.width * 0.024f
+    moveTo(x(0f), y(0.03f) + r)
+    quadraticTo(x(0f), y(0.03f), x(0f) + r, y(0.03f))
+    lineTo(x(0.09f), y(0.03f))
+    cubicTo(x(0.22f), y(0.03f), x(0.30f), y(0f), x(0.5f), y(0f))
+    cubicTo(x(0.70f), y(0f), x(0.78f), y(0.03f), x(0.91f), y(0.03f))
+    lineTo(x(1f) - r, y(0.03f))
+    quadraticTo(x(1f), y(0.03f), x(1f), y(0.03f) + r)
+    lineTo(x(1f), y(0.165f)); lineTo(x(0.985f), y(0.19f))
+    lineTo(x(0.015f), y(0.19f)); lineTo(x(0f), y(0.165f)); close()
+}
+
+/**
+ * El arco del lomo, lo único que sobresale del frente: una media luna pegada al borde de arriba,
+ * en punta en cada oreja y gruesa en el centro. Es un lomo redondeado, así que a más [level] la
+ * rebanada se encoge por dentro y un poco por fuera.
+ */
+private fun gbaArch(b: Rect, level: Float): Path {
+    fun x(f: Float) = b.left + b.width * f
+    fun y(f: Float) = b.top + b.height * f
+    val from = 0.045f + 0.075f * level
+    val ends = 0.036f + 0.004f * level
+    val middle = 0.096f - 0.042f * level
+    val under = Path().apply {
+        moveTo(x(from), y(-0.05f)); lineTo(x(1f - from), y(-0.05f)); lineTo(x(1f - from), y(ends))
+        cubicTo(x(0.80f), y(middle), x(0.66f), y(middle), x(0.5f), y(middle))
+        cubicTo(x(0.34f), y(middle), x(0.20f), y(middle), x(from), y(ends))
+        close()
+    }
+    val edge = gbaEars(b).apply { translate(Offset(0f, b.height * 0.014f * level)) }
+    return Path.combine(PathOperation.Intersect, edge, under)
+}
 
 /** Disco: radio del agujero central y de la zona sin imprimir, en fracción del radio. */
 private class Disc(val hole: Float, val hub: Float, val shell: Boolean = false)
@@ -107,10 +175,10 @@ private fun DrawScope.plastic(path: Path, color: Color, b: Rect) {
         paint.asFrameworkPaint().setShadowLayer(b.height * 0.045f, 0f, b.height * 0.03f, Color.Black.copy(alpha = 0.62f).toArgb())
         canvas.drawPath(path, paint)
     }
-    drawPath(path, Brush.verticalGradient(listOf(lerp(color, Color.White, 0.16f), color, lerp(color, Color.Black, 0.22f)), b.top, b.bottom))
+    drawPath(path, Brush.verticalGradient(listOf(lerp(color, Color.White, 0.08f), color, lerp(color, Color.Black, 0.18f)), b.top, b.bottom))
     clipPath(path) {
         // Luz en la arista de arriba y penumbra en la de abajo.
-        drawPath(path, Color.White.copy(alpha = 0.30f), style = Stroke(b.width * 0.014f))
+        drawPath(path, Color.White.copy(alpha = 0.14f), style = Stroke(b.width * 0.012f))
         drawRect(
             Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.30f)), b.bottom - b.height * 0.10f, b.bottom),
             topLeft = Offset(b.left, b.bottom - b.height * 0.10f), size = Size(b.width, b.height * 0.10f),
@@ -180,21 +248,57 @@ private fun DrawScope.seam(b: Rect, y: Float, from: Float = 0f, to: Float = 1f) 
 }
 
 private val GAME_BOY = Cartridge(
-    aspect = 0.88f, color = Color(0xFFB5B6B9), label = Rect(0.095f, 0.205f, 0.905f, 0.845f), radius = 0.03f,
-    // La esquina de arriba a la derecha lleva la muesca que traba el cartucho en la consola.
-    outline = { b -> minus(rounded(b, b.width * 0.04f), Path().apply { addRect(b.part(0.895f, -0.01f, 1.01f, 0.055f)) }) },
+    // Medidas del original: 57,5 × 65 × 7,5 mm.
+    deep = 0.115f, aspect = 0.883f, color = Color(0xFFA9A499), label = Rect(0.13f, 0.295f, 0.878f, 0.873f), radius = 0.022f,
+    mark = Rect(0.16f, 0.118f, 0.83f, 0.205f),
+    // La esquina de arriba a la derecha lleva la muesca que traba el cartucho en la consola, y de
+    // media altura hacia abajo el cuerpo es un pelo más estrecho.
+    outline = { b ->
+        plus(
+            plus(
+                rounded(b.part(0f, 0f, 0.912f, 0.30f), b.width * 0.022f, b.width * 0.008f, 0f),
+                rounded(b.part(0f, 0.05f, 1f, 0.412f), 0f, b.width * 0.012f, b.width * 0.006f),
+            ),
+            rounded(b.part(0.011f, 0.30f, 0.989f, 1f), 0f, 0f, b.width * 0.028f),
+        )
+    },
     details = { b, _ ->
-        // Banda rebajada del rótulo, con las estrías de agarre a su derecha.
-        well(b.part(0.075f, 0.04f, 0.80f, 0.15f), b.height * 0.055f, depth = 0.16f)
-        ridgesV(b.part(0.64f, 0.06f, 0.77f, 0.13f), 4)
-        arrow(b.part(0.45f, 0.885f, 0.55f, 0.945f))
+        fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
+        // Hueco ovalado del rótulo, liso y brillante, con el nombre de la consola grabado.
+        val pill = b.part(0.112f, 0.047f, 0.879f, 0.247f)
+        well(pill, pill.height / 2, depth = 0.10f)
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.14f)), pill.center.y, pill.bottom),
+            pill.topLeft, pill.size, CornerRadius(pill.height / 2),
+        )
+        // Estrías de agarre a cada lado del rótulo.
+        ridgesH(b.part(0.008f, 0.084f, 0.104f, 0.214f), 5)
+        ridgesH(b.part(0.888f, 0.084f, 0.992f, 0.214f), 5)
+        // Escalón donde el cuerpo se estrecha.
+        for ((from, to) in listOf(0f to 0.011f, 0.989f to 1f)) drawLine(Shade, at(from, 0.412f), at(to, 0.412f), b.height * 0.005f)
+        // Flecha rebajada: recta arriba y en punta hacia abajo.
+        val r = b.width * 0.012f
+        val arrow = Path().apply {
+            moveTo(at(0.431f, 0.90f).x + r, at(0.431f, 0.90f).y)
+            lineTo(at(0.581f, 0.90f).x - r, at(0.581f, 0.90f).y)
+            quadraticTo(at(0.581f, 0.90f).x, at(0.581f, 0.90f).y, at(0.581f, 0.90f).x, at(0.581f, 0.90f).y + r)
+            lineTo(at(0.581f, 0.922f).x, at(0.581f, 0.922f).y)
+            lineTo(at(0.506f, 0.972f).x, at(0.506f, 0.972f).y)
+            lineTo(at(0.431f, 0.922f).x, at(0.431f, 0.922f).y)
+            lineTo(at(0.431f, 0.90f).x, at(0.431f, 0.90f).y + r)
+            quadraticTo(at(0.431f, 0.90f).x, at(0.431f, 0.90f).y, at(0.431f, 0.90f).x + r, at(0.431f, 0.90f).y)
+            close()
+        }
+        drawPath(arrow, Color.Black.copy(alpha = 0.20f))
+        drawPath(arrow, Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent), at(0f, 0.90f).y, at(0f, 0.93f).y))
+        drawPath(arrow, Shine, style = Stroke(b.width * 0.004f))
     },
 )
 
 /** Cartucho de Mega Drive; [stripe] añade la franja de color de los de 32X. */
 private fun megaDrive(stripe: Color?) = Cartridge(
     // La etiqueta ocupa casi todo el frente y sube hasta el canto de arriba.
-    aspect = 1.53f, color = Color(0xFF1C1C1E), label = Rect(0.185f, 0.022f, 0.83f, 0.895f), radius = 0.012f,
+    deep = 0.16f, aspect = 1.53f, color = Color(0xFF1C1C1E), label = Rect(0.185f, 0.022f, 0.83f, 0.895f), radius = 0.012f,
     outline = { b ->
         // Hombros redondos, pie algo más estrecho y la muesca del lateral izquierdo.
         val body = plus(
@@ -243,36 +347,61 @@ private val UPRIGHT = setOf("megadrive", "sega32x", "cps", "cps1", "cps2", "cps3
 
 private val CARTRIDGES = mapOf(
     "gb" to GAME_BOY,
-    "gbc" to Cartridge(GAME_BOY.aspect, Color(0xFF2A2B30), GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details),
+    "gbc" to Cartridge(GAME_BOY.aspect, Color(0xFF2A2B30), GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details, mark = GAME_BOY.mark, deep = GAME_BOY.deep),
     "gba" to Cartridge(
-        aspect = 1.42f, color = Color(0xFF606266), label = Rect(0.10f, 0.25f, 0.90f, 0.82f), radius = 0.022f,
-        mark = Rect(0.24f, 0.07f, 0.76f, 0.17f),
-        // Una sola pieza de hombros redondos; abajo, el pie algo más estrecho que entra en la consola.
-        outline = { b ->
-            plus(
-                rounded(b.part(0f, 0f, 1f, 0.895f), b.width * 0.04f, b.width * 0.04f, b.width * 0.012f),
-                rounded(b.part(0.03f, 0.84f, 0.97f, 1f), b.width * 0.02f),
-            )
-        },
+        // Medidas del original: 57 × 34,5 mm; 5,5 mm de grueso, y 8 en lo alto del arco.
+        deep = 0.097f, aspect = 1.66f, color = Color(0xFF45474A), label = Rect(0.135f, 0.215f, 0.865f, 0.865f), radius = 0.02f,
+        mark = Rect(0.27f, 0.102f, 0.73f, 0.178f),
+        // Arriba, la franja de las orejas, que hace tope en la consola; debajo, el cuerpo algo más estrecho.
+        outline = { b -> plus(gbaEars(b), rounded(b.part(0.024f, 0.10f, 0.976f, 1f), 0f, 0f, b.width * 0.03f)) },
+        raised = ::gbaArch, rise = 0.45f,
         details = { b, _ ->
-            // Cabecera rebajada en trapecio, donde va grabado el nombre de la consola.
-            val head = Path().apply {
-                moveTo(b.left + b.width * 0.15f, b.top + b.height * 0.045f); lineTo(b.left + b.width * 0.85f, b.top + b.height * 0.045f)
-                lineTo(b.left + b.width * 0.80f, b.top + b.height * 0.195f); lineTo(b.left + b.width * 0.20f, b.top + b.height * 0.195f); close()
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
+            // El arco y la sombra que deja sobre la franja del rótulo.
+            val arch = gbaArch(b, 0f)
+            clipPath(gbaEars(b)) {
+                drawPath(Path().apply { addPath(arch, Offset(0f, b.height * 0.022f)) }, Color.Black.copy(alpha = 0.34f))
             }
-            drawPath(head, Color.Black.copy(alpha = 0.16f))
-            drawPath(head, Shade, style = Stroke(b.width * 0.004f))
-            // Costados, que caen hacia atrás, y el escalón del pie.
-            for (x in listOf(0.055f, 0.945f)) {
-                val at = b.left + b.width * x
-                drawLine(Shade, Offset(at, b.top + b.height * 0.24f), Offset(at, b.top + b.height * 0.87f), b.width * 0.005f)
+            drawPath(arch, lerp(Color(0xFF45474A), Color.White, 0.10f))
+            drawPath(arch, Color.White.copy(alpha = 0.16f), style = Stroke(b.height * 0.006f))
+            // Escalón de las orejas con el cuerpo.
+            for ((from, to) in listOf(0f to 0.024f, 0.976f to 1f)) drawLine(Shade, at(from, 0.19f), at(to, 0.19f), b.height * 0.008f)
+            // Abajo, la flecha rebajada que marca por dónde entra: un triángulo ancho y entero.
+            val arrow = Path().apply {
+                moveTo(at(0.40f, 0.908f).x, at(0.40f, 0.908f).y); lineTo(at(0.60f, 0.908f).x, at(0.60f, 0.908f).y)
+                lineTo(at(0.5f, 0.978f).x, at(0.5f, 0.978f).y); close()
             }
-            seam(b, 0.895f)
-            arrow(b.part(0.468f, 0.845f, 0.532f, 0.888f))
+            drawPath(arrow, Color.Black.copy(alpha = 0.42f))
+            drawPath(arrow, Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent), at(0f, 0.908f).y, at(0f, 0.95f).y))
+            drawPath(arrow, Color.White.copy(alpha = 0.22f), style = Stroke(b.width * 0.004f))
+        },
+        back = { b ->
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
+            // Juntas del molde a los lados de la placa.
+            for (x in listOf(0.25f, 0.71f)) {
+                drawLine(Shade, at(x, 0.03f), at(x, 0.66f), b.width * 0.004f)
+                drawLine(Shine, at(x + 0.004f, 0.03f), at(x + 0.004f, 0.66f), b.width * 0.002f)
+            }
+            // Placa rebajada con las líneas grabadas del modelo, entre los dos tornillos.
+            well(b.part(0.31f, 0.16f, 0.69f, 0.52f), b.width * 0.012f, depth = 0.10f)
+            val oval = b.part(0.385f, 0.205f, 0.615f, 0.30f)
+            drawRoundRect(Shine, oval.topLeft, oval.size, CornerRadius(oval.height / 2), style = Stroke(b.width * 0.004f))
+            drawLine(Color.White.copy(alpha = 0.16f), at(0.335f, 0.385f), at(0.665f, 0.385f), b.height * 0.028f)
+            drawLine(Color.White.copy(alpha = 0.16f), at(0.335f, 0.455f), at(0.665f, 0.455f), b.height * 0.022f)
+            screw(at(0.49f, 0.085f), b.width * 0.017f)
+            screw(at(0.49f, 0.60f), b.width * 0.014f)
+            // Abajo, el escalón más delgado bajo el que van los contactos.
+            val step = b.part(0.055f, 0.665f, 0.945f, 1f)
+            drawRect(Color.Black.copy(alpha = 0.20f), step.topLeft, step.size)
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent), step.top, step.top + b.height * 0.05f),
+                step.topLeft, Size(step.width, b.height * 0.05f),
+            )
+            for (n in 0 until 26) drawCircle(Shine, b.width * 0.0045f, at(0.14f + 0.68f * n / 25f, 0.90f), style = Stroke(b.width * 0.0015f))
         },
     ),
     "nes" to Cartridge(
-        aspect = 0.90f, color = Color(0xFFA9AAAD), label = Rect(0.215f, 0.04f, 0.955f, 0.80f), radius = 0.01f,
+        deep = 0.13f, aspect = 0.90f, color = Color(0xFFA9AAAD), label = Rect(0.215f, 0.04f, 0.955f, 0.80f), radius = 0.01f,
         outline = { b -> rounded(b, b.width * 0.015f) },
         details = { b, _ ->
             // Columna de estrías a la izquierda y el rebaje de abajo con la flecha.
@@ -282,7 +411,7 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "snes" to Cartridge(
-        aspect = 1.30f, color = Color(0xFFADADB0), label = Rect(0.075f, 0.06f, 0.925f, 0.505f), radius = 0.035f,
+        deep = 0.16f, aspect = 1.30f, color = Color(0xFFADADB0), label = Rect(0.075f, 0.06f, 0.925f, 0.505f), radius = 0.035f,
         outline = { b -> rounded(b, b.width * 0.02f) },
         details = { b, _ ->
             // Ranuras de agarre arriba, en cada columna.
@@ -301,7 +430,7 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "n64" to Cartridge(
-        aspect = 1.50f, color = Color(0xFF909296), label = Rect(0.10f, 0.19f, 0.90f, 0.70f), radius = 0.05f,
+        deep = 0.155f, aspect = 1.50f, color = Color(0xFF909296), label = Rect(0.10f, 0.19f, 0.90f, 0.70f), radius = 0.05f,
         outline = { b ->
             // Lomo curvo arriba y dos pies abajo.
             val body = Path().apply {
@@ -314,7 +443,7 @@ private val CARTRIDGES = mapOf(
         details = { b, _ -> ridgesH(b.part(0.16f, 0.78f, 0.84f, 0.90f), 3) },
     ),
     "nds" to Cartridge(
-        aspect = 0.94f, color = Color(0xFF3A3B3F), label = Rect(0.105f, 0.115f, 0.895f, 0.835f), radius = 0.03f,
+        deep = 0.11f, aspect = 0.94f, color = Color(0xFF3A3B3F), label = Rect(0.105f, 0.115f, 0.895f, 0.835f), radius = 0.03f,
         outline = { b ->
             // Escalón de arriba a la derecha y las dos esquinas de abajo en chaflán.
             val c = b.width * 0.05f
@@ -370,7 +499,7 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "tg16" to Cartridge(
-        aspect = 0.64f, color = Color(0xFF18181B), label = Rect(0.06f, 0.33f, 0.94f, 0.955f), radius = 0.04f,
+        deep = 0.035f, aspect = 0.64f, color = Color(0xFF18181B), label = Rect(0.06f, 0.33f, 0.94f, 0.955f), radius = 0.04f,
         outline = { b -> rounded(b, b.width * 0.035f) },
         details = { b, _ ->
             // Tarjeta fina: banda brillante arriba con la fila de contactos dorados.
@@ -394,7 +523,7 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "neogeo" to Cartridge(
-        aspect = 1.36f, color = Color(0xFF151517), label = Rect(0.255f, 0.015f, 0.745f, 0.635f), radius = 0.01f,
+        deep = 0.18f, aspect = 1.36f, color = Color(0xFF151517), label = Rect(0.255f, 0.015f, 0.745f, 0.635f), radius = 0.01f,
         outline = { b ->
             // Hombros en chaflán: la etiqueta sube por el centro hasta el canto.
             Path().apply {
@@ -543,7 +672,7 @@ private fun Cartridge.turned(): Cartridge {
                 flat.details(this, Rect(0f, 0f, b.height, b.width), accent)
             }
         },
-        crop = flat.crop,
+        crop = flat.crop, deep = flat.deep,
     )
 }
 
@@ -573,55 +702,296 @@ fun standsUpright(def: SystemDef): Boolean = canTurn(def) && (MediaUpright[def.i
 
 fun hasMedia(def: SystemDef): Boolean = def.id in CARTRIDGES || def.id in DISCS
 
-/** El juego en su cartucho o disco. Si hay una imagen real del soporte, se muestra esa en el mismo hueco. */
+/** Giro del soporte elegido, en grados: se muestra de frente, y el canto asoma al mecerse. */
+internal const val TILT = 0f
+
+/** Cabeceo del soporte elegido: se ve un poco desde arriba, como sobre una mesa. */
+internal const val PITCH = 6f
+
+/** Cuánto se mece el soporte recién elegido, en segundos, y cuánto tarda en quedarse quieto al final. */
+private const val SWAY_SECONDS = 7f
+private const val SWAY_FADE = 2.5f
+
+/** Dónde está en su ventana el soporte elegido: de ahí sale al abrir el juego. */
+internal class Spot {
+    var at: LayoutCoordinates? = null
+
+    /** Cómo está girado en ese momento, para seguir desde ahí. */
+    var yaw = 0f
+    var pitch = 0f
+}
+
+internal val LocalSpot = compositionLocalOf<Spot?> { null }
+
+/**
+ * El juego en su cartucho o disco. Si hay una imagen real del soporte, se muestra esa en el mismo hueco.
+ * El elegido ([chosen]) apunta dónde está y, con [tilt], se ladea; al abrirlo ([launch]) se aparta: lo anima [Insert].
+ */
 @Composable
-internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, launch: Boolean = false, video: Clip? = null) {
-    if (spins(def)) {
-        // El disco coge velocidad, como al cerrar la tapa de la consola, y al soltarlo termina la vuelta.
-        val angle = remember { Animatable(0f) }
-        LaunchedEffect(launch) {
-            if (!launch) {
-                if (angle.value != 0f) angle.animateTo(360f, tween(700, easing = LinearOutSlowInEasing))
-                angle.snapTo(0f)
-                return@LaunchedEffect
-            }
-            var speed = 0f
-            var last = withFrameNanos { it }
-            while (true) {
-                val now = withFrameNanos { it }
-                val dt = (now - last) / 1e9f
-                last = now
-                speed = min(speed + SPIN_UP * dt, SPIN_MAX)
-                angle.snapTo((angle.value + speed * dt) % 360f)
-            }
+internal fun MediaCover(
+    def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader,
+    launch: Boolean = false, video: Clip? = null, chosen: Boolean = false, tilt: Boolean = false,
+) {
+    val spot = LocalSpot.current
+    val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    if (chosen) SideEffect { at[0]?.let { spot?.at = it } }
+    val disc = spins(def)
+    val lean by animateFloatAsState(if (tilt) 1f else 0f, tween(220), label = "tilt")
+    // El elegido se mece despacio, y la luz se mueve sobre él.
+    var sway by remember { mutableFloatStateOf(0f) }
+    var nod by remember { mutableFloatStateOf(0f) }
+    // Con el dedo se le da la vuelta (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
+    val hand = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val yaw = { if (disc) sway * 0.7f * lean else (TILT + sway) * lean + hand.value }
+    val pitch = { ((if (disc) PITCH * 1.6f else PITCH) + nod) * lean }
+    LaunchedEffect(tilt, game) {
+        hand.snapTo(0f)
+        if (!tilt) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (true) {
+            val t = (withFrameNanos { it } - start) / 1e9f
+            // Se mece unos segundos al elegirlo y se va quedando quieto: parado no gasta nada, y una
+            // animación sin fin tenía la consola dibujando a 60 fps todo el rato.
+            val still = ((SWAY_SECONDS - t) / SWAY_FADE).coerceIn(0f, 1f)
+            sway = 9f * sin(t * 0.85f) * still
+            nod = 2.2f * sin(t * 0.6f + 1f) * still
+            if (chosen) spot?.let { it.yaw = yaw(); it.pitch = pitch() }
+            if (still == 0f) break
         }
-        Box(Modifier.graphicsLayer { rotationZ = angle.value }) { MediaBody(def, game, accent, size, loader, video) }
-        return
     }
-    // El cartucho se levanta y baja hasta hacer tope, como al encajarlo en la ranura: acaba a su altura.
-    val lift = remember { Animatable(0f) }
-    LaunchedEffect(launch) {
-        if (!launch) return@LaunchedEffect lift.snapTo(0f)
-        lift.animateTo(1f, tween(230, easing = FastOutSlowInEasing))
-        lift.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 420f))
+    val settle: () -> Unit = {
+        scope.launch {
+            hand.animateTo((hand.value / 360f).roundToInt() * 360f, spring(dampingRatio = 0.62f, stiffness = 140f))
+            hand.snapTo(0f)
+        }
     }
-    Box(Modifier.graphicsLayer { translationY = -lift.value * this.size.height * 0.09f }) {
-        MediaBody(def, game, accent, size, loader, video)
+    Box(
+        Modifier
+            .onGloballyPositioned { at[0] = it; if (chosen) spot?.at = it }
+            .pointerInput(tilt) {
+                if (!tilt) return@pointerInput
+                detectHorizontalDragGestures(onDragEnd = settle, onDragCancel = settle) { change, by ->
+                    change.consume()
+                    scope.launch { hand.snapTo(hand.value + by / this@pointerInput.size.width * 240f) }
+                }
+            }
+            .graphicsLayer { alpha = if (launch) 0f else 1f },
+    ) {
+        // El reflejo del disco no gira con él, y se desplaza un poco al mecerse.
+        Solid(def, game, accent, size, loader, video, thick = lean != 0f && !disc, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean }, pitch = pitch, turn = yaw)
     }
 }
 
-/** Grados por segundo a los que gira el disco y lo que tarda en alcanzarlos. */
-private const val SPIN_MAX = 1080f
-private const val SPIN_UP = 520f
+/**
+ * El soporte con grosor: tras la cara van copias teñidas del color de la carcasa, desplazadas según
+ * el giro, que hacen de canto y de dorso. Sin [thick] es solo la cara.
+ */
+@Composable
+internal fun Solid(
+    def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, thick: Boolean,
+    roll: () -> Float = { 0f }, glint: () -> Float = { 0f }, pitch: () -> Float = { 0f }, turn: () -> Float,
+) {
+    // El cartucho dibujado por código tiene contorno: con él se le hace el dorso y se le da luz.
+    val cart = CARTRIDGES[def.id]?.takeIf { game.media == null }?.let { if (standsUpright(def)) TURNED.getOrPut(def.id) { it.turned() } else it }
+    val depth = with(LocalDensity.current) { size.toPx() } * 0.97f * (cart?.deep ?: 0.075f)
+    fun Modifier.face(z: Float, shown: (Float) -> Boolean = { true }): Modifier = graphicsLayer {
+        val angle = turn()
+        val rad = Math.toRadians(angle.toDouble())
+        val nod = Math.toRadians(pitch().toDouble())
+        rotationY = angle
+        rotationX = -pitch()
+        rotationZ = roll()
+        cameraDistance = 14f * density
+        translationX = z * depth * sin(rad).toFloat()
+        translationY = z * depth * (sin(nod) * cos(rad)).toFloat()
+        alpha = if (shown(cos(rad).toFloat())) 1f else 0f
+    }
+    // Canto, dorso y lo que sobresale se pintan una sola vez en imágenes: al mecerse solo se mueven.
+    val density = LocalDensity.current
+    val px = with(density) { size.roundToPx() }
+    val baked = if (thick && cart != null) remember(cart, px) { baked(cart, px, density) } else null
+    fun Modifier.image(img: ImageBitmap) = size(size).drawBehind { drawImage(img) }
+    Box {
+        if (thick) {
+            if (baked != null) {
+                for (i in 0..EDGE) Box(Modifier.face(-0.5f + i.toFloat() / EDGE).image(baked.wall))
+                Box(Modifier.face(-0.5f) { it < 0f }.image(baked.back))
+            } else {
+                val shell = Plain
+                for (i in 0..EDGE / 2) Box(Modifier.face(-0.5f + i * 2f / EDGE)) { Shape(def, game, accent, size, loader, lerp(shell, Color.Black, 0.5f - 0.25f * i * 2 / EDGE)) }
+                Box(Modifier.face(-0.5f) { it < 0f }) { Shape(def, game, accent, size, loader, lerp(shell, Color.Black, 0.12f)) }
+            }
+        }
+        Box(Modifier.face(0.5f) { it >= 0f }) {
+            // La cara lleva sombras difuminadas, caras de recalcular: se pinta una vez en su propia capa.
+            Box(Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+                MediaBody(def, game, accent, size, loader, video) { roll() - glint() }
+            }
+            if (baked != null) Sheen(baked.wall, size, turn)
+        }
+        // Lo que sobresale del frente: rebanadas algo menores cada vez.
+        if (baked != null && cart != null) {
+            baked.lifts.forEachIndexed { n, img -> Box(Modifier.face(0.5f + cart.rise * (n + 1) / RISE) { it >= 0f }.image(img)) }
+        }
+    }
+}
+
+/**
+ * Las piezas del cartucho con grosor, ya pintadas para un tamaño. Dibujar siluetas con degradados
+ * en cada fotograma tenía ocupado un núcleo entero mientras el cartucho se mecía; así se pintan una
+ * vez y luego solo se mueven. Se guardan las últimas, para no repintar al pasar de un juego a otro.
+ */
+private class Baked(val wall: ImageBitmap, val lifts: List<ImageBitmap>, val back: ImageBitmap)
+
+private val BAKED = LinkedHashMap<Pair<Cartridge, Int>, Baked>()
+
+private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
+    BAKED[cart to px]?.let { return it }
+    fun bake(draw: DrawScope.() -> Unit): ImageBitmap {
+        val img = ImageBitmap(px, px)
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat()), draw)
+        return img
+    }
+    val made = Baked(
+        wall = bake { wall(cart) },
+        lifts = if (cart.raised == null) emptyList() else (1..RISE).map { step -> bake { lift(cart, step) } },
+        back = bake { back(cart) },
+    )
+    if (BAKED.size >= 3) BAKED.remove(BAKED.keys.first())
+    BAKED[cart to px] = made
+    return made
+}
+
+/**
+ * La luz sobre la cara según lo girada que esté: se oscurece al ponerse de canto y un brillo la
+ * cruza. Son rectángulos que se mueven, recortados con la silueta ya pintada ([mask]).
+ */
+@Composable
+private fun Sheen(mask: ImageBitmap, size: Dp, turn: () -> Float) {
+    Box(Modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+        Box(
+            Modifier.matchParentSize()
+                .graphicsLayer { alpha = (1f - abs(cos(Math.toRadians(turn().toDouble()))).toFloat()) * 0.6f }
+                .drawBehind { drawRect(Color.Black) },
+        )
+        Box(
+            Modifier.matchParentSize()
+                .graphicsLayer { translationX = -sin(Math.toRadians(turn().toDouble())).toFloat() * this.size.width * 1.7f }
+                .drawBehind {
+                    val half = this.size.width * 0.42f
+                    val c = this.size.center
+                    drawRect(
+                        Brush.linearGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.04f), Color.Transparent),
+                            start = Offset(c.x - half, c.y), end = Offset(c.x + half, c.y),
+                        ),
+                        Offset(c.x - half, 0f), Size(half * 2, this.size.height),
+                    )
+                },
+        )
+        Box(Modifier.matchParentSize().drawBehind { drawImage(mask, blendMode = BlendMode.DstIn) })
+    }
+}
+
+/** De dónde viene la luz: de arriba a la izquierda y algo de frente. */
+private const val LIGHT_X = -0.42f
+private const val LIGHT_Y = -0.62f
+private const val LIGHT_Z = 0.66f
+
+/**
+ * Una rebanada del canto. Solo se le ve el borde, así que se pinta con un degradado en la dirección
+ * de la luz llevada al cartucho girado: el lado que la mira brilla y el contrario queda en sombra.
+ */
+private fun DrawScope.wall(cart: Cartridge) {
+    run {
+        val b = body(cart)
+        // La luz se calcula para la postura de reposo y no cambia: así la rebanada se pinta una sola
+        // vez y al mecerse solo se mueve su capa.
+        val a = Math.toRadians(TILT.toDouble())
+        val p = Math.toRadians(PITCH.toDouble())
+        val y = (LIGHT_Y * cos(p) - LIGHT_Z * sin(p)).toFloat()
+        val z = (LIGHT_Y * sin(p) + LIGHT_Z * cos(p)).toFloat()
+        val x = (LIGHT_X * cos(a) - z * sin(a)).toFloat()
+        val reach = hypot(x, y).coerceAtLeast(0.001f)
+        val along = Offset(x / reach, y / reach) * (hypot(b.width, b.height) * 0.46f)
+        val base = cart.color
+        val lit = lerp(base, Color.White, 0.04f + 0.12f * reach)
+        drawPath(
+            cart.outline(b),
+            Brush.linearGradient(
+                0f to lerp(base, Color.Black, 0.66f), 0.5f to lerp(base, Color.Black, 0.34f), 0.86f to lit,
+                0.95f to lerp(lit, Color.White, 0.16f * reach), 1f to lit,
+                start = b.center - along, end = b.center + along,
+            ),
+        )
+    }
+}
+
+/** Una rebanada ([step], de 1 a [RISE]) de la parte que sobresale: plástico liso, con la luz de arriba. */
+private fun DrawScope.lift(cart: Cartridge, step: Int) {
+    val b = body(cart)
+    val path = cart.raised!!(b, (step - 1f) / (RISE - 1))
+    drawPath(path, Brush.verticalGradient(listOf(lerp(cart.color, Color.White, 0.24f), lerp(cart.color, Color.Black, 0.10f)), b.top, b.top + b.height * 0.10f))
+}
+
+/** Rebanadas de lo que sobresale del frente. */
+private const val RISE = 4
+
+/** Rebanadas con las que se hace el canto. */
+private const val EDGE = 8
+
+/** El cuerpo del cartucho dentro de su hueco cuadrado. */
+private fun DrawScope.body(cart: Cartridge): Rect {
+    val box = size.width * 0.97f
+    val w = if (cart.aspect >= 1f) box else box * cart.aspect
+    val h = if (cart.aspect >= 1f) box / cart.aspect else box
+    return Rect(Offset((size.width - w) / 2, (size.height - h) / 2), Size(w, h))
+}
+
+/** El dorso del cartucho: el mismo plástico con su rebaje, la pegatina del fabricante, el tornillo y el agarre. */
+private fun DrawScope.back(cart: Cartridge) {
+    run {
+        val b = body(cart)
+        val path = cart.outline(b)
+        plastic(path, lerp(cart.color, Color.Black, 0.16f), b)
+        val own = cart.back
+        if (own != null) clipPath(path) { own(b) } else clipPath(path) {
+            well(b.part(0.10f, 0.26f, 0.90f, 0.80f), b.width * 0.03f)
+            screw(Offset(b.center.x, b.top + b.height * 0.15f), b.width * 0.034f)
+            val tag = b.part(0.30f, 0.40f, 0.70f, 0.56f)
+            drawRoundRect(Color(0xFFE4E1D6), tag.topLeft, tag.size, CornerRadius(b.width * 0.012f))
+            for (line in 1..3) {
+                val y = tag.top + tag.height * line / 4
+                drawLine(Color.Black.copy(alpha = 0.35f), Offset(tag.left + tag.width * 0.12f, y), Offset(tag.right - tag.width * (0.12f + 0.12f * line), y), tag.height * 0.05f)
+            }
+            ridgesH(b.part(0.22f, 0.86f, 0.78f, 0.94f), 3)
+        }
+    }
+}
+
+/** La silueta de un soporte sin contorno conocido (la imagen real o el disco con carcasa), teñida de un color. */
+@Composable
+private fun Shape(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, color: Color) {
+    Box(
+        Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent { drawContent(); drawRect(color, blendMode = BlendMode.SrcAtop) },
+    ) { MediaBody(def, game, accent, size, loader, null) }
+}
+
+/** Color del canto cuando no se sabe el de la carcasa. */
+private val Plain = Color(0xFF555A63)
 
 /** El soporte del sistema es un disco suelto, que gira al abrir el juego; los demás encajan como un cartucho. */
 fun spins(def: SystemDef): Boolean = DISCS[def.id]?.shell == false
 
-/** Lo que dura la animación de abrir un juego: el disco necesita tiempo para coger velocidad. */
-fun launchMillis(def: SystemDef): Long = if (spins(def)) 3000 else 560
+/** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
+fun launchMillis(def: SystemDef, game: Game): Long =
+    if (game.media == null && !hasMedia(def)) 170 else if (spins(def)) 2300 else 1600
 
 @Composable
-private fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?) {
+internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float = { 0f }) {
     val real = game.media
     if (real != null) {
         // La imagen real del soporte no tiene hueco para el vídeo: le cede el sitio.
@@ -630,7 +1000,7 @@ private fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loade
         }
         return
     }
-    DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader, video) }
+    DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader, video, spin) }
     val flat = CARTRIDGES[def.id] ?: return
     val cart = if (standsUpright(def)) TURNED.getOrPut(def.id) { flat.turned() } else flat
     val box = size * 0.97f
@@ -659,7 +1029,7 @@ private fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loade
                 BasicText(
                     def.name.uppercase(), maxLines = 1, softWrap = false,
                     style = text(10, FontWeight.Black, Color.Black.copy(alpha = 0.42f), TextAlign.Center).copy(
-                        fontSize = (line * 0.50f).sp, letterSpacing = (line * 0.05f).sp,
+                        fontSize = (line * 0.74f).sp, letterSpacing = (line * 0.02f).sp, fontStyle = FontStyle.Italic,
                         shadow = Shadow(Color.White.copy(alpha = 0.22f), Offset(0f, 1.5f), 0f),
                     ),
                 )
@@ -684,7 +1054,7 @@ private fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loade
             val corner = CornerRadius(b.width * cart.radius)
             drawRoundRect(
                 Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.20f), 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.12f),
+                    0f to Color.White.copy(alpha = 0.10f), 0.38f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.10f),
                     start = label.topLeft, end = label.bottomRight,
                 ),
                 label.topLeft, label.size, corner,
@@ -695,7 +1065,7 @@ private fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loade
 }
 
 @Composable
-private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?) {
+private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float) {
     val diameter = size * if (disc.shell) 0.80f else 0.93f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -735,16 +1105,22 @@ private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: I
             drawCircle(Color.Black.copy(alpha = 0.45f), hub, center, style = Stroke(radius * 0.012f))
             drawCircle(Color.White.copy(alpha = 0.30f), hole + (hub - hole) * 0.55f, center, style = Stroke(radius * 0.022f))
             drawCircle(Color.Black.copy(alpha = 0.55f), hole, center, style = Stroke(radius * 0.014f))
-            // Reflejos en abanico, como la luz sobre un disco.
+            drawCircle(Color.White.copy(alpha = 0.32f), radius * 0.992f, center, style = Stroke(radius * 0.014f))
+            drawCircle(Color.Black.copy(alpha = 0.55f), radius, center, style = Stroke(radius * 0.006f))
+        }
+        // Reflejos en abanico, con su irisación: la luz no gira con el disco, así que se quedan donde están.
+        Canvas(Modifier.size(diameter).graphicsLayer { rotationZ = -spin() }) {
+            val radius = this.size.width / 2
+            val hub = radius * disc.hub
             val glare = Brush.sweepGradient(
-                0.00f to Color.Transparent, 0.07f to Color.White.copy(alpha = 0.26f), 0.14f to Color.Transparent,
-                0.50f to Color.Transparent, 0.57f to Color.White.copy(alpha = 0.18f), 0.64f to Color.Transparent,
+                0.00f to Color.Transparent, 0.035f to Color(0xFF7FE9FF).copy(alpha = 0.16f), 0.07f to Color.White.copy(alpha = 0.40f),
+                0.105f to Color(0xFFFFC27F).copy(alpha = 0.16f), 0.15f to Color.Transparent,
+                0.50f to Color.Transparent, 0.535f to Color(0xFFFF8FD8).copy(alpha = 0.12f), 0.57f to Color.White.copy(alpha = 0.26f),
+                0.605f to Color(0xFF9DFF9A).copy(alpha = 0.12f), 0.65f to Color.Transparent,
                 1.00f to Color.Transparent,
                 center = center,
             )
             drawCircle(glare, (radius + hub) / 2, center, style = Stroke(radius - hub))
-            drawCircle(Color.White.copy(alpha = 0.32f), radius * 0.992f, center, style = Stroke(radius * 0.014f))
-            drawCircle(Color.Black.copy(alpha = 0.55f), radius, center, style = Stroke(radius * 0.006f))
         }
     }
 }

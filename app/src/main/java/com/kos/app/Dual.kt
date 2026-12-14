@@ -201,7 +201,7 @@ class SecondActivity : ComponentActivity() {
         Dual.second = this
         Dual.placed = true
         val display = displayId
-        setContent { Rested(display) { if (Dual.mode == 2) KosApp(main.ui) else Stage(main.ui); Viewer(main.ui, display) } }
+        setContent { Rested(display) { if (Dual.mode == 2) KosApp(main.ui) else Stage(main.ui); Viewer(main.ui, display); Wake(main.ui.wake) } }
     }
 
     override fun onResume() {
@@ -390,7 +390,9 @@ fun Stage(ui: UiState) {
         if (system == null || ui.intro) return@BoxWithConstraints
         val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
         val wide = constraints.maxWidth / scale
-        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) {
+        val spot = remember { Spot() }
+        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale), LocalSpot provides spot) {
+            val launch = ui.launching || Dual.playing != null
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.Center,
@@ -415,15 +417,19 @@ fun Stage(ui: UiState) {
                 val game = games[index]
                 BasicText("${system.def.name.uppercase()}   ${index + 1} / ${games.size}", style = caption)
                 Spacer(Modifier.height(10.dp))
-                val launch = ui.launching || Dual.playing != null
                 // Su vídeo sale donde la carátula a los dos segundos de quedarse quieta la selección.
                 val side = min(390f, wide - 56f).dp
-                Cover(game, accent, side, media = system.def, launch = launch, video = clipOf(ui, game, !launch))
+                Cover(game, accent, side, media = system.def, launch = launch, video = clipOf(ui, game, !launch), chosen = true, tilt = true)
                 Spacer(Modifier.height(10.dp))
                 BasicText(
                     if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title,
                     style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (ui.screen == Screen.Games) {
+                ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { it.media != null || hasMedia(system.def) }?.let {
+                    Insert(system.def, it, accent, spot, launch, tilted = true)
+                }
             }
         }
     }

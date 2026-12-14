@@ -1,0 +1,155 @@
+package com.kos.app
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.min
+
+/** Grados por segundo a los que gira el disco y lo que tarda en alcanzarlos. */
+private const val SPIN_MAX = 1080f
+private const val SPIN_UP = 900f
+
+/** Coge impulso hacia arriba antes de caer. */
+private val Plunge = CubicBezierEasing(0.5f, -0.3f, 0.9f, 0.6f)
+
+/**
+ * Abrir un juego: lo demás se apaga, el cartucho sale de donde estaba ([spot]), da una vuelta y cae
+ * en la ranura que asoma abajo; el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra
+ * en círculo y así queda hasta que se vuelve del juego, cuando se abre igual.
+ * Los tiempos suman lo que dice [launchMillis].
+ */
+@Composable
+internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launch: Boolean, tilted: Boolean) {
+    val veil = remember { Animatable(0f) }
+    val move = remember { Animatable(0f) }
+    val turn = remember { Animatable(0f) }
+    val slot = remember { Animatable(0f) }
+    val drop = remember { Animatable(0f) }
+    val iris = remember { Animatable(1f) }
+    val pitch = remember { Animatable(0f) }
+    val here = remember { arrayOf(Offset.Zero) }
+    val from = remember(launch) { spot.at?.takeIf { launch && it.isAttached }?.boundsInRoot() }
+    val disc = spins(def)
+    LaunchedEffect(launch) {
+        if (!launch) {
+            if (iris.value < 1f) iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            return@LaunchedEffect
+        }
+        veil.snapTo(0f); move.snapTo(0f); turn.snapTo(if (tilted && !disc) spot.yaw else 0f); pitch.snapTo(if (tilted) spot.pitch else 0f); slot.snapTo(0f); drop.snapTo(0f); iris.snapTo(1f)
+        coroutineScope {
+            launch { veil.animateTo(1f, tween(220)) }
+            move.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+        }
+        coroutineScope {
+            launch { delay(if (disc) 800 else 200); slot.animateTo(1f, tween(280, easing = LinearOutSlowInEasing)) }
+            // Se pone derecho mientras da la vuelta, para entrar recto en la ranura.
+            launch { pitch.animateTo(0f, tween(520, easing = FastOutSlowInEasing)) }
+            if (!disc) {
+                turn.animateTo(360f, tween(640, easing = FastOutSlowInEasing))
+                drop.animateTo(1f, tween(360, easing = Plunge))
+                return@coroutineScope
+            }
+            val spin = launch {
+                var speed = 0f
+                var last = withFrameNanos { it }
+                while (true) {
+                    val now = withFrameNanos { it }
+                    speed = min(speed + SPIN_UP * (now - last) / 1e9f, SPIN_MAX)
+                    turn.snapTo((turn.value + speed * (now - last) / 1e9f) % 360f)
+                    last = now
+                }
+            }
+            delay(1300)
+            drop.animateTo(1f, tween(360, easing = Plunge))
+            spin.cancel()
+        }
+        iris.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { here[0] = it.positionInRoot() }) {
+        val wide = constraints.maxWidth.toFloat()
+        val tall = constraints.maxHeight.toFloat()
+        val density = LocalDensity.current
+        val side = min(tall * 0.66f, wide * 0.62f)
+        val bar = with(density) { 44.dp.toPx() }
+        val gap = with(density) { 12.dp.toPx() }
+        // Por debajo de la boca de la ranura el cartucho ya no se ve: está dentro.
+        val mouth = tall - bar + gap * 1.5f
+        if (launch) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(Ink).then(backdrop(def)))
+            Canvas(Modifier.fillMaxSize()) {
+                val top = tall - bar * slot.value
+                val width = side * 1.14f
+                val body = Brush.verticalGradient(listOf(lerp(Ink, accent, 0.62f), lerp(Ink, accent, 0.3f)), top, tall)
+                drawRoundRect(body, Offset((wide - width) / 2, top), Size(width, bar * 2), CornerRadius(gap * 1.4f))
+                drawRoundRect(Color.White.copy(alpha = 0.16f), Offset((wide - width) / 2, top), Size(width, bar * 2), CornerRadius(gap * 1.4f), style = Stroke(gap / 8))
+                val hole = Rect((wide - side) / 2, top + gap, (wide + side) / 2, top + gap * 2)
+                drawRoundRect(Color.Black, hole.topLeft, hole.size, CornerRadius(gap / 2))
+                drawRoundRect(accent.copy(alpha = 0.25f + 0.75f * drop.value.coerceIn(0f, 1f)), hole.topLeft, hole.size, CornerRadius(gap / 2), style = Stroke(gap / 6))
+            }
+            Box(Modifier.fillMaxSize().drawWithContent { clipRect(bottom = mouth) { this@drawWithContent.drawContent() } }) {
+                Box(
+                    Modifier.size(with(density) { side.toDp() }).graphicsLayer {
+                        val go = move.value
+                        val start = from?.let { Rect(it.topLeft - here[0], it.size) } ?: Rect(Offset(wide / 2, tall * 0.44f), side / 2)
+                        val scale = start.width / side + (1f - start.width / side) * go
+                        val top = tall * 0.44f - side / 2
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = start.center.x + (wide / 2 - start.center.x) * go - side / 2
+                        translationY = start.center.y - side / 2 + (top - (start.center.y - side / 2)) * go + drop.value * (mouth - top)
+                        rotationZ = if (disc) turn.value else 0f
+                        alpha = if (drop.value < 1f) 1f else 0f
+                    },
+                ) {
+                    Solid(def, game, accent, with(density) { side.toDp() }, imageLoader(LocalContext.current), null, thick = !disc, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
+                }
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val open = iris.value
+            if (open >= 1f) return@Canvas
+            val hole = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(Rect(0f, 0f, wide, tall))
+                addOval(Rect(Offset(wide / 2, tall / 2), hypot(wide, tall) / 2 * open))
+            }
+            drawPath(hole, Color.Black)
+        }
+    }
+}

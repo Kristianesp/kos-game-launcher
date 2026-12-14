@@ -85,6 +85,9 @@ class UiState {
     /** Animación de entrada: tapa la pantalla mientras se carga la biblioteca. */
     var intro by mutableStateOf(true)
 
+    /** Cuándo se despertó la consola con K'Os a la vista: cada vez se deshace la pantalla ([Wake]). */
+    var wake by mutableStateOf(0L)
+
     /** Actualizaciones: versión instalada, la nueva si la hay y el texto de estado de la fila. */
     var version by mutableStateOf("")
 
@@ -199,16 +202,22 @@ class MainActivity : ComponentActivity() {
         }.toMap()
         // Con las pantallas intercambiadas, esta ventana enseña el escaparate y la otra, la lista.
         val display = displayId
-        setContent { Rested(display) { if (Dual.listOnSecond) Stage(ui) else KosApp(ui); Viewer(ui, display) } }
+        setContent { Rested(display) { if (Dual.listOnSecond) Stage(ui) else KosApp(ui); Viewer(ui, display); Wake(ui.wake) } }
     }
+
+    /** La consola se durmió con K'Os a la vista. */
+    private var asleep = false
 
     override fun onStart() {
         super.onStart()
         ui.music.resume()
+        if (asleep) ui.wake = android.os.SystemClock.uptimeMillis()
+        asleep = false
     }
 
     override fun onStop() {
         ui.music.interrupt()
+        asleep = !getSystemService(android.os.PowerManager::class.java).isInteractive
         super.onStop()
     }
 
@@ -518,7 +527,7 @@ class MainActivity : ComponentActivity() {
                 delay(250)
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
-            delay(if (ui.covers == Covers.Media || Dual.second != null) launchMillis(system.def) else 170)
+            delay(if (ui.covers == Covers.Media || Dual.second != null) launchMillis(system.def, game) else 170)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
             Session.resume = false
             when (val result = launchGame(this@MainActivity, system.def, game)) {

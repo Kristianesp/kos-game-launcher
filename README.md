@@ -24,13 +24,15 @@ you install it and open it like any other app.
 
 | Game Boy | Game Boy Advance |
 | --- | --- |
-| ![Game Boy cartridges](docs/soporte-cartucho-2.png) | ![Game Boy Advance cartridges](docs/soporte-gba.png) |
+| ![Game Boy cartridges](docs/soporte-cartucho-3.png) | ![Game Boy Advance cartridges](docs/soporte-gba-2.png) |
 
 | Discs | Mega Drive |
 | --- | --- |
-| ![PlayStation discs](docs/soporte-disco.png) | ![Mega Drive cartridges](docs/soporte-megadrive-2.png) |
+| ![PlayStation discs](docs/soporte-disco.png) | ![Mega Drive cartridges](docs/soporte-megadrive-3.png) |
 
-![Arcade bartops](docs/soporte-arcade.png)
+![Arcade bartops](docs/soporte-arcade-2.png)
+
+![On launch the cartridge spins round, showing its back, and drops into the slot](docs/abrir-juego.png)
 
 | System options (Y) | General settings (START) |
 | --- | --- |
@@ -44,7 +46,7 @@ you install it and open it like any other app.
 
 | Systems and their console | Games and their cartridge with video | DS video split in two |
 | --- | --- | --- |
-| ![System list on top and the console below](docs/dual-sistemas.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
+| ![System list on top and the console below](docs/dual-sistemas.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-2.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
 
 ![Play settings: videos, in-game menu and second screen](docs/ajustes-juego.png)
 
@@ -74,10 +76,11 @@ The screenshots show the app with a personal collection; box art and console ima
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and each arcade board has its own colour.
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
-- **Launch animation.** The cartridge lifts and clicks into place; the disc spins up, covering the emulator's start.
+- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back.
+- **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
-- **Start-up animation** that covers the screen while the library loads.
+- **Start-up animation** that covers the screen while the library loads. When the console wakes from sleep, the screen dissolves into tiles the same way, without the logo.
 - **In-game shortcuts**: quit to the launcher, save and load state, and a menu over standalone emulators.
 - **Updates from inside the app.** K'Os checks GitHub for a new release and installs it from settings.
 - **Emulator of your choice per system**, with a warning when the chosen one is not installed.
@@ -310,6 +313,7 @@ as soon as the service reports that the quota has been reached.
 | `Logos.kt` | System card images |
 | `Music.kt` | Music player |
 | `Update.kt` | Update check, download and install |
+| `Insert.kt` | Launch animation: the cartridge or disc going into the slot |
 | `Intro.kt` | Start-up animation |
 | `GameMenu.kt` | In-game menu and the service that sees SELECT + START |
 | `Status.kt` | Status bar |

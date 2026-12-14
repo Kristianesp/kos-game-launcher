@@ -78,7 +78,7 @@ import coil.memory.MemoryCache
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val Ink = Color(0xFF0E1014)
+internal val Ink = Color(0xFF0E1014)
 internal val Paper = Color(0xFFEDEBE6)
 internal val Muted = Color(0xFF9A9DA6)
 private val Display = FontFamily.SansSerif
@@ -105,7 +105,9 @@ private fun Screens(ui: UiState) {
         animationSpec = tween(280),
         label = "accent",
     )
+    val spot = remember { Spot() }
     Box(Modifier.fillMaxSize().then(backdrop(ui.current?.def))) {
+        CompositionLocalProvider(LocalSpot provides spot) {
         when {
             !ui.hasAccess -> Notice(S.NEED_ACCESS.s, S.NEED_ACCESS_HOW.s)
             ui.loading -> Notice(S.SEARCHING_GAMES.s, "")
@@ -126,8 +128,16 @@ private fun Screens(ui: UiState) {
                 }
             }
         }
+        }
         StatusBar(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 24.dp, end = 22.dp, top = 12.dp), Muted)
         if (ui.screen != Screen.Music) ui.music.now?.let { NowPlaying(it, ui.music.playing) }
+        // Al abrir un juego, su cartucho o disco entra en la ranura; con escaparate, lo hace allí.
+        val system = ui.current
+        if (system != null && ui.screen == Screen.Games && ui.covers == Covers.Media && Dual.second == null) {
+            ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { it.media != null || hasMedia(system.def) }?.let {
+                Insert(system.def, it, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
+            }
+        }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
@@ -531,6 +541,8 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val clip = clipOf(ui, game, Dual.second == null && !ui.launching)
     // Al abrir, la carátula crece; el cartucho o el disco tienen su propia animación.
     val zoom by animateFloatAsState(if (ui.launching && media == null) 1.35f else 1f, tween(160), label = "launch")
+    // Con escaparate en la otra pantalla, la animación de abrir es allí y aquí el cartucho se queda.
+    val going = ui.launching && Dual.second == null
 
     if (ui.view == ViewMode.Column) {
         Column(Modifier.fillMaxSize()) {
@@ -538,7 +550,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp, media = media, launch = ui.launching && it == index, video = clip.takeIf { _ -> it == index })
+                    Cover(games[it], accent, 200.dp, media = media, launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index)
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -556,7 +568,10 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, flow = flow, zoom = zoom,
             ) {
-                if (cube) CubeFace(games[it], accent, media, ui.launching && it == index, clip.takeIf { _ -> it == index }) else if (flow) Cover(games[it], accent, 250.dp, reflect = true) else Cover(games[it], accent, 300.dp, media = media, launch = ui.launching && it == index, video = clip.takeIf { _ -> it == index })
+                val chosen = it == index
+                if (cube) CubeFace(games[it], accent, media, going && chosen, clip.takeIf { chosen }, chosen)
+                else if (flow) Cover(games[it], accent, 250.dp, reflect = true)
+                else Cover(games[it], accent, 300.dp, media = media, launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen)
             }
             BasicText(
                 title,
@@ -573,21 +588,24 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color, media: SystemDef?, launch: Boolean, video: Clip?) {
+private fun CubeFace(game: Game, accent: Color, media: SystemDef?, launch: Boolean, video: Clip?, chosen: Boolean) {
     Box(
         Modifier
             .size(320.dp)
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f))))
             .padding(14.dp),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp, media = media, launch = launch, video = video) }
+    ) { Cover(game, accent, 292.dp, media = media, launch = launch, video = video, chosen = chosen) }
 }
 
 /** Carátula del juego, o una caja con el título cuando no hay imagen. Con [media], su cartucho o disco. */
 @Composable
-internal fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null, launch: Boolean = false, video: Clip? = null) {
+internal fun Cover(
+    game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null,
+    launch: Boolean = false, video: Clip? = null, chosen: Boolean = false, tilt: Boolean = false,
+) {
     if (media != null && (game.media != null || hasMedia(media))) {
-        MediaCover(media, game, accent, size, imageLoader(LocalContext.current), launch, video)
+        MediaCover(media, game, accent, size, imageLoader(LocalContext.current), launch, video, chosen, tilt)
         return
     }
     if (reflect && game.cover != null) {

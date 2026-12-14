@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import android.os.SystemClock
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +59,47 @@ private fun settle(t: Float): Float = 1 - (1 - t) * (1 - t) * (1 - t)
 /** Llega pasándose un poco y vuelve: el «pop» del icono. */
 private fun overshoot(t: Float): Float = 1 + 2.70158f * (t - 1) * (t - 1) * (t - 1) + 1.70158f * (t - 1) * (t - 1)
 
+/** Telón negro que se deshace en baldosas desde el centro según avanza [out], de 0 a 1. */
+private fun DrawScope.curtain(out: Float) {
+    if (out <= 0f) return drawRect(Color.Black)
+    val cell = size.height / TILE_ROWS
+    val columns = ceil(size.width / cell).toInt()
+    val left = (size.width - columns * cell) / 2
+    val reach = hypot(size.width / 2, size.height / 2)
+    for (row in 0 until TILE_ROWS) for (column in 0 until columns) {
+        val cx = left + (column + 0.5f) * cell
+        val cy = (row + 0.5f) * cell
+        val gone = smooth((out * 1.7f - hypot(cx - size.width / 2, cy - size.height / 2) / reach * 0.7f).coerceIn(0f, 1f))
+        if (gone >= 1f) continue
+        val side = if (gone == 0f) cell + 1 else cell * (1 - gone)
+        drawRect(lerp(Color.Black, Glow, gone * 0.6f), Offset(cx - side / 2, cy - side / 2), Size(side, side))
+    }
+}
+
+/**
+ * Al despertar la consola, la pantalla se deshace en baldosas como al entrar, sin el icono.
+ * [at] es el momento del último despertar; hasta que empieza a deshacerse, la pantalla sigue en negro.
+ * Una ventana creada justo al despertar (la de la segunda pantalla) también lo hace.
+ */
+@Composable
+fun Wake(at: Long) {
+    val out = remember { Animatable(1f) }
+    var done by remember { mutableLongStateOf(if (SystemClock.uptimeMillis() - at < WAKE_RECENT_MS) 0L else at) }
+    LaunchedEffect(at) {
+        if (at == done) return@LaunchedEffect
+        out.snapTo(0f)
+        done = at
+        // El panel tarda un instante en encenderse.
+        delay(WAKE_MS)
+        out.animateTo(1f, tween(EXIT_MS, easing = LinearEasing))
+    }
+    val waiting = at != done
+    Canvas(Modifier.fillMaxSize()) { if (waiting) drawRect(Color.Black) else if (out.value < 1f) curtain(out.value) }
+}
+
+private const val WAKE_MS = 250L
+private const val WAKE_RECENT_MS = 2500L
+
 /**
  * Entrada de la app: el icono aparece con un destello y, cuando la biblioteca
  * ya está cargada debajo, la pantalla se deshace en píxeles desde el centro.
@@ -74,25 +120,7 @@ fun Intro(ready: Boolean, onDone: () -> Unit) {
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Telón negro: entero al principio y, al salir, cada baldosa se encoge según su distancia al centro.
-        Canvas(Modifier.fillMaxSize()) {
-            val out = exit.value
-            if (out == 0f) {
-                drawRect(Color.Black)
-                return@Canvas
-            }
-            val cell = size.height / TILE_ROWS
-            val columns = ceil(size.width / cell).toInt()
-            val left = (size.width - columns * cell) / 2
-            val reach = hypot(size.width / 2, size.height / 2)
-            for (row in 0 until TILE_ROWS) for (column in 0 until columns) {
-                val cx = left + (column + 0.5f) * cell
-                val cy = (row + 0.5f) * cell
-                val gone = smooth((out * 1.7f - hypot(cx - size.width / 2, cy - size.height / 2) / reach * 0.7f).coerceIn(0f, 1f))
-                if (gone >= 1f) continue
-                val side = if (gone == 0f) cell + 1 else cell * (1 - gone)
-                drawRect(lerp(Color.Black, Glow, gone * 0.6f), Offset(cx - side / 2, cy - side / 2), Size(side, side))
-            }
-        }
+        Canvas(Modifier.fillMaxSize()) { curtain(exit.value) }
         Column(
             Modifier.graphicsLayer {
                 alpha = 1 - window(exit.value, 0f, 0.3f)
