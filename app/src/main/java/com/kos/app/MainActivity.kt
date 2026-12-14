@@ -191,6 +191,7 @@ class MainActivity : ComponentActivity() {
         Dual.videos = prefs.getBoolean("videos", true)
         Dual.videoDelay = prefs.getInt("video_delay", 2)
         Dual.main = this
+        Dual.watch(this)
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
@@ -273,11 +274,16 @@ class MainActivity : ComponentActivity() {
         if (access && (!ui.hasAccess || ui.systems.isEmpty())) rescan()
         ui.hasAccess = access
         if (!access) ui.loading = false
+        displaysChanged()
+        returned(displayId)
+    }
+
+    /** Abre o cierra la segunda ventana según las pantallas encendidas ahora. */
+    fun displaysChanged() {
         val dual = Dual.available
         Dual.sync(this)
         // Al aparecer la segunda pantalla hace falta el arte del escaparate.
         if (Dual.available && !dual && ui.systems.isNotEmpty()) fetchArt()
-        returned(displayId)
     }
 
     /** Una ventana de K'Os vuelve a verse en [display]; si allí estaba el juego, se ha salido de él. */

@@ -100,6 +100,25 @@ object Dual {
     /** El sistema no dejó abrir la segunda ventana en la otra pantalla: no se insiste. */
     var refused = false
 
+    /** La segunda ventana ha llegado a abrirse en la otra pantalla alguna vez. */
+    var placed = false
+
+    /** Avisa cuando una pantalla se enciende, se apaga o cambia: al volver de la suspensión se reabre la segunda ventana. */
+    fun watch(activity: MainActivity) {
+        val manager = activity.getSystemService(DisplayManager::class.java)
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) = changed()
+            override fun onDisplayRemoved(displayId: Int) = changed()
+            override fun onDisplayChanged(displayId: Int) = changed()
+            private fun changed() {
+                val current = main
+                if (current !== activity) return manager.unregisterDisplayListener(this)
+                if (current.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) current.displaysChanged()
+            }
+        }
+        manager.registerDisplayListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
+
     val listOnSecond: Boolean get() = mode == 2 && second != null
 
     fun displays(context: Context): List<Display> =
@@ -168,7 +187,9 @@ class SecondActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val main = Dual.main
         if (main == null || main.displayId == displayId) {
-            Dual.refused = main != null
+            // Solo cuenta como negativa del sistema si nunca llegó a abrirse en la otra pantalla; al
+            // suspender la consola, Android la trae a la principal y aquí se cierra hasta que vuelva.
+            Dual.refused = main != null && !Dual.placed
             finish()
             return
         }
@@ -178,6 +199,7 @@ class SecondActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         Dual.second = this
+        Dual.placed = true
         val display = displayId
         setContent { Rested(display) { if (Dual.mode == 2) KosApp(main.ui) else Stage(main.ui); Viewer(main.ui, display) } }
     }
