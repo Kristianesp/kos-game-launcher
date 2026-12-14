@@ -190,6 +190,52 @@ fun scanLibrary(context: Context): List<GameSystem> {
     }
 }
 
+/** Carpeta, junto a las de ES-DE, donde K'Os guarda las etiquetas elegidas a mano; también se pueden dejar ahí. */
+const val LABELS_FOLDER = "labels"
+
+/** Carpetas de imágenes de ES-DE que pueden hacer de etiqueta del cartucho, en el orden en que se ofrecen, con su nombre. */
+private val LABEL_FOLDERS = linkedMapOf(
+    LABELS_FOLDER to S.IMAGE_OWN,
+    "miximages" to S.IMAGE_MIX, "screenshots" to S.IMAGE_SCREENSHOT, "titlescreens" to S.IMAGE_TITLE,
+    "marquees" to S.IMAGE_MARQUEE, "3dboxes" to S.IMAGE_BOX3D, "fanart" to S.IMAGE_FANART, "backcovers" to S.IMAGE_BACK,
+)
+
+/**
+ * Imágenes del juego que existen en esas carpetas de ES-DE, como las carátulas de [scanLibrary].
+ * Mira el disco: llamar fuera del hilo de la interfaz.
+ */
+fun labelImages(context: Context, def: SystemDef, game: Game): List<File> {
+    val base = game.file.nameWithoutExtension
+    val media = mediaDirs(context, def, game)
+    return LABEL_FOLDERS.keys.mapNotNull { folder ->
+        media.firstNotNullOfOrNull { dir -> IMAGES.firstNotNullOfOrNull { ext -> File(dir, "$folder/$base.$ext").takeIf { it.isFile } } }
+    }
+}
+
+/** Carpetas de medios del sistema de ese juego: primero la de su carátula, luego las de cada ES-DE. */
+private fun mediaDirs(context: Context, def: SystemDef, game: Game): List<File> =
+    (listOfNotNull(game.cover?.parentFile?.parentFile) +
+        storageRoots(context).map { File(it, "ES-DE/downloaded_media/${def.id}") }.filter { it.isDirectory }).distinct()
+
+/**
+ * Copia [from] como etiqueta propia del juego, en la carpeta [LABELS_FOLDER] de sus medios (o, si no
+ * tiene, en la de la app), y devuelve el archivo. [ext] es su extensión. Escribe en disco: fuera del hilo de la interfaz.
+ */
+fun saveLabel(context: Context, def: SystemDef, game: Game, from: java.io.InputStream, ext: String): File {
+    val dir = File(mediaDirs(context, def, game).firstOrNull() ?: File(context.getExternalFilesDir(null), def.id), LABELS_FOLDER)
+    dir.mkdirs()
+    val base = game.file.nameWithoutExtension
+    // Una sola etiqueta propia por juego: la anterior, con cualquier extensión, se va.
+    for (old in IMAGES) File(dir, "$base.$old").delete()
+    val target = File(dir, "$base.${ext.takeIf { it in IMAGES } ?: "png"}")
+    target.outputStream().use { from.copyTo(it) }
+    return target
+}
+
+/** Nombre de la imagen de etiqueta [file] por su carpeta; null es la carátula. */
+fun labelName(file: File?): String =
+    if (file == null) S.IMAGE_COVER.s else LABEL_FOLDERS[file.parentFile?.name]?.s ?: file.nameWithoutExtension
+
 /** Lee los nombres bonitos del gamelist.xml de ES-DE: nombre de archivo -> título. */
 private fun readGamelist(file: File, out: MutableMap<String, String>) {
     if (!file.isFile) return

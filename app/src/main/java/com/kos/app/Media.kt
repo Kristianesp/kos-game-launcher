@@ -15,6 +15,9 @@ import kotlin.math.hypot
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
 import kotlin.math.roundToInt
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.draw.drawWithContent
@@ -141,8 +144,10 @@ private class Cartridge(
 }
 
 /** Acabado del plástico: liso, con purpurina, translúcido o las dos cosas. */
-private enum class Finish(val glitter: Boolean, val clear: Boolean) {
-    Plain(false, false), Glitter(true, false), Clear(false, true), ClearGlitter(true, true)
+internal enum class Finish(val glitter: Boolean, val clear: Boolean, private val text: S) {
+    Plain(false, false, S.FINISH_PLAIN), Glitter(true, false, S.FINISH_GLITTER), Clear(false, true, S.FINISH_CLEAR), ClearGlitter(true, true, S.FINISH_CLEAR_GLITTER);
+
+    val label: String get() = text.s
 }
 
 /** Puntos de la purpurina: de cada cuatro números, los dos primeros son su posición en el cuerpo. Siempre los mismos. */
@@ -330,9 +335,12 @@ private fun DrawScope.seam(b: Rect, y: Float, from: Float = 0f, to: Float = 1f) 
     drawLine(Shine, Offset(b.left + b.width * from, at + b.height * 0.008f), Offset(b.left + b.width * to, at + b.height * 0.008f), b.height * 0.005f)
 }
 
+/** Antracita de los cartuchos corrientes de Game Boy Color (los «negros», que Nintendo llama antracita). */
+private val ANTHRACITE = Color(0xFF45464B)
+
 private val GAME_BOY = Cartridge(
     // Medidas del original: 57,5 × 65 × 7,5 mm.
-    deep = 0.115f, aspect = 0.883f, color = Color(0xFFA9A499), label = Rect(0.13f, 0.295f, 0.878f, 0.873f), radius = 0.022f,
+    deep = 0.115f, aspect = 0.883f, color = Color(0xFF8B8E8E), label = Rect(0.13f, 0.295f, 0.878f, 0.873f), radius = 0.022f,
     mark = Rect(0.16f, 0.118f, 0.83f, 0.205f),
     // La esquina de arriba a la derecha lleva la muesca que traba el cartucho en la consola, y de
     // media altura hacia abajo el cuerpo es un pelo más estrecho.
@@ -430,7 +438,7 @@ private val UPRIGHT = setOf("megadrive", "sega32x", "cps", "cps1", "cps2", "cps3
 
 private val CARTRIDGES = mapOf(
     "gb" to GAME_BOY,
-    "gbc" to Cartridge(GAME_BOY.aspect, Color(0xFF74767B), GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details, mark = GAME_BOY.mark, deep = GAME_BOY.deep),
+    "gbc" to Cartridge(GAME_BOY.aspect, ANTHRACITE, GAME_BOY.label, GAME_BOY.radius, GAME_BOY.outline, GAME_BOY.details, mark = GAME_BOY.mark, deep = GAME_BOY.deep),
     "gba" to Cartridge(
         // Medidas del original: 57 × 34,5 mm; 5,5 mm de grueso, y 8 en lo alto del arco.
         deep = 0.097f, aspect = 1.66f, color = Color(0xFF45474A), label = Rect(0.135f, 0.215f, 0.865f, 0.865f), radius = 0.02f,
@@ -913,6 +921,55 @@ private val SHELLS = listOf(
     Shell(setOf("n64"), "donkey kong 64", YELLOW_SHELL),
 )
 
+/** Colores de carcasa que se pueden elegir a mano para un juego, con los tonos de las carcasas de [SHELLS]. */
+internal enum class ShellColor(private val text: S, val color: Color) {
+    LightGray(S.COLOR_LIGHT_GRAY, Color(0xFFB5B7BA)),
+    Gray(S.COLOR_GRAY, Color(0xFF8A8C90)),
+    DarkGray(S.COLOR_DARK_GRAY, Color(0xFF4A4C52)),
+    Black(S.COLOR_BLACK, BLACK_SHELL),
+    White(S.COLOR_WHITE, WHITE_SHELL),
+    Red(S.COLOR_RED, Color(0xFFCE161B)),
+    Blue(S.COLOR_BLUE, Color(0xFF2748C6)),
+    Yellow(S.COLOR_YELLOW, YELLOW_SHELL),
+    Green(S.COLOR_GREEN, Color(0xFF4FAF3A)),
+    Orange(S.COLOR_ORANGE, Color(0xFFE0762A)),
+    Purple(S.COLOR_PURPLE, Color(0xFF7B4FA8)),
+    Pink(S.COLOR_PINK, Color(0xFFE98BB0)),
+    Turquoise(S.COLOR_TURQUOISE, Color(0xFF2FA7A0)),
+    Gold(S.COLOR_GOLD, Color(0xFFA9853B)),
+    Silver(S.COLOR_SILVER, Color(0xFFA3A09E)),
+    Clear(S.COLOR_CLEAR, CLEAR_SHELL);
+
+    val label: String get() = text.s
+}
+
+/** Carcasa elegida a mano para un juego: en cada campo, null es automático. */
+internal data class Custom(val color: ShellColor? = null, val finish: Finish? = null, val label: java.io.File? = null) {
+    /** Cómo se guarda en las preferencias: color|acabado|ruta de la etiqueta. */
+    fun encode(): String = "${color?.name.orEmpty()}|${finish?.name.orEmpty()}|${label?.path.orEmpty()}"
+
+    companion object {
+        fun decode(text: String): Custom {
+            val parts = text.split("|", limit = 3)
+            return Custom(
+                ShellColor.entries.firstOrNull { it.name == parts.getOrNull(0) },
+                Finish.entries.firstOrNull { it.name == parts.getOrNull(1) },
+                // Si la imagen ya no está, vuelve la carátula.
+                parts.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }?.takeIf { it.isFile },
+            )
+        }
+    }
+}
+
+/** Carcasas elegidas a mano, por [customKey]. Se cargan al arrancar y las leen las dos pantallas. */
+internal val Customs = mutableStateMapOf<String, Custom>()
+
+/** Clave de un juego en [Customs] (y, con el prefijo «shell_», en las preferencias). */
+internal fun customKey(def: SystemDef, game: Game): String = "${def.id}/${game.file.name}"
+
+/** Imagen que lleva el cartucho del juego en la etiqueta: la elegida o, si no, la carátula. */
+private fun labelOf(def: SystemDef, game: Game): java.io.File? = Customs[customKey(def, game)]?.label ?: game.cover
+
 /** Región entre paréntesis, como la escriben las colecciones No-Intro. */
 private val NO_INTRO = Regex("\\((usa|europe|japan|world|spain|france|germany|italy|australia|korea)")
 
@@ -943,7 +1000,7 @@ private fun shell(id: String, game: Game): Dye? {
         // también van en la clásica (cartucho negro); los demás, con su región entre paréntesis, son solo
         // de Color (transparente). Sirve para los comprimidos en 7z, cuya cabecera no se lee.
         ?: if (id != "gbc") null
-        else if ("gb compatible" in plain) Dye(BLACK_SHELL, Finish.Plain)
+        else if ("gb compatible" in plain) Dye(ANTHRACITE, Finish.Plain)
         else if (NO_INTRO.containsMatchIn(plain)) Dye(CLEAR_SHELL, Finish.Clear)
         else null
     NAMED[key] = named
@@ -978,20 +1035,29 @@ private fun gbcShell(file: java.io.File): Dye? = try {
     } else 0
     if (got < head.size) null else when (head[0x143].toInt() and 0xFF) {
         0xC0 -> Dye(CLEAR_SHELL, Finish.Clear)
-        0x80 -> Dye(BLACK_SHELL, Finish.Plain)
+        0x80 -> Dye(ANTHRACITE, Finish.Plain)
         else -> null
     }
 } catch (e: Exception) {
     null
 }
 
-/** El cartucho dibujado de ese juego: el de su sistema, tumbado o de pie, con el color de su carcasa. */
+/**
+ * El cartucho dibujado de ese juego: el de su sistema, tumbado o de pie, con el color de su carcasa.
+ * Lo elegido a mano ([Customs]) manda, campo a campo, sobre lo deducido por [shell].
+ */
 private fun cartridge(def: SystemDef, game: Game): Cartridge? {
     val flat = CARTRIDGES[def.id] ?: return null
     val up = standsUpright(def)
     val base = if (up) TURNED.getOrPut(def.id) { flat.turned() } else flat
-    val dye = shell(def.id, game) ?: return base
-    return DYED.getOrPut("${def.id}/$up/${dye.color.toArgb()}/${dye.finish}") { base.dyed(dye.color, dye.finish) }
+    val custom = Customs[customKey(def, game)]
+    val dye = shell(def.id, game)
+    val color = custom?.color?.color ?: dye?.color
+    val finish = custom?.finish ?: dye?.finish
+    if (color == null && finish == null) return base
+    val c = color ?: base.color
+    val f = finish ?: base.finish
+    return DYED.getOrPut("${def.id}/$up/${c.toArgb()}/$f") { base.dyed(c, f) }
 }
 
 /** El mismo cartucho girado un cuarto de vuelta, con la luz y la etiqueta derechas. */
@@ -1076,7 +1142,22 @@ internal fun MediaCover(
     val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
     if (chosen) SideEffect { at[0]?.let { spot?.at = it } }
     val disc = spins(def)
-    val lean by animateFloatAsState(if (tilt) 1f else 0f, tween(220), label = "tilt")
+    // No se ladea ni coge grosor hasta que la selección se para: al pasar juegos deprisa no se prepara nada.
+    var held by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val px = with(density) { size.roundToPx() }
+    LaunchedEffect(tilt, game) {
+        held = false
+        if (tilt) {
+            kotlinx.coroutines.delay(SETTLE_MILLIS)
+            // Antes de ladearse tiene ya pintado su grosor: si no, los primeros fotogramas eran la cara
+            // plana inclinándose sola, y el canto aparecía después.
+            if (!disc && game.media == null) cartridge(def, game)?.let { cart -> withContext(Dispatchers.Default) { baked(cart, px, density) } }
+            held = true
+        }
+    }
+    // Entra despacio, para enlazar con el vaivén; al dejarlo vuelve rápido.
+    val lean by animateFloatAsState(if (tilt && held) 1f else 0f, tween(if (tilt && held) 420 else 220), label = "tilt")
     // El elegido se mece despacio, y la luz se mueve sobre él.
     var sway by remember { mutableFloatStateOf(0f) }
     var nod by remember { mutableFloatStateOf(0f) }
@@ -1084,7 +1165,8 @@ internal fun MediaCover(
     val hand = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val yaw = { if (disc) sway * 0.7f * lean else (TILT + sway) * lean + hand.value }
-    val pitch = { ((if (disc) PITCH * 1.6f else PITCH) + nod) * lean }
+    // El cartucho no se inclina hacia abajo al elegirlo: el canto de arriba solo asoma con el vaivén.
+    val pitch = { ((if (disc) PITCH * 1.6f else 0f) + nod) * lean }
     LaunchedEffect(tilt, game) {
         hand.snapTo(0f)
         if (!tilt) return@LaunchedEffect
@@ -1095,7 +1177,7 @@ internal fun MediaCover(
             // animación sin fin tenía la consola dibujando a 60 fps todo el rato.
             val still = ((SWAY_SECONDS - t) / SWAY_FADE).coerceIn(0f, 1f)
             sway = 9f * sin(t * 0.85f) * still
-            nod = 2.2f * sin(t * 0.6f + 1f) * still
+            nod = 2.2f * sin(t * 0.6f + (if (disc) 1f else 0f)) * still
             if (chosen) spot?.let { it.yaw = yaw(); it.pitch = pitch() }
             if (still == 0f) break
         }
@@ -1119,7 +1201,7 @@ internal fun MediaCover(
             .graphicsLayer { alpha = if (launch) 0f else 1f },
     ) {
         // El reflejo del disco no gira con él, y se desplaza un poco al mecerse.
-        Solid(def, game, accent, size, loader, video, thick = lean != 0f && !disc, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean }, pitch = pitch, turn = yaw)
+        Solid(def, game, accent, size, loader, video, thick = lean != 0f && !disc, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean }, pitch = pitch, glow = { lean }, turn = yaw)
     }
 }
 
@@ -1130,7 +1212,10 @@ internal fun MediaCover(
 @Composable
 internal fun Solid(
     def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, thick: Boolean,
-    roll: () -> Float = { 0f }, glint: () -> Float = { 0f }, pitch: () -> Float = { 0f }, turn: () -> Float,
+    roll: () -> Float = { 0f }, glint: () -> Float = { 0f }, pitch: () -> Float = { 0f },
+    /** Cuánta luz lleva encima, de 0 a 1: se apaga a la vez que el cartucho se endereza, para que no se oscurezca de golpe al dejar de ser el elegido. */
+    glow: () -> Float = { 1f },
+    turn: () -> Float,
 ) {
     // El cartucho dibujado por código tiene contorno: con él se le hace el dorso y se le da luz.
     val cart = if (game.media == null) cartridge(def, game) else null
@@ -1150,10 +1235,14 @@ internal fun Solid(
     // Canto, dorso y lo que sobresale se pintan una sola vez en imágenes: al mecerse solo se mueven.
     val density = LocalDensity.current
     val px = with(density) { size.roundToPx() }
-    val baked = if (thick && cart != null) remember(cart, px) { baked(cart, px, density) } else null
+    // Se pintan fuera del hilo de la interfaz (en una consola modesta son décimas de segundo): hasta
+    // que están, el cartucho sigue plano.
+    val baked = produceState(if (thick && cart != null) bakedAlready(cart, px) else null, cart, px, thick) {
+        value = if (!thick || cart == null) null else bakedAlready(cart, px) ?: withContext(Dispatchers.Default) { baked(cart, px, density) }
+    }.value
     fun Modifier.image(img: ImageBitmap) = size(size).drawBehind { drawImage(img) }
     Box {
-        if (thick) {
+        if (thick && (cart == null || baked != null)) {
             if (baked != null) {
                 // Con el canto del frente redondeado, la pared recta acaba antes y siguen rebanadas cada vez menores.
                 val curve = cart!!.round / cart.deep
@@ -1171,7 +1260,7 @@ internal fun Solid(
             Box(
                 Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.then(
                     // La cara plana no llega al borde cuando los cantos son redondos.
-                    if (thick && cart?.bevel != null) Modifier.drawWithCache {
+                    if (baked != null && cart?.bevel != null) Modifier.drawWithCache {
                         var flat: Path? = null
                         onDrawWithContent {
                             val edge = flat ?: cart.outline(cart.inset(body(cart), 0f)).also { flat = it }
@@ -1182,7 +1271,7 @@ internal fun Solid(
             ) {
                 MediaBody(def, game, accent, size, loader, video) { roll() - glint() }
             }
-            if (baked != null) Sheen(baked.front ?: baked.wall, size, turn)
+            if (baked != null) Sheen(baked.front ?: baked.wall, size, glow, turn)
         }
         // Lo que sobresale del frente: rebanadas algo menores cada vez.
         if (baked != null && cart != null) {
@@ -1200,8 +1289,11 @@ private class Baked(val wall: ImageBitmap, val lifts: List<ImageBitmap>, val bac
 
 private val BAKED = LinkedHashMap<Pair<Cartridge, Int>, Baked>()
 
+/** Las piezas de ese cartucho, si ya están pintadas. */
+private fun bakedAlready(cart: Cartridge, px: Int): Baked? = synchronized(BAKED) { BAKED[cart to px] }
+
 private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
-    BAKED[cart to px]?.let { return it }
+    bakedAlready(cart, px)?.let { return it }
     fun bake(draw: DrawScope.() -> Unit): ImageBitmap {
         val img = ImageBitmap(px, px)
         CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat()), draw)
@@ -1215,8 +1307,10 @@ private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
         rims = if (cart.bevel == null) emptyList() else (RIM - 1 downTo 1).map { step -> bake { rim(cart, step) } },
         front = if (cart.bevel == null) null else bake { drawPath(cart.outline(cart.inset(body(cart), 0f)), Color.White) },
     )
-    if (BAKED.size >= 3) BAKED.remove(BAKED.keys.first())
-    BAKED[cart to px] = made
+    synchronized(BAKED) {
+        if (BAKED.size >= 3) BAKED.remove(BAKED.keys.first())
+        BAKED[cart to px] = made
+    }
     return made
 }
 
@@ -1225,8 +1319,8 @@ private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
  * cruza. Son rectángulos que se mueven, recortados con la silueta ya pintada ([mask]).
  */
 @Composable
-private fun Sheen(mask: ImageBitmap, size: Dp, turn: () -> Float) {
-    Box(Modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+private fun Sheen(mask: ImageBitmap, size: Dp, glow: () -> Float, turn: () -> Float) {
+    Box(Modifier.size(size).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = glow() }) {
         Box(
             Modifier.matchParentSize()
                 .graphicsLayer { alpha = (1f - abs(cos(Math.toRadians(turn().toDouble()))).toFloat()) * 0.6f }
@@ -1374,6 +1468,11 @@ private val Plain = Color(0xFF555A63)
 /** El soporte del sistema es un disco suelto, que gira al abrir el juego; los demás encajan como un cartucho. */
 fun spins(def: SystemDef): Boolean = DISCS[def.id]?.shell == false
 
+/** Carcasas ya pintadas, por cartucho, tamaño y color de acento: las últimas usadas. Solo se tocan al componer. */
+private val FACES = object : LinkedHashMap<Triple<Cartridge, Int, Int>, ImageBitmap>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Triple<Cartridge, Int, Int>, ImageBitmap>?) = size > 10
+}
+
 /** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
 fun launchMillis(def: SystemDef, game: Game): Long =
     if (game.media == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600
@@ -1395,17 +1494,28 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
     val h = if (cart.aspect >= 1f) box / cart.aspect else box
     val left = (size - w) / 2
     val top = (size - h) / 2
-    Box(Modifier.size(size)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())
-            val path = cart.outline(b)
-            plastic(path, cart.color, b)
-            finish(cart, path, b)
-            clipPath(path) { cart.details(this, b, accent) }
-            well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f)
+    // La carcasa es igual en todos los juegos con el mismo cartucho: se pinta una vez en una imagen y
+    // cada juego que entra en pantalla solo la copia, en vez de volver a dibujar plástico, relieves y purpurina.
+    val density = LocalDensity.current
+    val px = with(density) { size.roundToPx() }
+    val face = remember(cart, px, accent) {
+        FACES.getOrPut(Triple(cart, px, accent.toArgb())) {
+            ImageBitmap(px, px).also { img ->
+                CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
+                    val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())
+                    val path = cart.outline(b)
+                    plastic(path, cart.color, b)
+                    finish(cart, path, b)
+                    clipPath(path) { cart.details(this, b, accent) }
+                    well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f)
+                }
+            }
         }
+    }
+    Box(Modifier.size(size)) {
+        Canvas(Modifier.fillMaxSize()) { drawImage(face) }
         Art(
-            game, accent, loader, crop = cropsMedia(def), video = video,
+            game, accent, loader, crop = cropsMedia(def), video = video, cover = labelOf(def, game),
             modifier = Modifier
                 .offset(left + w * cart.label.left, top + h * cart.label.top)
                 .size(w * cart.label.width, h * cart.label.height)
@@ -1518,13 +1628,12 @@ private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: I
  * que una caja vertical no se recorte en una etiqueta apaisada; en los discos llena el círculo.
  */
 @Composable
-private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, modifier: Modifier, video: Clip? = null) {
+private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, modifier: Modifier, video: Clip? = null, cover: java.io.File? = game.cover) {
     Box(modifier.background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.35f), lerp(accent, Color.Black, 0.8f)))), contentAlignment = Alignment.Center) {
-        val cover = game.cover
         if (cover == null) {
             BasicText(
                 game.title, modifier = Modifier.padding(8.dp),
-                style = text(15, FontWeight.Bold, align = TextAlign.Center), maxLines = 4, overflow = TextOverflow.Ellipsis,
+                style = text(15, FontWeight.Bold, Color.White, TextAlign.Center), maxLines = 4, overflow = TextOverflow.Ellipsis,
             )
         } else Label(cover, game, loader, crop)
         // El vídeo ocupa el sitio de la carátula, sobre fondo negro si no lo llena.

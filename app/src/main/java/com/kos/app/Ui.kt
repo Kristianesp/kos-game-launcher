@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -79,9 +80,24 @@ import coil.memory.MemoryCache
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-internal val Ink = Color(0xFF0E1014)
-internal val Paper = Color(0xFFEDEBE6)
-internal val Muted = Color(0xFF9A9DA6)
+/** Tema del lanzador: el oscuro de siempre, uno claro y uno de negro puro para pantallas OLED. */
+enum class Theme(private val text: S, val ink: Color, val paper: Color, val muted: Color, val panel: Color, val track: Color, val tint: Float) {
+    Dark(S.THEME_DARK, Color(0xFF0E1014), Color(0xFFEDEBE6), Color(0xFF9A9DA6), Color(0xFF1B1D24), Color(0xFF2A2D36), 0.42f),
+    Light(S.THEME_LIGHT, Color(0xFFECEBE7), Color(0xFF1A1C21), Color(0xFF5E626C), Color(0xFFE2E1DC), Color(0xFFCBCAC4), 0.34f),
+    Oled(S.THEME_OLED, Color.Black, Color(0xFFEDEBE6), Color(0xFF9A9DA6), Color.Black, Color(0xFF1A1B1F), 0f);
+
+    val label: String get() = text.s
+}
+
+/** El tema elegido. Los colores de abajo lo leen: al cambiarlo se repinta todo. */
+internal var skin by mutableStateOf(Theme.Dark)
+
+/** Fondo, texto, texto apagado, paneles y carriles vacíos, según el tema. */
+internal val Ink: Color get() = skin.ink
+internal val Paper: Color get() = skin.paper
+internal val Muted: Color get() = skin.muted
+internal val Panel: Color get() = skin.panel
+internal val Groove: Color get() = skin.track
 private val Display = FontFamily.SansSerif
 
 internal fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Paper, align: TextAlign = TextAlign.Start) =
@@ -144,6 +160,7 @@ private fun Screens(ui: UiState) {
             Iris(ui.launching, wait.coerceAtLeast(0L))
         }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
+        if (ui.cartOpen) CartPanel(ui, accent)
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
@@ -163,9 +180,10 @@ internal fun backdrop(def: SystemDef?): Modifier {
     val touch by animateColorAsState(look?.second?.copy(alpha = 0.50f) ?: Color.Transparent, tween(280), label = "touch")
     return Modifier
         .background(Ink)
-        .background(Brush.verticalGradient(listOf(lerp(Ink, top, 0.42f), Ink)))
+        // El tema dice cuánto tiñe el color del sistema: nada en OLED, que es negro puro.
+        .background(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
         .drawBehind {
-            if (touch.alpha > 0f) {
+            if (touch.alpha > 0f && skin.tint > 0f) {
                 val corner = Offset(size.width, size.height)
                 drawRect(Brush.radialGradient(listOf(touch, Color.Transparent), center = corner, radius = size.minDimension * 0.8f))
             }
@@ -194,7 +212,7 @@ private fun BoxScope.Toast(message: String) {
             .padding(top = 72.dp, start = 24.dp, end = 24.dp)
             .zIndex(1f)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF2A2D36))
+            .background(Groove)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         style = text(15, align = TextAlign.Center),
     )
@@ -272,7 +290,7 @@ private fun Carousel(
                                 transformOrigin = TransformOrigin(if (distance < 0f) 1f else 0f, 0.5f)
                                 rotationY = 90f * distance.coerceIn(-1f, 1f)
                                 cameraDistance = 14f * density
-                                alpha = if (abs(distance) < 1f) 1f - 0.55f * near else 0f
+                                alpha = if (abs(distance) < 1f) 1f else 0f
                             } else if (flow) {
                                 // Carátulas en perspectiva: la central de frente y las vecinas giradas hacia ella.
                                 translationX = distance * step + FLOW_GAP * step * distance.coerceIn(-1f, 1f)
@@ -284,13 +302,11 @@ private fun Carousel(
                                 val scale = (1f - 0.18f * near - far) * (1f + (zoom - 1f) * (1f - near))
                                 scaleX = scale
                                 scaleY = scale
-                                alpha = (1.15f - 0.25f * abs(distance)).coerceIn(0f, 1f)
                             } else {
                                 if (vertical) translationY = distance * step else translationX = distance * step
                                 val scale = (1f - shrink * near) * (1f + (zoom - 1f) * (1f - near))
                                 scaleX = scale
                                 scaleY = scale
-                                alpha = (1f - 0.22f * abs(distance)).coerceIn(0f, 1f)
                             }
                         },
                 ) {
@@ -466,12 +482,18 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.GAME_SCREEN.s to Dual.label(context, def),
         S.VIDEOS.s to if (!Dual.videos) S.VIDEOS_OFF.s else if (Dual.videoDelay == 0) S.VIDEOS_NOW.s else S.VIDEOS_AFTER.s(Dual.videoDelay),
         S.FETCH_COVERS.s to S.FETCH_COVERS_GO.s(def.name),
+        // De la 17 a la 20 son las del cuadro del cartucho ([CartPanel]): aquí solo guardan el sitio.
+        "" to "", "" to "", "" to "", "" to "",
+        S.REFLECTION.s to if (Reflections) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
+        "" to "",
+        S.THEME.s to skin.label,
     )
     val help = listOf(
         S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
         S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
+        S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
     )
-    val panel = Color(0xFF1B1D24)
+    val panel = Panel
     // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.
     Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
     Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 780.dp).fillMaxWidth().padding(horizontal = 30.dp).padding(top = 24.dp)) {
@@ -539,6 +561,57 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     }
 }
 
+/**
+ * Cuadro del cartucho de un juego (Y mantenida en la lista): su color, acabado y etiqueta, con el
+ * cartucho al lado para ver cada cambio al momento.
+ */
+@Composable
+private fun CartPanel(ui: UiState, accent: Color) {
+    val (system, game) = ui.cartGame() ?: return
+    val custom = Customs[customKey(system.def, game)]
+    val rows = listOf(
+        Triple(S.SHELL_COLOR, custom?.color?.label ?: S.AUTOMATIC.s, S.HELP_SHELL_COLOR),
+        Triple(S.SHELL_FINISH, custom?.finish?.label ?: S.AUTOMATIC.s, S.HELP_SHELL_FINISH),
+        Triple(S.SHELL_LABEL, labelName(custom?.label), S.HELP_SHELL_LABEL),
+        Triple(S.SHELL_PICK, S.SHELL_PICK_GO.s, S.HELP_SHELL_PICK),
+        Triple(S.SHELL_RESET, S.SHELL_RESET_GO.s, S.HELP_SHELL_RESET),
+    )
+    val at = CART_ROWS.indexOf(ui.cartRow).coerceAtLeast(0)
+    val panel = Panel
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(18.dp).widthIn(max = 760.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))).padding(20.dp),
+        ) {
+            BasicText(
+                "${S.TAB_CART.s.uppercase()}  ·  ${game.title.uppercase()}",
+                style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) { Cover(game, accent, 220.dp, media = system.def, tilt = true) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    rows.forEachIndexed { index, (name, value, _) ->
+                        val selected = index == at
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) lerp(panel, accent, 0.45f) else Color.Transparent)
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                        ) {
+                            BasicText(name.s, style = text(12, FontWeight.Bold, if (selected) Paper else Muted), maxLines = 1)
+                            BasicText(if (selected) "‹  $value  ›" else value, style = text(16, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            BasicText(rows[at].third.s, modifier = Modifier.fillMaxWidth().height(38.dp), style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Hints(S.HINTS_SETTINGS.s)
+        }
+    }
+}
+
 @Composable
 private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val games = ui.games(system)
@@ -551,6 +624,9 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         if (!Dual.available) return@let all
         val up = Dual.screenOf(system.def, other = false) == 0
         all.substringBefore("     ") + (if (up) " ▲" else " ▼") + "  ·  " + S.HOLD.s + (if (up) " ▼" else " ▲") + "     " + all.substringAfter("     ")
+    }.let { all ->
+        // Con cartucho que retocar, la leyenda dice que Y mantenida abre su cuadro.
+        if (ui.cartGame() == null) all else all.substringBefore("     SELECT") + "  ·  " + S.HOLD.s + " " + S.TAB_CART.s + "     SELECT" + all.substringAfter("     SELECT")
     }
     val media = system.def.takeIf { ui.covers == Covers.Media }
     // Con escaparate en la otra pantalla, el vídeo sale allí; con una sola, aquí, en la carátula elegida.
@@ -646,11 +722,12 @@ internal fun Cover(
                 model = game.cover, imageLoader = loader, contentDescription = game.title,
                 contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter, modifier = Modifier.size(size),
             )
-            // Reflejo: la misma imagen boca abajo, fundida con el fondo. Sin capas fuera de pantalla.
-            Box(
-                Modifier.size(width = size, height = size * 0.3f).clipToBounds().drawWithContent {
+            // Reflejo: la misma imagen boca abajo, que se desvanece en su propia capa.
+            // Sin él queda su hueco, para que la carátula no cambie de sitio.
+            if (!Reflections) Spacer(Modifier.size(width = size, height = size * 0.3f)) else Box(
+                Modifier.size(width = size, height = size * 0.3f).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clipToBounds().drawWithContent {
                     drawContent()
-                    drawRect(Brush.verticalGradient(listOf(Ink.copy(alpha = 0.62f), Ink)))
+                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Transparent)), blendMode = BlendMode.DstIn)
                 },
             ) {
                 AsyncImage(
@@ -681,7 +758,7 @@ internal fun Cover(
                     .padding(14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(game.title, style = text(17, FontWeight.Bold, align = TextAlign.Center), maxLines = 6, overflow = TextOverflow.Ellipsis)
+                BasicText(game.title, style = text(17, FontWeight.Bold, Color.White, TextAlign.Center), maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -759,7 +836,7 @@ private fun BoxScope.EqPanel(music: MusicPlayer, accent: Color) {
             .align(Alignment.Center)
             .width(480.dp)
             .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF1B1D24))
+            .background(Panel)
             .padding(horizontal = 26.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -775,7 +852,7 @@ private fun BoxScope.EqPanel(music: MusicPlayer, accent: Color) {
                     Modifier
                         .width(66.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) lerp(Color(0xFF1B1D24), accent, 0.45f) else Color.Transparent)
+                        .background(if (selected) lerp(Panel, accent, 0.45f) else Color.Transparent)
                         .padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -788,7 +865,7 @@ private fun BoxScope.EqPanel(music: MusicPlayer, accent: Color) {
                         val y = middle - gain / EQ_MAX.toFloat() * (middle - knob)
                         val cap = androidx.compose.ui.graphics.StrokeCap.Round
                         fun at(y: Float) = androidx.compose.ui.geometry.Offset(cx, y)
-                        drawLine(Color(0xFF2A2D36), at(knob), at(size.height - knob), 5.dp.toPx(), cap)
+                        drawLine(Groove, at(knob), at(size.height - knob), 5.dp.toPx(), cap)
                         drawLine(bright, at(middle), at(y), 5.dp.toPx(), cap)
                         drawLine(Muted.copy(alpha = 0.6f), androidx.compose.ui.geometry.Offset(0f, middle), androidx.compose.ui.geometry.Offset(size.width, middle), 1.dp.toPx())
                         drawCircle(if (selected) Paper else bright, knob, at(y))
@@ -848,7 +925,7 @@ private fun TrackRow(track: Track, selected: Boolean, current: Boolean, playing:
             .fillMaxWidth()
             .height(44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) lerp(Color(0xFF1B1D24), accent, 0.5f) else Color(0xFF1B1D24))
+            .background(if (selected) lerp(Panel, accent, 0.5f) else Panel)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -870,7 +947,7 @@ private fun Progress(music: MusicPlayer, accent: Color) {
             delay(500)
         } while (music.playing)
     }
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF2A2D36))) {
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Groove)) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f).background(lerp(accent, Color.White, 0.35f)))
     }
     Spacer(Modifier.height(5.dp))

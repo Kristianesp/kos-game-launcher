@@ -26,14 +26,16 @@ import kotlinx.coroutines.withContext
 /** Filas del panel: emulador (8), filtro (0) y encuadre (1) son del sistema; el resto, generales. */
 /** [def]: el sistema abierto; si usa cartucho se ofrece recortar su carátula y, si es apaisado, ponerlo de pie. */
 /** Los generales van en tres secciones ([page]), que se cambian con L1 y R1: aspecto, juego y K'Os. */
+/** El cartucho de un juego (17 a 20) va aparte, en su propio cuadro: se abre manteniendo Y en la lista de juegos. */
 const val SETTINGS_PAGES = 3
+val CART_ROWS = listOf(17, 18, 19, 22, 20)
 
 /** Segundos de espera que se pueden elegir para el vídeo de un juego. */
 val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 
 fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
     if (general) when (page) {
-        0 -> listOf(2, 3, 4, 7)
+        0 -> listOf(23, 2, 3, 21, 4, 7)
         1 -> listOfNotNull(6, 15, 10, 13.takeIf { Dual.available })
         else -> listOf(5, 16, 9)
     }
@@ -99,6 +101,13 @@ class UiState {
     var settingsRow by mutableStateOf(0)
     var settingsPage by mutableStateOf(0)
 
+    /** Cuadro del cartucho del juego elegido, abierto, y su fila. */
+    var cartOpen by mutableStateOf(false)
+    var cartRow by mutableStateOf(17)
+
+    /** Imágenes del juego que pueden ir en la etiqueta de su cartucho, buscadas al abrir el cuadro. */
+    var labels by mutableStateOf<List<java.io.File>>(emptyList())
+
     /** El panel muestra los ajustes generales (START) o solo los del sistema seleccionado (Y). */
     var settingsGeneral by mutableStateOf(true)
 
@@ -116,6 +125,18 @@ class UiState {
     fun indexOf(system: GameSystem): Int = (gameIndex[system.def.id] ?: 0).coerceIn(0, system.games.lastIndex)
     fun key(system: GameSystem, game: Game): String = "${system.def.id}/${game.file.name}"
     fun isFavorite(system: GameSystem, game: Game): Boolean = key(system, game) in favorites
+
+    /**
+     * Juego del cuadro del cartucho: el elegido en la lista, si su sistema tiene cartucho dibujado
+     * y no hay imagen real de su soporte. Sin él, el cuadro no se abre.
+     */
+    fun cartGame(): Pair<GameSystem, Game>? {
+        if (screen != Screen.Games) return null
+        val system = current ?: return null
+        if (!hasCartridge(system.def)) return null
+        val game = games(system).getOrNull(indexOf(system)) ?: return null
+        return if (game.media == null) system to game else null
+    }
 
     /** Juegos del sistema en el orden elegido. Se calcula una vez y se reutiliza hasta [reorder]. */
     fun games(system: GameSystem): List<Game> {
@@ -146,6 +167,27 @@ class MainActivity : ComponentActivity() {
     /** Núcleo y momento del último juego abierto en RetroArch, para avisar si se cierra al instante. */
     private var launchedCore: String? = null
     private var launchedAt = 0L
+
+    /** Juego para el que se está eligiendo una imagen de etiqueta. */
+    private var labelFor: Pair<GameSystem, Game>? = null
+
+    /** Imagen elegida a mano para la etiqueta: se copia a su carpeta y queda puesta en ese juego. */
+    private val pickLabel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val (system, game) = labelFor ?: return@registerForActivityResult
+        labelFor = null
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(contentResolver.getType(uri)).orEmpty().lowercase()
+                    contentResolver.openInputStream(uri)!!.use { saveLabel(applicationContext, system.def, game, it, ext) }
+                }.getOrNull()
+            }
+            if (saved == null) { ui.message = S.LABEL_FAILED.s; return@launch }
+            setCustom(system.def, game, (Customs[customKey(system.def, game)] ?: Custom()).copy(label = saved))
+            if (ui.cartGame()?.second == game) ui.labels = withContext(Dispatchers.IO) { labelImages(applicationContext, system.def, game) }
+        }
+    }
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val waiting = pending
@@ -179,6 +221,8 @@ class MainActivity : ComponentActivity() {
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
+        Reflections = prefs.getBoolean("reflections", true)
+        skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
         checkUpdate(silent = true)
@@ -190,6 +234,7 @@ class MainActivity : ComponentActivity() {
         for (def in SYSTEMS) if (prefs.contains("crop_${def.id}")) MediaCrop[def.id] = prefs.getBoolean("crop_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("upright_${def.id}")) MediaUpright[def.id] = prefs.getBoolean("upright_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("game_screen_${def.id}")) Dual.gameScreen[def.id] = prefs.getInt("game_screen_${def.id}", 0)
+        for ((key, value) in prefs.all) if (key.startsWith("shell_") && value is String) Customs[key.removePrefix("shell_")] = Custom.decode(value)
         Dual.mode = prefs.getInt("dual", 1)
         Dual.videos = prefs.getBoolean("videos", true)
         Dual.videoDelay = prefs.getInt("video_delay", 2)
@@ -358,6 +403,14 @@ class MainActivity : ComponentActivity() {
     /** A está pulsada sobre un juego y aún no se sabe si es pulsación corta o mantenida. */
     private var armed = false
 
+    /** Y está pulsada y aún no se sabe si es un toque (cambiar de vista) o se mantiene (cuadro del cartucho). */
+    private var viewArmed = false
+
+    private fun nextView() {
+        ui.view = ViewMode.entries[(ui.view.ordinal + 1) % ViewMode.entries.size]
+        prefs.edit().putInt("view", ui.view.ordinal).apply()
+    }
+
     private fun rescan() {
         ui.loading = true
         lifecycleScope.launch {
@@ -395,6 +448,11 @@ class MainActivity : ComponentActivity() {
             if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { play(it, ui.games(it)[ui.indexOf(it)], other = false) }
             return true
         }
+        if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_Y && viewArmed) {
+            viewArmed = false
+            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) nextView()
+            return true
+        }
         // El botón atrás en la pantalla principal sigue el comportamiento normal de Android.
         return if (code == KeyEvent.KEYCODE_BACK) null else true
     }
@@ -424,6 +482,21 @@ class MainActivity : ComponentActivity() {
         if (ui.launching) return true
         if (ui.viewer != null) {
             if (repeat == 0 && (code in CONFIRM || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BACK)) ui.viewer = null
+            return true
+        }
+        if (ui.cartOpen) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) - 1).coerceAtLeast(0)]
+                KeyEvent.KEYCODE_DPAD_DOWN -> ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) + 1).coerceAtMost(CART_ROWS.lastIndex)]
+                KeyEvent.KEYCODE_DPAD_LEFT -> changeCart(-1)
+                KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> when {
+                    // «Imagen propia» abre el selector de archivos de Android, una vez por pulsación.
+                    ui.cartRow == 22 -> if (repeat == 0) ui.cartGame()?.let { labelFor = it; runCatching { pickLabel.launch(arrayOf("image/*")) } }
+                    code == KeyEvent.KEYCODE_DPAD_RIGHT || repeat == 0 -> changeCart(1)
+                }
+                // Y solo cierra con una pulsación nueva: la que lo abrió sigue mantenida.
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.cartOpen = false
+            }
             return true
         }
         if (ui.settingsOpen) {
@@ -481,9 +554,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) view(ui.games(system)[ui.indexOf(system)])
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
-                    ui.view = ViewMode.entries[(ui.view.ordinal + 1) % ViewMode.entries.size]
-                    prefs.edit().putInt("view", ui.view.ordinal).apply()
+                // Con cartucho que retocar, Y cambia la vista al soltarla: mantenida abre el cuadro del cartucho.
+                KeyEvent.KEYCODE_BUTTON_Y -> when {
+                    ui.cartGame() == null -> if (repeat == 0) nextView()
+                    repeat == 0 -> viewArmed = true
+                    viewArmed -> {
+                        viewArmed = false
+                        openCart()
+                    }
                 }
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) toggleFavorite(system)
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
@@ -586,6 +664,31 @@ class MainActivity : ComponentActivity() {
         ui.settingsOpen = true
     }
 
+    /** Abre el cuadro del cartucho del juego elegido. */
+    private fun openCart() {
+        val (system, game) = ui.cartGame() ?: return
+        ui.cartRow = CART_ROWS.first()
+        ui.cartOpen = true
+        // Las imágenes que puede llevar la etiqueta se buscan una vez, al abrir, y fuera del hilo de la interfaz.
+        ui.labels = emptyList()
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) { labelImages(applicationContext, system.def, game) }
+            if (ui.cartGame()?.second == game) ui.labels = found
+        }
+    }
+
+    /** Guarda lo elegido a mano para el cartucho de un juego; sin nada elegido, lo olvida. */
+    private fun setCustom(def: SystemDef, game: Game, custom: Custom) {
+        val key = customKey(def, game)
+        if (custom == Custom()) {
+            Customs.remove(key)
+            prefs.edit().remove("shell_$key").apply()
+        } else {
+            Customs[key] = custom
+            prefs.edit().putString("shell_$key", custom.encode()).apply()
+        }
+    }
+
     /** Busca una versión nueva en GitHub. En silencio (al arrancar, una vez al día) solo avisa si la hay. */
     private fun checkUpdate(silent: Boolean) {
         if (ui.updating) return
@@ -621,6 +724,22 @@ class MainActivity : ComponentActivity() {
             ui.updateStatus = ""
             if (failed) ui.message = S.UPDATE_FAILED.s
         }
+    }
+
+    /** Cambia la fila elegida del cuadro del cartucho; se ve al momento en el cartucho. */
+    private fun changeCart(delta: Int) {
+        val (system, game) = ui.cartGame() ?: return
+        val custom = Customs[customKey(system.def, game)] ?: Custom()
+        setCustom(
+            system.def, game,
+            when (ui.cartRow) {
+                17 -> custom.copy(color = step(listOf<ShellColor?>(null) + ShellColor.entries, custom.color, delta))
+                18 -> custom.copy(finish = step(listOf<Finish?>(null) + Finish.entries, custom.finish, delta))
+                19 -> custom.copy(label = step(listOf<java.io.File?>(null) + ui.labels, custom.label, delta))
+                22 -> return
+                else -> Custom()
+            },
+        )
     }
 
     private fun changeSetting(system: GameSystem, delta: Int) {
@@ -698,6 +817,14 @@ class MainActivity : ComponentActivity() {
                 Emulators.chosen[def.id] = choice.label
                 prefs.edit().putString("emu_${def.id}", choice.label).apply()
                 if (!installed(applicationContext, choice)) ui.message = S.EMULATOR_MISSING.s(choice.label.substringBefore(" · "))
+            }
+            23 -> {
+                skin = step(Theme.entries, skin, delta)
+                prefs.edit().putInt("theme", skin.ordinal).apply()
+            }
+            21 -> {
+                Reflections = !Reflections
+                prefs.edit().putBoolean("reflections", Reflections).apply()
             }
             7 -> {
                 ui.legend = !ui.legend

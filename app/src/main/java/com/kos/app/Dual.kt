@@ -392,7 +392,7 @@ fun Viewer(ui: UiState, display: Int) {
 }
 
 /** Lo que tarda el escaparate en cambiar de cartucho cuando la selección se queda quieta. */
-private const val SETTLE_MILLIS = 140L
+internal const val SETTLE_MILLIS = 140L
 
 /** Escaparate: el juego elegido con su cartucho o disco en grande, o el sistema si aún no se ha entrado. */
 @Composable

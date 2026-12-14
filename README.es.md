@@ -48,15 +48,19 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 | --- | --- |
 | ![Reproductor de música](docs/musica-2.png) | ![Ecualizador](docs/ecualizador.png) |
 
+![Temas oscuro, claro y OLED](docs/temas.png)
+
+![Cuadro del cartucho: color, acabado y etiqueta de un juego, con el cambio a la vista](docs/cuadro-cartucho.png)
+
 ### Dos consolas, dos configuraciones
 
 K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arriba y el escaparate abajo) y en una **Retroid Pocket Classic** (una pantalla).
 
 **AYN Thor**
 
-| Game Boy Color | Super Nintendo | PlayStation 2 | Naomi |
-| --- | --- | --- | --- |
-| ![Cajas de Game Boy Color arriba y el cartucho de Pokémon Cristal abajo](docs/thor-gbc.png) | ![Cajas de Super Nintendo arriba y su cartucho abajo](docs/thor-snes.png) | ![Cajas de PlayStation 2 arriba y el disco abajo](docs/thor-ps2.png) | ![Cajas de Naomi arriba y su cartucho abajo](docs/thor-arcade.png) |
+| Game Boy Color | Super Nintendo | PlayStation 2 |
+| --- | --- | --- |
+| ![Cajas de Game Boy Color arriba y el cartucho de Pokémon Cristal abajo](docs/thor-gbc.png) | ![Cajas de Super Nintendo arriba y su cartucho abajo](docs/thor-snes.png) | ![Cajas de PlayStation 2 arriba y el disco abajo](docs/thor-ps2.png) |
 
 **Retroid Pocket Classic**
 
@@ -92,8 +96,10 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
-- **Colores de carcasa por juego.** Los cartuchos que se vendieron en un color especial salen de ese color: Pokémon Rojo, Azul, Amarillo, Oro, Plata y Cristal, Donkey Kong Land, los Pokémon de Game Boy Advance, Famicom Mini, los Zelda dorados y varias decenas más, reconocidos por el nombre del archivo y su región, también en francés, alemán e italiano. Los tonos están sacados de fotos de los originales, y el plástico tiene su acabado: Oro y Plata llevan purpurina, Cristal es azul translúcido con purpurina y los Pokémon de Game Boy Advance son translúcidos. En Game Boy Color el resto lo dice la cabecera de la ROM: carcasa transparente si el juego solo va en la Color y negra si también va en la Game Boy clásica; si la ROM está comprimida y no se puede leer, se decide por el nombre. Los acabados se dibujan una vez por cartucho, así que no restan fluidez.
-- **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula.
+- **Colores de carcasa por juego.** Los cartuchos que se vendieron en un color especial salen de ese color: Pokémon Rojo, Azul, Amarillo, Oro, Plata y Cristal, Donkey Kong Land, los Pokémon de Game Boy Advance, Famicom Mini, los Zelda dorados y varias decenas más, reconocidos por el nombre del archivo y su región, también en francés, alemán e italiano. Los tonos están sacados de fotos de los originales, y el plástico tiene su acabado: Oro y Plata llevan purpurina, Cristal es azul translúcido con purpurina y los Pokémon de Game Boy Advance son translúcidos. En Game Boy Color el resto lo dice la cabecera de la ROM: carcasa transparente si el juego solo va en la Color y negra si también va en la Game Boy clásica; si la ROM está comprimida y no se puede leer, se decide por el nombre. Los acabados se dibujan una vez por cartucho, así que no restan fluidez. El cartucho base de Game Boy es el gris neutro del original y el de Game Boy Color, antracita.
+- **Cartucho a tu gusto.** Manteniendo **Y** en la lista de juegos se abre un cuadro con el cartucho del juego elegido y sus opciones: color de la carcasa (16 colores), acabado (liso, purpurina, translúcido o las dos cosas) y etiqueta. La etiqueta puede ser la carátula, otra imagen del juego de tu colección o cualquier imagen de la consola (**Imagen propia**), que se copia a `ES-DE/downloaded_media/<sistema>/labels/` y queda guardada; también puedes dejar ahí tus propias imágenes con el nombre de la ROM. Cada cambio se ve al momento, y **Restablecer** vuelve a lo automático.
+- **Temas.** Oscuro, claro y OLED (negro puro), en **Ajustes › Aspecto › Tema**.
+- **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
 - **Animación de entrada** que tapa la pantalla mientras se carga la biblioteca. Al despertar la consola, la pantalla se deshace en baldosas igual, sin el logo; con dos pantallas, las dos a la vez.
 - **Atajos dentro del juego**: salir al lanzador, guardar y cargar estado, y un menú sobre los emuladores independientes.
 - **Actualizaciones desde la propia app.** K'Os mira en GitHub si hay una versión nueva y la instala desde ajustes.

@@ -11,6 +11,11 @@ import kotlin.math.abs
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +32,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
+import coil.compose.AsyncImagePainter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -139,8 +148,14 @@ private fun mainColor(file: java.io.File): Color {
 /** Rebanadas con las que se hace el lomo. */
 private const val CARTON_EDGE = 8
 
+/** Franjas en que se pinta el reflejo de una caja, cada una más tenue que la de encima. */
+private const val MIRROR_BANDS = 14
+
 /** En el carrusel en perspectiva, lo que está girada cada carátula: la caja gira sus propias caras. */
 internal val LocalFlowAngle = compositionLocalOf<(() -> Float)?> { null }
+
+/** Reflejo en el suelo de las carátulas y cajas del carrusel en perspectiva: se puede quitar en consolas justas de potencia. */
+internal var Reflections by mutableStateOf(true)
 
 /**
  * La carátula del juego como su caja de cartón, con grosor: el lomo y los cantos son rebanadas de
@@ -189,6 +204,9 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
         translationY = z * depth * (sin(nod) * cos(rad)).toFloat()
         alpha = if (shown(cos(rad).toFloat())) 1f else 0f
     }
+    // Hacia qué lado enseña el lomo: solo cambia al cruzar de frente, así que leerlo al dibujar no repinta en cada fotograma.
+    val turned by remember(flow) { derivedStateOf { ((flow?.invoke() ?: 0f) + hand.value).let { if (it > 0.5f) 1 else if (it < -0.5f) -1 else 0 } } }
+    val mirror = with(LocalDensity.current) { size.toPx() } * 0.3f
     // En perspectiva la caja va arriba y el reflejo debajo; suelta, centrada en su hueco.
     fun BoxScope.place(): Modifier = if (flow != null) Modifier.align(Alignment.TopCenter).offset(y = size - h) else Modifier.align(Alignment.Center)
     Box(
@@ -212,9 +230,25 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
                 Box(
                     place().face(-0.5f + n.toFloat() / CARTON_EDGE).size(w, h).drawBehind {
                         val band = depth / CARTON_EDGE * 0.8f
-                        drawRect(near)
+                        // Solo se pinta el marco: el centro lo tapan siempre la cara o el dorso, y rellenarlo
+                        // en cada rebanada de cada caja era lo que más le costaba a la GPU.
+                        val strip = depth / CARTON_EDGE * 2f
+                        drawRect(near, size = Size(strip, this.size.height))
+                        drawRect(near, Offset(this.size.width - strip, 0f), Size(strip, this.size.height))
+                        if (pitch != 0f) {
+                            drawRect(near, Offset(strip, 0f), Size(this.size.width - strip * 2, strip))
+                            drawRect(near, Offset(strip, this.size.height - strip), Size(this.size.width - strip * 2, strip))
+                        }
                         drawRect(Brush.horizontalGradient(listOf(far, near), 0f, band), size = Size(band, this.size.height))
                         drawRect(Brush.horizontalGradient(listOf(near, far), this.size.width - band, this.size.width), Offset(this.size.width - band, 0f), Size(band, this.size.height))
+                        // El lomo también se refleja en el suelo, por el lado que se ve: sin él, al reflejo le faltaba el canto.
+                        if (flow != null && Reflections && turned != 0) {
+                            val wide = depth / CARTON_EDGE
+                            drawRect(
+                                Brush.verticalGradient(listOf(near.copy(alpha = 0.38f), near.copy(alpha = 0f)), this.size.height, this.size.height + mirror),
+                                Offset(if (turned > 0) 0f else this.size.width - wide, this.size.height), Size(wide, mirror),
+                            )
+                        }
                     },
                 )
             }
@@ -249,20 +283,28 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
         ) {
             Swap(video, if (w < h) w else h) { Image(painter, game.title, contentScale = ContentScale.FillBounds, modifier = Modifier.requiredSize(w, h)) }
         }
-        if (flow != null) {
-            // Reflejo: la misma carátula boca abajo, fundida con el fondo.
+        if (flow != null && Reflections) {
+            // Reflejo: la misma carátula boca abajo, que se desvanece hacia el suelo. Se pinta en franjas,
+            // cada una algo más tenue: sin capa aparte (que en cada caja costaba fluidez) ni taparla con
+            // el color del fondo (que dejaba una losa oscura bajo las cajas).
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = size).face(0.5f, up = false) { it >= 0f }
-                    .size(w, size * 0.3f).clipToBounds().drawWithContent {
-                        drawContent()
-                        drawRect(Brush.verticalGradient(listOf(Ink.copy(alpha = 0.62f), Ink)))
+                    .size(w, size * 0.3f).drawBehind {
+                        // La imagen ya cargada, tal cual: pedirle transparencia al pintor de Coil le hace anotar
+                        // un estado en pleno dibujo, y eso obligaba a repintar sin parar.
+                        val loaded = (painter.state as? AsyncImagePainter.State.Success)?.result?.drawable
+                        val image = (loaded as? android.graphics.drawable.BitmapDrawable)?.bitmap?.asImageBitmap() ?: return@drawBehind
+                        val tall = h.toPx()
+                        val whole = IntSize(this.size.width.roundToInt(), tall.roundToInt())
+                        val step = this.size.height / MIRROR_BANDS
+                        for (n in 0 until MIRROR_BANDS) {
+                            withTransform({
+                                clipRect(0f, n * step, this.size.width, (n + 1) * step)
+                                scale(1f, -1f, Offset(0f, tall / 2))
+                            }) { drawImage(image, dstSize = whole, alpha = 0.38f * (1f - (n + 0.5f) / MIRROR_BANDS)) }
+                        }
                     },
-            ) {
-                Image(
-                    painter, null, contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.wrapContentHeight(Alignment.Top, unbounded = true).size(w, h).graphicsLayer { scaleY = -1f },
-                )
-            }
+            )
         }
     }
 }
