@@ -5,6 +5,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.geometry.isSpecified
+import kotlin.math.abs
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,10 +50,49 @@ import kotlinx.coroutines.launch
 /** Caja de cartón de los juegos de un sistema: ancho / alto de la cara y grosor, en fracción del lado mayor. */
 private class Carton(val aspect: Float, val deep: Float)
 
-// Game Boy y Game Boy Color (edición occidental): 127 × 127 mm de cara y 22 de lomo.
-private val GAME_BOY_BOX = Carton(aspect = 1f, deep = 0.173f)
+// Medidas de la caja occidental de cada sistema, en milímetros (ancho × alto × lomo).
+private fun carton(wide: Float, tall: Float, deep: Float) = Carton(wide / tall, deep / maxOf(wide, tall))
 
-private val CARTONS = mapOf("gb" to GAME_BOY_BOX, "gbc" to GAME_BOY_BOX)
+// Cartón cuadrado de las portátiles de Nintendo.
+private val GAME_BOY_BOX = carton(127f, 127f, 22f)
+
+// Caja de DVD: GameCube, Wii y PlayStation 2.
+private val DVD_BOX = carton(135f, 190f, 15f)
+
+// Caja de CD.
+private val JEWEL_BOX = carton(142f, 125f, 10f)
+
+// Recreativas: no tuvieron caja; una de cartón del tamaño de las de consola.
+private val ARCADE_BOX = carton(135f, 185f, 22f)
+
+private val CARTONS = mapOf(
+    "gb" to GAME_BOY_BOX, "gbc" to GAME_BOY_BOX, "gba" to GAME_BOY_BOX,
+    "nes" to carton(127f, 178f, 22f),
+    // Super Nintendo y Nintendo 64: cartón apaisado.
+    "snes" to carton(178f, 127f, 25f), "n64" to carton(178f, 127f, 30f),
+    "nds" to carton(137f, 125f, 15f),
+    "gc" to DVD_BOX, "wii" to DVD_BOX, "ps2" to DVD_BOX,
+    // Estuches de plástico de Sega.
+    "mastersystem" to carton(125f, 180f, 24f), "megadrive" to carton(130f, 180f, 28f),
+    "gamegear" to carton(125f, 180f, 22f), "sega32x" to carton(130f, 180f, 25f),
+    "dreamcast" to JEWEL_BOX, "psx" to JEWEL_BOX, "tg16" to JEWEL_BOX,
+    "psp" to carton(100f, 170f, 14f),
+    "ngpc" to carton(105f, 125f, 20f), "neogeo" to carton(190f, 254f, 38f),
+    // Sin caja de tienda: una genérica, para que no se queden planos junto a los demás.
+    "arcade" to ARCADE_BOX, "cps" to ARCADE_BOX, "cps1" to ARCADE_BOX, "cps2" to ARCADE_BOX, "cps3" to ARCADE_BOX,
+    "naomi" to ARCADE_BOX, "naomi2" to ARCADE_BOX, "atomiswave" to ARCADE_BOX,
+    "pico8" to carton(127f, 127f, 15f),
+)
+
+/** Las cajas apaisadas se hacen más anchas que el hueco, para que no queden pequeñas junto a las demás. */
+private const val WIDE_ASPECT = 1.2f
+private const val WIDE_FLOW = 1.15f
+
+/** Lo que hay que separar las carátulas de ese sistema en el carrusel en perspectiva, respecto a lo normal. */
+fun cartonSpread(def: SystemDef): Float = if ((CARTONS[def.id]?.aspect ?: 1f) > WIDE_ASPECT) WIDE_FLOW else 1f
+
+/** Cuánto puede apartarse la proporción de una carátula de la de la caja antes de dejar de estirarla. */
+private const val CARTON_FIT = 0.2f
 
 /** Hay caja modelada para ese sistema. */
 fun hasCarton(def: SystemDef): Boolean = def.id in CARTONS
@@ -124,9 +166,14 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
             hand.snapTo(0f)
         }
     }
-    val side = if (flow != null) size else size * 0.86f
-    val w = if (carton.aspect >= 1f) side else side * carton.aspect
-    val h = if (carton.aspect >= 1f) side / carton.aspect else side
+    // La cara tiene la proporción de la caja del sistema y la carátula se ajusta a ella. Si la imagen es
+    // de otra forma (otra región, una carátula apaisada), manda la suya: estirarla la deformaría.
+    val real = painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }?.let { it.width / it.height }
+    val aspect = if (real != null && abs(real / carton.aspect - 1f) > CARTON_FIT) real else carton.aspect
+    val wide = aspect > WIDE_ASPECT
+    val side = if (flow != null) size * (if (wide) WIDE_FLOW else 1f) else size * (if (wide) 0.94f else 0.86f)
+    val w = if (aspect >= 1f) side else side * aspect
+    val h = if (aspect >= 1f) side / aspect else side
     val depth = with(LocalDensity.current) { side.toPx() } * carton.deep
     val pitch = if (flow != null) 0f else CARTON_PITCH
     // Apoyada en el suelo gira sobre su base, que es donde empieza el reflejo: [up] dice si es la caja o el reflejo.
@@ -146,7 +193,7 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
     fun BoxScope.place(): Modifier = if (flow != null) Modifier.align(Alignment.TopCenter).offset(y = size - h) else Modifier.align(Alignment.Center)
     Box(
         // En perspectiva baja un poco: con el reflejo debajo quedaba pegada arriba.
-        Modifier.offset(y = if (flow != null) size * 0.12f else 0.dp).size(size, if (flow != null) size * 1.3f else size).pointerInput(tilt) {
+        Modifier.offset(y = if (flow != null) size * 0.12f else 0.dp).size(if (w > size) w else size, if (flow != null) size * 1.3f else size).pointerInput(tilt) {
             if (!tilt) return@pointerInput
             detectHorizontalDragGestures(onDragEnd = settle, onDragCancel = settle) { change, by ->
                 change.consume()
@@ -200,7 +247,7 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
             },
             contentAlignment = Alignment.Center,
         ) {
-            Swap(video, w) { Image(painter, game.title, contentScale = ContentScale.FillBounds, modifier = Modifier.size(w, h)) }
+            Swap(video, if (w < h) w else h) { Image(painter, game.title, contentScale = ContentScale.FillBounds, modifier = Modifier.requiredSize(w, h)) }
         }
         if (flow != null) {
             // Reflejo: la misma carátula boca abajo, fundida con el fondo.

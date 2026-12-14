@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -120,9 +122,11 @@ private class Cartridge(
      * fracción del lado más largo. El dorso queda plano, con la arista viva.
      */
     val bevel: Rect? = null,
+    /** Acabado del plástico de la carcasa. */
+    val finish: Finish = Finish.Plain,
 ) {
     /** El mismo cartucho con la carcasa de otro color. */
-    fun dyed(color: Color) = Cartridge(aspect, color, label, radius, outline, details, title, crop, mark, deep, raised, rise, back, bevel)
+    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, crop, mark, deep, raised, rise, back, bevel, finish)
 
     /** Radio mayor de los cantos redondeados. */
     val round: Float get() = bevel?.let { maxOf(it.left, it.top, it.right, it.bottom) } ?: 0f
@@ -133,6 +137,50 @@ private class Cartridge(
         val long = maxOf(b.width, b.height)
         fun side(r: Float) = if (r <= 0f || t >= r) 0f else (r - kotlin.math.sqrt(2f * r * t - t * t)) * long
         return Rect(b.left + side(v.left), b.top + side(v.top), b.right - side(v.right), b.bottom - side(v.bottom))
+    }
+}
+
+/** Acabado del plástico: liso, con purpurina, translúcido o las dos cosas. */
+private enum class Finish(val glitter: Boolean, val clear: Boolean) {
+    Plain(false, false), Glitter(true, false), Clear(false, true), ClearGlitter(true, true)
+}
+
+/** Puntos de la purpurina: de cada cuatro números, los dos primeros son su posición en el cuerpo. Siempre los mismos. */
+private val SPECKS: FloatArray = java.util.Random(7).let { dice -> FloatArray(3200 * 4) { dice.nextFloat() } }
+
+/**
+ * Lo que el acabado añade al plástico liso de [path]. Translúcido: el grosor de la pared junto al
+ * borde y más brillo; sin sombras de lo de dentro, que sobre el rótulo y la etiqueta parecían manchas. Con purpurina: motas claras y oscuras repartidas por la carcasa.
+ */
+private fun DrawScope.finish(cart: Cartridge, path: Path, b: Rect) {
+    val finish = cart.finish
+    if (finish == Finish.Plain) return
+    clipPath(path) {
+        if (finish.clear) {
+            // La pared se ve de canto junto al borde: más clara y, por dentro, una línea de sombra.
+            drawPath(path, Color.White.copy(alpha = 0.30f), style = Stroke(b.width * 0.030f))
+            drawPath(path, lerp(cart.color, Color.Black, 0.5f).copy(alpha = 0.55f), style = Stroke(b.width * 0.008f))
+            drawRect(
+                Brush.linearGradient(
+                    0f to Color.White.copy(alpha = 0.22f), 0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.12f),
+                    start = b.topLeft, end = b.bottomRight,
+                ),
+                b.topLeft, b.size,
+            )
+        }
+        if (finish.glitter) {
+            // Cuatro tandas de puntos (dos claras y dos oscuras), cada una en una sola orden de dibujo.
+            val unit = minOf(b.width, b.height)
+            for (kind in 0 until 4) {
+                val dots = ArrayList<Offset>(SPECKS.size / 16)
+                for (n in kind until SPECKS.size / 4 step 4) dots += Offset(b.left + b.width * SPECKS[n * 4], b.top + b.height * SPECKS[n * 4 + 1])
+                drawPoints(
+                    dots, PointMode.Points,
+                    when (kind) { 0 -> Color.White.copy(alpha = 0.42f); 1 -> Color.White.copy(alpha = 0.22f); 2 -> Color.Black.copy(alpha = 0.22f); else -> Color.Black.copy(alpha = 0.12f) },
+                    strokeWidth = unit * (if (kind % 2 == 0) 0.0048f else 0.0068f), cap = StrokeCap.Round,
+                )
+            }
+        }
     }
 }
 
@@ -806,7 +854,7 @@ private val TURNED = HashMap<String, Cartridge>()
  * Cartuchos que salieron con la carcasa de otro color: sistemas, palabras del nombre del archivo
  * (en minúsculas y sin acentos) y color. [without] descarta ediciones que salieron con la corriente.
  */
-private class Shell(val systems: Set<String>, words: String, val color: Color, without: String? = null) {
+private class Shell(val systems: Set<String>, words: String, val color: Color, without: String? = null, val finish: Finish = Finish.Plain) {
     val words = Regex("\\b($words)\\b")
     val without = without?.let { Regex("\\b($it)\\b") }
 }
@@ -821,35 +869,35 @@ private val YELLOW_SHELL = Color(0xFFE2C024)
 // El orden importa: gana la primera regla que encaja.
 private val SHELLS = listOf(
     // Game Boy: en Japón los tres Pokémon salieron en gris.
-    Shell(GB_IDS, "pokemon.*(red|roj[ao])", Color(0xFFC0272D), without = "japan"),
-    Shell(GB_IDS, "pokemon.*(blue|azul)", Color(0xFF2A4FA5), without = "japan"),
-    Shell(GB_IDS, "pokemon.*(yellow|amarill[ao])", Color(0xFFE3BE1E), without = "japan"),
-    Shell(GB_IDS, "donkey kong land", YELLOW_SHELL),
+    Shell(GB_IDS, "pokemon.*(red|roj[ao]|rouge|rote|rossa)", Color(0xFFCE161B), without = "japan"),
+    Shell(GB_IDS, "pokemon.*(blue|azul|bleue?|blaue|blu)", Color(0xFF2748C6), without = "japan"),
+    Shell(GB_IDS, "pokemon.*(yellow|amarill[ao]|jaune|gelbe|gialla)", Color(0xFFE3BE1E), without = "japan"),
+    Shell(GB_IDS, "donkey kong land", Color(0xFFEBAA44)),
     Shell(GB_IDS, "game de hakken.*tamagotchi 2", YELLOW_SHELL),
     Shell(GB_IDS, "game de hakken.*osucchi", Color(0xFF8CC8E8)),
     Shell(GB_IDS, "game de hakken.*tamagotchi", WHITE_SHELL),
     Shell(GB_IDS, "purikura pocket", WHITE_SHELL),
     Shell(GB_IDS, "daikaijuu? monogatari.*miracle of the zone", BLACK_SHELL),
     // Game Boy Color: Oro y Plata eran de dos colores en Japón; se usa el del frente.
-    Shell(GB_IDS, "pokemon.*(gold|oro)", Color(0xFF2B3A67), without = "usa|europe|spain|france|germany|italy|world"),
-    Shell(GB_IDS, "pokemon.*(silver|plata)", Color(0xFF4A4C52), without = "usa|europe|spain|france|germany|italy|world"),
-    Shell(GB_IDS, "pokemon.*(gold|oro)", Color(0xFFC6A032)),
-    Shell(GB_IDS, "pokemon.*(silver|plata)", Color(0xFFB7BBC0)),
-    Shell(GB_IDS, "pokemon.*(crystal|cristal)", Color(0xFF7FB4D6)),
-    Shell(GB_IDS, "kirby.*tilt|koro koro kirby", Color(0xFFE98BB0)),
-    Shell(GB_IDS, "command master", Color(0xFF2FA7A0)),
-    Shell(GB_IDS, "mobile golf|mobile trainer", Color(0xFF4C7FD0)),
+    Shell(GB_IDS, "pokemon.*(gold|oro|or|goldene)", Color(0xFF2B3A67), without = "usa|europe|spain|france|germany|italy|world"),
+    Shell(GB_IDS, "pokemon.*(silver|plata|argent|silberne|argento)", Color(0xFF4A4C52), without = "usa|europe|spain|france|germany|italy|world"),
+    Shell(GB_IDS, "pokemon.*(gold|oro|or|goldene)", Color(0xFFA9853B), finish = Finish.Glitter),
+    Shell(GB_IDS, "pokemon.*(silver|plata|argent|silberne|argento)", Color(0xFFA3A09E), finish = Finish.Glitter),
+    Shell(GB_IDS, "pokemon.*(crystal|cristal|kristall|cristallo)", Color(0xFF55A3C6), finish = Finish.ClearGlitter),
+    Shell(GB_IDS, "kirby.*tilt|koro koro kirby", Color(0xFFE98BB0), finish = Finish.Clear),
+    Shell(GB_IDS, "command master", Color(0xFF2FA7A0), finish = Finish.Clear),
+    Shell(GB_IDS, "mobile golf|mobile trainer", Color(0xFF4C7FD0), finish = Finish.Clear),
     Shell(GB_IDS, "pocket family gb ?2", Color(0xFF4E9A4B)),
     // Game Boy Advance.
-    Shell(GBA_ID, "pokemon.*(fire ?red|rojo fuego)", Color(0xFFD9502B)),
-    Shell(GBA_ID, "pokemon.*(leaf ?green|verde hoja)", Color(0xFF55A83F)),
-    Shell(GBA_ID, "pokemon.*(ruby|rubi)", Color(0xFFB3152F)),
-    Shell(GBA_ID, "pokemon.*(sapphire|zafiro)", Color(0xFF2350B0)),
-    Shell(GBA_ID, "pokemon.*(emerald|esmeralda)", Color(0xFF1F9C58)),
+    Shell(GBA_ID, "pokemon.*(fire ?red|rojo fuego|rouge feu|feuerrot|rosso fuoco)", Color(0xFFD53A1E), finish = Finish.Clear),
+    Shell(GBA_ID, "pokemon.*(leaf ?green|verde hoja|vert feuille|blattgrun|verde foglia)", Color(0xFF4FAF3A), finish = Finish.Clear),
+    Shell(GBA_ID, "pokemon.*(ruby|rubis?|rubin|rubino)", Color(0xFFC0241F), finish = Finish.Clear),
+    Shell(GBA_ID, "pokemon.*(sapphire|zafiro|saphir|zaffiro)", Color(0xFF2B3FB5), finish = Finish.Clear),
+    Shell(GBA_ID, "pokemon.*(emerald|esmeralda|emeraude|smaragd|smeraldo)", Color(0xFF109A3A), finish = Finish.Clear),
     Shell(GBA_ID, "rockman exe 4.*red sun", Color(0xFFC62828)),
     Shell(GBA_ID, "rockman exe 4.*blue moon", Color(0xFF2350B0)),
     Shell(GBA_ID, "rockman exe 5.*colonel", Color(0xFF2FA7A0)),
-    Shell(GBA_ID, "boktai|bokura no taiyou", CLEAR_SHELL),
+    Shell(GBA_ID, "boktai|bokura no taiyou", CLEAR_SHELL, finish = Finish.Clear),
     Shell(GBA_ID, "yoshi.*(universal gravitation|topsy|banyuu inryoku)", Color(0xFF5DB04A)),
     Shell(GBA_ID, "drill dozer|screw breaker", Color(0xFF7A5A3C)),
     Shell(GBA_ID, "mawaru made in wario", WHITE_SHELL),
@@ -865,13 +913,19 @@ private val SHELLS = listOf(
     Shell(setOf("n64"), "donkey kong 64", YELLOW_SHELL),
 )
 
+/** Región entre paréntesis, como la escriben las colecciones No-Intro. */
+private val NO_INTRO = Regex("\\((usa|europe|japan|world|spain|france|germany|italy|australia|korea)")
+
 private val DYED = HashMap<String, Cartridge>()
 
 /** Color de carcasa de cada juego por su nombre, por ruta; null es la corriente de su sistema. */
-private val NAMED = HashMap<String, Color?>()
+private val NAMED = HashMap<String, Dye?>()
 
 /** Color de carcasa leído de la cabecera de la ROM, por ruta. */
-private val READ = mutableStateMapOf<String, Color>()
+private val READ = mutableStateMapOf<String, Dye>()
+
+/** Color y acabado de una carcasa. */
+private class Dye(val color: Color, val finish: Finish)
 private val shellReads = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
 
 /**
@@ -879,14 +933,21 @@ private val shellReads = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Di
  * por nombre; en Game Boy Color, si no, por la cabecera de la ROM, que se lee aparte: hasta
  * entonces sale la corriente.
  */
-private fun shell(id: String, game: Game): Color? {
+private fun shell(id: String, game: Game): Dye? {
     val key = game.file.path
     READ[key]?.let { return it }
     if (key in NAMED) return NAMED[key]
     val plain = java.text.Normalizer.normalize(game.file.name.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-    val named = SHELLS.firstOrNull { id in it.systems && it.words.containsMatchIn(plain) && it.without?.containsMatchIn(plain) != true }?.color
+    val named = SHELLS.firstOrNull { id in it.systems && it.words.containsMatchIn(plain) && it.without?.containsMatchIn(plain) != true }?.let { Dye(it.color, it.finish) }
+        // Game Boy Color sin regla propia: las colecciones No-Intro marcan «GB Compatible» los juegos que
+        // también van en la clásica (cartucho negro); los demás, con su región entre paréntesis, son solo
+        // de Color (transparente). Sirve para los comprimidos en 7z, cuya cabecera no se lee.
+        ?: if (id != "gbc") null
+        else if ("gb compatible" in plain) Dye(BLACK_SHELL, Finish.Plain)
+        else if (NO_INTRO.containsMatchIn(plain)) Dye(CLEAR_SHELL, Finish.Clear)
+        else null
     NAMED[key] = named
-    if (named == null && id == "gbc") shellReads.launch { gbcShell(game.file)?.let { READ[key] = it } }
+    if (id == "gbc" && SHELLS.none { id in it.systems && it.words.containsMatchIn(plain) }) shellReads.launch { gbcShell(game.file)?.let { READ[key] = it } }
     return named
 }
 
@@ -905,7 +966,7 @@ private fun fill(from: java.io.InputStream, into: ByteArray): Int {
  * La cabecera de una ROM de Game Boy dice en 0x143 si el juego es solo de Game Boy Color (salía en
  * cartucho transparente) o también va en la clásica (negro). Se lee suelta o dentro de un zip.
  */
-private fun gbcShell(file: java.io.File): Color? = try {
+private fun gbcShell(file: java.io.File): Dye? = try {
     val head = ByteArray(0x144)
     val got = if (file.extension.equals("zip", true)) {
         java.util.zip.ZipFile(file).use { zip ->
@@ -916,8 +977,8 @@ private fun gbcShell(file: java.io.File): Color? = try {
         file.inputStream().use { fill(it, head) }
     } else 0
     if (got < head.size) null else when (head[0x143].toInt() and 0xFF) {
-        0xC0 -> CLEAR_SHELL
-        0x80 -> BLACK_SHELL
+        0xC0 -> Dye(CLEAR_SHELL, Finish.Clear)
+        0x80 -> Dye(BLACK_SHELL, Finish.Plain)
         else -> null
     }
 } catch (e: Exception) {
@@ -929,8 +990,8 @@ private fun cartridge(def: SystemDef, game: Game): Cartridge? {
     val flat = CARTRIDGES[def.id] ?: return null
     val up = standsUpright(def)
     val base = if (up) TURNED.getOrPut(def.id) { flat.turned() } else flat
-    val color = shell(def.id, game) ?: return base
-    return DYED.getOrPut("${def.id}/$up/${color.toArgb()}") { base.dyed(color) }
+    val dye = shell(def.id, game) ?: return base
+    return DYED.getOrPut("${def.id}/$up/${dye.color.toArgb()}/${dye.finish}") { base.dyed(dye.color, dye.finish) }
 }
 
 /** El mismo cartucho girado un cuarto de vuelta, con la luz y la etiqueta derechas. */
@@ -1281,6 +1342,7 @@ private fun DrawScope.back(cart: Cartridge) {
         val b = body(cart)
         val path = cart.outline(b)
         plastic(path, lerp(cart.color, Color.Black, 0.16f), b)
+        finish(cart, path, b)
         val own = cart.back
         if (own != null) clipPath(path) { own(b) } else clipPath(path) {
             well(b.part(0.10f, 0.26f, 0.90f, 0.80f), b.width * 0.03f)
@@ -1314,7 +1376,7 @@ fun spins(def: SystemDef): Boolean = DISCS[def.id]?.shell == false
 
 /** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
 fun launchMillis(def: SystemDef, game: Game): Long =
-    if (game.media == null && !hasMedia(def)) 170 else if (spins(def)) 2300 else 1600
+    if (game.media == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600
 
 @Composable
 internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float = { 0f }) {
@@ -1338,6 +1400,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
             val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())
             val path = cart.outline(b)
             plastic(path, cart.color, b)
+            finish(cart, path, b)
             clipPath(path) { cart.details(this, b, accent) }
             well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f)
         }

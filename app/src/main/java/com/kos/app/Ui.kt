@@ -134,10 +134,14 @@ private fun Screens(ui: UiState) {
         if (ui.screen != Screen.Music) ui.music.now?.let { NowPlaying(it, ui.music.playing) }
         // Al abrir un juego, su cartucho o disco entra en la ranura; con escaparate, lo hace allí.
         val system = ui.current
-        if (system != null && ui.screen == Screen.Games && ui.covers == Covers.Media && Dual.second == null) {
-            ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { it.media != null || hasMedia(system.def) }?.let {
-                Insert(system.def, it, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
-            }
+        val chosen = system?.takeIf { ui.screen == Screen.Games }?.let { ui.games(it).getOrNull(ui.indexOf(it)) }
+        if (system != null && chosen != null && ui.covers == Covers.Media && Dual.second == null && (chosen.media != null || hasMedia(system.def))) {
+            Insert(system.def, chosen, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
+        } else {
+            // Sin cartucho que entre aquí, la pantalla se cierra en círculo igual, para que el emulador no
+            // aparezca de golpe; con escaparate, cuando el cartucho de la otra pantalla ya ha caído.
+            val wait = if (Dual.second != null && system != null && chosen != null) launchMillis(system.def, chosen) - IRIS_MILLIS else 0L
+            Iris(ui.launching, wait.coerceAtLeast(0L))
         }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
         ui.message?.let { Toast(it) }
@@ -576,7 +580,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
             Carousel(
                 games.size, index, vertical = false,
-                spacing = if (cube) 320.dp else if (flow) 150.dp else 240.dp,
+                spacing = if (cube) 320.dp else if (flow) 150.dp * cartonSpread(system.def) else 240.dp,
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, flow = flow, zoom = zoom, selfTurn = flow && hasCarton(system.def),
             ) {

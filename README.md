@@ -28,9 +28,9 @@ you install it and open it like any other app.
 
 | Super Nintendo | Shell colours |
 | --- | --- |
-| ![Super Nintendo cartridge with rounded front edges](docs/soporte-snes.png) | ![Pokémon Gold in its golden cartridge](docs/cartucho-color.png) |
+| ![Super Nintendo cartridge with rounded front edges](docs/soporte-snes.png) | ![Pokémon Crystal in its translucent blue glitter cartridge](docs/cartucho-color-2.png) |
 
-![Game Boy Color boxes with depth in the 3D carousel](docs/cajas-3d.png)
+![Super Nintendo boxes with depth in the 3D carousel](docs/cajas-3d-2.png)
 
 | Discs | Mega Drive |
 | --- | --- |
@@ -47,6 +47,22 @@ you install it and open it like any other app.
 | Music player | Equalizer |
 | --- | --- |
 | ![Music player](docs/musica-2.png) | ![Equalizer](docs/ecualizador.png) |
+
+### Two handhelds, two setups
+
+Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top and the showcase below) and on a **Retroid Pocket Classic** (one screen).
+
+**AYN Thor**
+
+| Game Boy Color | Super Nintendo | PlayStation 2 | Naomi |
+| --- | --- | --- | --- |
+| ![Game Boy Color boxes on top and the Pokémon Crystal cartridge below](docs/thor-gbc.png) | ![Super Nintendo boxes on top and their cartridge below](docs/thor-snes.png) | ![PlayStation 2 boxes on top and the disc below](docs/thor-ps2.png) | ![Naomi boxes on top and their cartridge below](docs/thor-arcade.png) |
+
+**Retroid Pocket Classic**
+
+| Game Boy Color | Super Nintendo |
+| --- | --- |
+| ![Game Boy Color boxes on the Retroid Pocket Classic](docs/retroid-gbc.png) | ![Super Nintendo boxes on the Retroid Pocket Classic](docs/retroid-snes.png) |
 
 ### Dual-screen handhelds
 
@@ -82,12 +98,12 @@ The screenshots show the app with a personal collection; box art and console ima
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and each arcade board has its own colour.
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
-- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back.
+- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES and Super Nintendo are redrawn from photos of the real ones, each with its own back; the Super Nintendo one has its front edges rounded and a flat back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
-- **Shell colours per game.** Cartridges that were sold in a special colour come out in it: Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, Donkey Kong Land, the Game Boy Advance Pokémon games, Famicom Mini, the golden Zeldas and several dozen more, recognised by file name and region. On Game Boy Color the ROM header says the rest: clear shell for games that only run on the Color, black for those that also run on the original Game Boy.
-- **Game boxes with depth.** In the 3D carousel, Game Boy and Game Boy Color covers are cardboard boxes with their real proportions: the ones at the sides show their edge, tinted with the main colour of each cover. Other systems keep the flat cover for now.
+- **Shell colours per game.** Cartridges that were sold in a special colour come out in it: Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, Donkey Kong Land, the Game Boy Advance Pokémon games, Famicom Mini, the golden Zeldas and several dozen more, recognised by file name and region, in French, German and Italian too. The shades are taken from photos of the originals and the plastic has its finish: Gold and Silver carry glitter, Crystal is translucent blue with glitter and the Game Boy Advance Pokémon games are translucent. On Game Boy Color the ROM header says the rest: clear shell for games that only run on the Color, black for those that also run on the original Game Boy; when the ROM is compressed and cannot be read, the name decides. Finishes are drawn once per cartridge, so they cost no smoothness.
+- **Game boxes with depth.** In the 3D carousel, covers are boxes with the real proportions of each system: Game Boy, NES or Super Nintendo cardboard (landscape), DVD case, CD case, Mega Drive, Master System, Nintendo DS or PSP… and a box of their own for arcade boards (Arcade, CPS, Naomi, Atomiswave) and Pico-8, which never had one. The ones at the sides show their edge, tinted with the main colour of each cover, and get smaller the further away they are. When a cover does not have the shape of its system's box, the cover wins.
 - **Start-up animation** that covers the screen while the library loads. When the console wakes from sleep, the screen dissolves into tiles the same way, without the logo; with two screens, both do it together.
 - **In-game shortcuts**: quit to the launcher, save and load state, and a menu over standalone emulators.
 - **Updates from inside the app.** K'Os checks GitHub for a new release and installs it from settings.

@@ -48,6 +48,36 @@ private const val SPIN_UP = 900f
 /** Coge impulso hacia arriba antes de caer. */
 private val Plunge = CubicBezierEasing(0.5f, -0.3f, 0.9f, 0.6f)
 
+/** Lo que tarda la pantalla en cerrarse en círculo al abrir un juego. */
+internal const val IRIS_MILLIS = 300L
+
+/**
+ * La pantalla se cierra en círculo al abrir un juego ([launch]), tras [wait], y así queda hasta que
+ * se vuelve de él, cuando se abre igual. Para las vistas en las que no hay cartucho que entre.
+ */
+@Composable
+internal fun Iris(launch: Boolean, wait: Long = 0L) {
+    val iris = remember { Animatable(1f) }
+    LaunchedEffect(launch) {
+        if (!launch) {
+            if (iris.value < 1f) iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            return@LaunchedEffect
+        }
+        delay(wait)
+        iris.animateTo(0f, tween(IRIS_MILLIS.toInt(), easing = LinearOutSlowInEasing))
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val open = iris.value
+        if (open >= 1f) return@Canvas
+        val hole = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            addOval(Rect(Offset(size.width / 2, size.height / 2), hypot(size.width, size.height) / 2 * open))
+        }
+        drawPath(hole, Color.Black)
+    }
+}
+
 /**
  * Abrir un juego: lo demás se apaga, el cartucho sale de donde estaba ([spot]), da una vuelta y cae
  * en la ranura que asoma abajo; el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra

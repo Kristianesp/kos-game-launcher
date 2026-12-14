@@ -530,7 +530,7 @@ class MainActivity : ComponentActivity() {
                 delay(250)
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
-            delay(if (ui.covers == Covers.Media || Dual.second != null) launchMillis(system.def, game) else 170)
+            delay(if (ui.covers == Covers.Media || Dual.second != null) launchMillis(system.def, game) else IRIS_MILLIS + 30)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
             Session.resume = false
             when (val result = launchGame(this@MainActivity, system.def, game)) {
