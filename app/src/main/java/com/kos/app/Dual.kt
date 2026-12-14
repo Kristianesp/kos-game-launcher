@@ -15,6 +15,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
@@ -249,7 +253,16 @@ fun Rested(display: Int, content: @Composable () -> Unit) {
         level = 2
     }
     val dark by animateFloatAsState(if (level == 0) 0f else if (level == 1) 0.72f else 1f, tween(900), label = "rest")
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Si ningún servicio de accesibilidad puede leer la pantalla, la interfaz no publica su árbol: con uno
+    // cualquiera activo (el del menú en el juego, o el asistente que algunas consolas traen de fábrica, que
+    // solo miran qué app está delante), Compose lo recorría entero varias veces por segundo al pasar juegos.
+    val context = LocalContext.current
+    val reader = remember {
+        val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0 }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black).then(if (reader) Modifier else Modifier.clearAndSetSemantics { })) {
         if (dark < 1f) content()
         if (dark > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dark)))
         if (idle) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Dual.wake++ } })

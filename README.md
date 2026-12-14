@@ -10,7 +10,7 @@ K'Os is an Android app for handheld consoles: it sorts your games by system, dow
 covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
 you install it and open it like any other app.
 
-![System selector](docs/sistemas-5.png)
+![System selector](docs/sistemas-6.png)
 
 ## Screenshots
 
@@ -72,7 +72,7 @@ Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top
 
 | Systems and their console | Games and their cartridge with video | DS video split in two |
 | --- | --- | --- |
-| ![System list on top and the console below](docs/dual-sistemas.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-2.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
+| ![System list on top and the console below](docs/dual-sistemas-2.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-2.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
 
 ![Play settings: videos, in-game menu and second screen](docs/ajustes-juego.png)
 
@@ -99,7 +99,9 @@ The screenshots show the app with a personal collection; box art and console ima
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
-- **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and each arcade board has its own colour.
+- **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Look › Card background**) and show just the drawing. The logo of the selected system sits above the cards, with its game count below.
+
+  ![System cards without the background box](docs/tarjetas-sin-fondo.png)
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.

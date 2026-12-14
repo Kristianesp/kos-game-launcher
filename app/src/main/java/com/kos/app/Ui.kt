@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -327,26 +329,41 @@ private fun SystemsScreen(ui: UiState) {
         Spacer(Modifier.height(44.dp))
         // Franja reservada para la barra de estado: batería, hora, wifi y bluetooth.
         Spacer(Modifier.height(18.dp))
+        // El nombre arriba, pegado a las tarjetas, y la cuenta de juegos abajo. El nombre es el logo del
+        // sistema cuando lo hay y la tarjeta no lo enseña ya; si no, el texto.
+        val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo }
+        // Sin recuadro, el dibujo deja aire en su hueco: el nombre baja a buscarlo.
+        val loose = ui.cards.dark && !ui.cardBack
+        Box(Modifier.height(56.dp).offset(y = if (loose) 9.dp else 3.dp), contentAlignment = Alignment.Center) {
+            if (logo != null) SystemLogo(logo, system.def.name)
+            else BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
+        }
         Carousel(
             count = ui.systems.size,
             selected = ui.systemIndex,
             vertical = false,
             spacing = 250.dp,
             modifier = Modifier.fillMaxWidth().weight(1f),
-        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)]) }
-        BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
-        Spacer(Modifier.height(6.dp))
-        BasicText(S.GAMES_COUNT.s(system.games.size), style = text(15, color = Muted))
+        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack) }
+        BasicText(S.GAMES_COUNT.s(system.games.size), modifier = Modifier.offset(y = if (loose) (-16).dp else 0.dp), style = text(18, color = Muted))
         Spacer(Modifier.height(34.dp))
         Hints(S.HINTS_SYSTEMS.s, visible = ui.legend)
     }
 }
 
 @Composable
-private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?) {
+private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?, back: Boolean) {
     val color = Color(system.def.color)
     val context = LocalContext.current
     val shape = RoundedCornerShape(28.dp)
+    // Mandos y consolas pueden ir sueltos, sin recuadro: el dibujo solo, algo mayor, en el mismo hueco.
+    // El nombre ya lo dice el título de debajo. Los logos necesitan su fondo claro y lo conservan.
+    if (art != null && style.dark && !back) {
+        Box(Modifier.size(width = 270.dp, height = 320.dp), contentAlignment = Alignment.Center) {
+            SystemArt(art, system.def, style, Modifier.size(254.dp))
+        }
+        return
+    }
     if (art != null) {
         // Los logos están pensados para fondo claro: tarjeta clara con una franja del color del sistema.
         // Consolas y mandos van a color, unos claros y otros negros: un gris medio deja ver los dos.
@@ -383,6 +400,43 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?)
             style = text(12, FontWeight.Bold, Color.White.copy(alpha = 0.8f)).copy(letterSpacing = 1.5.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * El logo del sistema, suelto sobre el fondo. Están dibujados para fondo claro, con letras oscuras: en los
+ * temas oscuros llevan un filo blanco alrededor, la misma silueta pintada en blanco un poco hacia cada lado.
+ */
+@Composable
+private fun SystemLogo(art: java.io.File, name: String) {
+    val context = LocalContext.current
+    val request = remember(art) { coil.request.ImageRequest.Builder(context).data(art).transformations(Trim).allowHardware(false).build() }
+    val loader = imageLoader(context)
+    // Todos ocupan parecido: los alargados mandan por ancho y los de dos líneas (NES, SNES) crecen en alto.
+    var aspect by remember(art) { mutableStateOf(6.6f) }
+    var w = min(330f, 128f * kotlin.math.sqrt(aspect))
+    var h = w / aspect
+    if (h > 80f) {
+        h = 80f
+        w = h * aspect
+    }
+    // Todos centrados a la misma altura: los altos crecen por igual hacia arriba y hacia abajo.
+    Box(Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true).size(w.dp, h.dp), contentAlignment = Alignment.Center) {
+        if (skin != Theme.Light) AsyncImage(
+            model = request, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit,
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
+            modifier = Modifier.fillMaxSize().drawWithContent {
+                val rim = 1.5.dp.toPx()
+                for (turn in 0 until 8) {
+                    val at = turn * Math.PI / 4
+                    translate((kotlin.math.cos(at) * rim).toFloat(), (kotlin.math.sin(at) * rim).toFloat()) { this@drawWithContent.drawContent() }
+                }
+            },
+        )
+        AsyncImage(
+            model = request, imageLoader = loader, contentDescription = name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+            onSuccess = { state -> state.painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) aspect = it.width / it.height } },
         )
     }
 }
@@ -487,11 +541,13 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.REFLECTION.s to if (Reflections) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
         "" to "",
         S.THEME.s to skin.label,
+        S.CARD_BACK.s to if (ui.cardBack) S.CARD_BACK_ON.s else S.CARD_BACK_OFF.s,
     )
     val help = listOf(
         S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
         S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
         S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
+        S.HELP_CARD_BACK,
     )
     val panel = Panel
     // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.

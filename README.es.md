@@ -10,7 +10,7 @@ K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
-![Selector de sistemas](docs/sistemas-5.png)
+![Selector de sistemas](docs/sistemas-6.png)
 
 ## Capturas
 
@@ -72,7 +72,7 @@ K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arr
 
 | Sistemas y su consola | Juegos y su cartucho con vídeo | Vídeo de DS repartido |
 | --- | --- | --- |
-| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos-2.png) | ![Vídeo de Nintendo DS repartido entre las dos pantallas](docs/dual-ds.png) |
+| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas-2.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos-2.png) | ![Vídeo de Nintendo DS repartido entre las dos pantallas](docs/dual-ds.png) |
 
 ![Ajustes de juego: vídeos, menú en el juego y segunda pantalla](docs/ajustes-juego.png)
 
@@ -92,7 +92,9 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES y Super Nintendo están redibujados a partir de fotos de los reales, cada uno con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
-- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y cada placa de recreativa tiene su color.
+- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Aspecto › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y debajo, cuántos juegos tiene.
+
+  ![Tarjetas de sistema sin recuadro de fondo](docs/tarjetas-sin-fondo.png)
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.

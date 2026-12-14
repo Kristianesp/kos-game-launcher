@@ -35,7 +35,7 @@ val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 
 fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
     if (general) when (page) {
-        0 -> listOf(23, 2, 3, 21, 4, 7)
+        0 -> listOf(23, 2, 24, 3, 21, 4, 7)
         1 -> listOfNotNull(6, 15, 10, 13.takeIf { Dual.available })
         else -> listOf(5, 16, 9)
     }
@@ -79,6 +79,8 @@ class UiState {
     val filters = mutableStateMapOf<String, Filter>()
     val frames = mutableStateMapOf<String, Frame>()
     var cards by mutableStateOf(CardStyle.Logo)
+    /** El recuadro tras el dibujo en las tarjetas de mandos y consolas. */
+    var cardBack by mutableStateOf(true)
     var covers by mutableStateOf(Covers.Flat)
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
@@ -222,6 +224,7 @@ class MainActivity : ComponentActivity() {
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
         Reflections = prefs.getBoolean("reflections", true)
+        ui.cardBack = prefs.getBoolean("card_back", true)
         skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
@@ -822,6 +825,10 @@ class MainActivity : ComponentActivity() {
                 skin = step(Theme.entries, skin, delta)
                 prefs.edit().putInt("theme", skin.ordinal).apply()
             }
+            24 -> {
+                ui.cardBack = !ui.cardBack
+                prefs.edit().putBoolean("card_back", ui.cardBack).apply()
+            }
             21 -> {
                 Reflections = !Reflections
                 prefs.edit().putBoolean("reflections", Reflections).apply()
@@ -844,7 +851,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun fetchArt() {
         val wanted = ui.cards
-        val styles = (listOf(wanted) + if (Dual.available) listOf(CardStyle.Console, CardStyle.Controller) else emptyList())
+        // El logo hace falta siempre: es el nombre del sistema elegido, sobre las tarjetas.
+        val styles = (listOf(wanted, CardStyle.Logo) + if (Dual.available) listOf(CardStyle.Console, CardStyle.Controller) else emptyList())
             .distinct().filter { it != CardStyle.Text }
         val systems = ui.systems.map { it.def }
         val gate = kotlinx.coroutines.sync.Semaphore(4)

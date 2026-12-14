@@ -65,6 +65,9 @@ enum class S(private vararg val t: String) {
     THEME_DARK("Dark", "Oscuro", "Sombre", "Dunkel", "Scuro", "Escuro"),
     THEME_LIGHT("Light", "Claro", "Clair", "Hell", "Chiaro", "Claro"),
     THEME_OLED("OLED (pure black)", "OLED (negro puro)", "OLED (noir pur)", "OLED (reines Schwarz)", "OLED (nero puro)", "OLED (preto puro)"),
+    CARD_BACK("Card background", "Fondo de las tarjetas", "Fond des cartes", "Kartenhintergrund", "Sfondo delle schede", "Fundo dos cartões"),
+    CARD_BACK_ON("Shown", "Con fondo", "Avec fond", "Mit Hintergrund", "Con sfondo", "Com fundo"),
+    CARD_BACK_OFF("Hidden", "Sin fondo", "Sans fond", "Ohne Hintergrund", "Senza sfondo", "Sem fundo"),
     REFLECTION("Floor reflection", "Reflejo en el suelo", "Reflet au sol", "Bodenspiegelung", "Riflesso sul pavimento", "Reflexo no chão"),
     REFLECTION_ON("On", "Activado", "Activé", "An", "Attivo", "Ligado"),
     REFLECTION_OFF("Off", "Desactivado", "Désactivé", "Aus", "Disattivo", "Desligado"),
@@ -109,6 +112,11 @@ enum class S(private vararg val t: String) {
         "Colours of the whole launcher: dark, light or pure black for OLED screens.", "Colores de todo el lanzador: oscuro, claro o negro puro para pantallas OLED.",
         "Couleurs de tout le lanceur : sombre, clair ou noir pur pour les écrans OLED.", "Farben des ganzen Launchers: dunkel, hell oder reines Schwarz für OLED-Bildschirme.",
         "Colori di tutto il launcher: scuro, chiaro o nero puro per schermi OLED.", "Cores de todo o launcher: escuro, claro ou preto puro para ecrãs OLED.",
+    ),
+    HELP_CARD_BACK(
+        "The box behind each system on controller and console cards. Without it only the drawing shows; logo cards keep it.", "El recuadro tras cada sistema en las tarjetas de mandos y consolas. Sin él queda solo el dibujo; las de logos lo conservan.",
+        "Le cadre derrière chaque système sur les cartes manettes et consoles. Sans lui, seul le dessin reste ; les logos le gardent.", "Der Kasten hinter jedem System bei Controller- und Konsolenkarten. Ohne bleibt nur die Zeichnung; Logokarten behalten ihn.",
+        "Il riquadro dietro ogni sistema nelle schede di controller e console. Senza resta solo il disegno; i loghi lo mantengono.", "A caixa atrás de cada sistema nos cartões de comandos e consolas. Sem ela fica só o desenho; os logótipos mantêm-na.",
     ),
     HELP_REFLECTION(
         "The mirror image on the floor under covers and boxes in 3D. Hiding it draws less.", "La imagen reflejada en el suelo bajo las carátulas y cajas en 3D. Sin él se dibuja menos.",
