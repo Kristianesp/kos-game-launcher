@@ -213,7 +213,10 @@ Android solo deja que una app vea los botones mientras otra está delante a trav
 accesibilidad, y ese permiso lo tiene que dar cada persona a mano: ninguna app puede activárselo
 sola. Si has descargado K'Os, hazlo una vez:
 
-1. En K'Os abre **START → Menú en el juego**. Se abre la pantalla de accesibilidad de Android.
+![Aviso de K'Os para activar el menú en el juego](docs/aviso-menu.png)
+
+1. K'Os te lo ofrece la primera vez que lo abres (pulsa **A**); también está en **START → Menú en el
+   juego**. Se abre la pantalla de accesibilidad de Android.
 2. Activa **K'Os** en la lista y acepta el aviso.
 3. Si Android dice que el ajuste está restringido (Android 13 o superior con APK instalados a mano),
    abre la *Información de la aplicación* de K'Os, pulsa **⋮ → Permitir ajustes restringidos** y

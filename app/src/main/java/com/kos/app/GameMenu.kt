@@ -76,6 +76,9 @@ object Session {
     /** Se volvió al lanzador sin cerrar RetroArch, que puede seguir abierto detrás con su juego. */
     var suspended = false
 
+    /** Cuándo se abrió el juego, para distinguir lo que RetroArch haya escrito después. */
+    var startedAt = 0L
+
     var service: GameKeys? = null
 
     /** Imagen con la que está corriendo el juego, para saber qué ha cambiado en el menú. */
@@ -114,6 +117,17 @@ fun exitGame(context: Context, relaunch: Boolean = false) {
 }
 
 private val scope = MainScope()
+
+/**
+ * RetroArch cerró el juego por su cuenta (con su combinación de salir, sin el menú de K'Os): al
+ * hacerlo anota lo jugado en «playlists/logs», y esa nota es posterior a cuando se abrió. Si en
+ * cambio se le dejó detrás con el botón de inicio, no hay nota y sigue abierto.
+ */
+fun closedItself(): Boolean {
+    val name = (Session.game ?: return false).file.nameWithoutExtension + ".lrtl"
+    val logs = File(Environment.getExternalStorageDirectory(), "RetroArch/playlists/logs")
+    return logs.listFiles { file -> file.isDirectory }.orEmpty().any { File(it, name).lastModified() >= Session.startedAt - 2000 }
+}
 private val STATES get() = File(Environment.getExternalStorageDirectory(), "RetroArch/states")
 
 /** Dónde puede guardar RetroArch el estado del juego: en su carpeta de estados o en la del núcleo. */

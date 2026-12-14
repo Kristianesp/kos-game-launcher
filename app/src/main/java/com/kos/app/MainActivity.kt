@@ -105,6 +105,8 @@ class UiState {
 
     /** Cuadro del cartucho del juego elegido, abierto, y su fila. */
     var cartOpen by mutableStateOf(false)
+    /** Aviso para activar el menú en el juego: 1 la primera vez, 2 si Android lo ha desactivado. */
+    var askKeys by mutableStateOf(0)
     var cartRow by mutableStateOf(17)
 
     /** Imágenes del juego que pueden ir en la etiqueta de su cartucho, buscadas al abrir el cuadro. */
@@ -336,6 +338,29 @@ class MainActivity : ComponentActivity() {
         if (!access) ui.loading = false
         displaysChanged()
         returned(displayId)
+        askGameKeys()
+    }
+
+    /**
+     * El menú en el juego depende de un permiso que Android solo deja activar a mano en sus ajustes: se
+     * ofrece una vez al empezar, y otra si estaba activado y Android lo ha quitado (al forzar el cierre).
+     */
+    private fun askGameKeys() {
+        val was = prefs.getBoolean("in_game_on", false)
+        if (ui.gameKeys) {
+            ui.askKeys = 0
+            if (!was) prefs.edit().putBoolean("in_game_on", true).apply()
+        } else if (ui.hasAccess && !Session.inGame && (was || !prefs.getBoolean("in_game_asked", false))) {
+            ui.askKeys = if (was) 2 else 1
+        }
+    }
+
+    private fun answerGameKeys(accept: Boolean) {
+        ui.askKeys = 0
+        prefs.edit().putBoolean("in_game_asked", true).putBoolean("in_game_on", false).apply()
+        if (!accept) return
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** Abre o cierra la segunda ventana según las pantallas encendidas ahora. */
@@ -487,6 +512,11 @@ class MainActivity : ComponentActivity() {
             if (repeat == 0 && (code in CONFIRM || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BACK)) ui.viewer = null
             return true
         }
+        if (ui.askKeys != 0) {
+            if (repeat == 0 && code in CONFIRM) answerGameKeys(true)
+            if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK)) answerGameKeys(false)
+            return true
+        }
         if (ui.cartOpen) {
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) - 1).coerceAtLeast(0)]
@@ -580,6 +610,7 @@ class MainActivity : ComponentActivity() {
         Session.game = game
         Session.pkg = packageOf(applicationContext, def.active)
         Session.inGame = true
+        Session.startedAt = System.currentTimeMillis()
         Dual.playing = Dual.gameDisplay
     }
 
@@ -594,12 +625,18 @@ class MainActivity : ComponentActivity() {
         Session.relaunch = true
         showRetroArch(this)
         window.decorView.postDelayed({ quitRetroArch(applicationContext) }, REPLACE_MS)
+        // Por si no estaba abierto y lo que se ha traído es un RetroArch vacío: K'Os vuelve delante y sigue.
+        window.decorView.postDelayed({
+            if (Session.closing != null && !Session.launcherVisible) runCatching { startActivity(Dual.home(applicationContext)) }
+        }, REPLACE_MS + 2500)
     }
 
     /** La carátula crece un instante antes de abrir el emulador. */
     private fun play(system: GameSystem, game: Game, other: Boolean = Dual.other) {
         ui.launching = true
         Dual.other = other
+        // Si RetroArch se cerró él solo ya no está detrás: traerlo delante lo abriría vacío.
+        if (Session.suspended && closedItself()) Session.suspended = false
         val behind = Session.suspended && system.def.active is Launch.RetroArch
         // Desde Android 14 no se puede cerrar otra app tapada: hay que traer a RetroArch delante para cerrarlo.
         if (behind && android.os.Build.VERSION.SDK_INT >= 34) return replaceRetroArch(system.def, game)

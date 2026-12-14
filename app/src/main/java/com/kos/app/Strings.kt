@@ -306,6 +306,23 @@ enum class S(private vararg val t: String) {
     ),
     IN_GAME_MENU("In-game menu", "Menú en el juego", "Menu en jeu", "Spielmenü", "Menu di gioco", "Menu no jogo"),
     IN_GAME_ENABLE("Turn on…", "Activar…", "Activer…", "Aktivieren…", "Attiva…", "Ativar…"),
+    IN_GAME_ASK(
+        "The in-game menu (SELECT + START to save, load, restart or quit) needs K'Os turned on in Android's accessibility settings. It only watches those two buttons and never reads the screen.",
+        "El menú en el juego (SELECT + START para guardar, cargar, reiniciar o salir) necesita que actives K'Os en los ajustes de accesibilidad de Android. Solo mira esos dos botones y nunca lee la pantalla.",
+        "Le menu en jeu (SELECT + START pour sauvegarder, charger, redémarrer ou quitter) nécessite d'activer K'Os dans les réglages d'accessibilité d'Android. Il ne regarde que ces deux boutons et ne lit jamais l'écran.",
+        "Das Menü im Spiel (SELECT + START zum Speichern, Laden, Neustarten oder Beenden) braucht K'Os in den Android-Bedienungshilfen aktiviert. Es beachtet nur diese zwei Tasten und liest nie den Bildschirm.",
+        "Il menu nel gioco (SELECT + START per salvare, caricare, riavviare o uscire) richiede di attivare K'Os nelle impostazioni di accessibilità di Android. Guarda solo quei due tasti e non legge mai lo schermo.",
+        "O menu no jogo (SELECT + START para guardar, carregar, reiniciar ou sair) precisa de K'Os ativado nas definições de acessibilidade do Android. Só olha para esses dois botões e nunca lê o ecrã.",
+    ),
+    IN_GAME_ASK_OFF(
+        "Android has turned the in-game menu off (it does so when the app is force-closed). Turn K'Os back on in the accessibility settings to use SELECT + START in games.",
+        "Android ha desactivado el menú en el juego (lo hace al forzar el cierre de la app). Vuelve a activar K'Os en los ajustes de accesibilidad para usar SELECT + START en los juegos.",
+        "Android a désactivé le menu en jeu (il le fait quand l'app est fermée de force). Réactivez K'Os dans les réglages d'accessibilité pour utiliser SELECT + START en jeu.",
+        "Android hat das Menü im Spiel deaktiviert (das passiert beim erzwungenen Beenden der App). Aktiviere K'Os erneut in den Bedienungshilfen, um SELECT + START in Spielen zu nutzen.",
+        "Android ha disattivato il menu nel gioco (lo fa quando l'app viene chiusa forzatamente). Riattiva K'Os nelle impostazioni di accessibilità per usare SELECT + START nei giochi.",
+        "O Android desativou o menu no jogo (fá-lo ao forçar o fecho da app). Volta a ativar K'Os nas definições de acessibilidade para usar SELECT + START nos jogos.",
+    ),
+    IN_GAME_ASK_HINTS("A  Turn on     B  Not now", "A  Activar     B  Ahora no", "A  Activer     B  Plus tard", "A  Aktivieren     B  Nicht jetzt", "A  Attiva     B  Non ora", "A  Ativar     B  Agora não"),
     IN_GAME_HOW(
         "Turn on «K'Os» in this list to use SELECT + START inside games", "Activa «K'Os» en esta lista para usar SELECT + START dentro de los juegos",
         "Activez « K'Os » dans cette liste pour utiliser SELECT + START dans les jeux", "Aktiviere «K'Os» in dieser Liste, um SELECT + START in Spielen zu nutzen",

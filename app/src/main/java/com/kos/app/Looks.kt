@@ -187,6 +187,8 @@ fun applyLook(
         lines += hotkeys(nativeExit)
         // Del lanzador al juego sin carteles de RetroArch por medio.
         lines += "notification_show_config_override_load = \"false\""
+        // Al cerrar el juego anota lo jugado: por esa nota sabe K'Os que RetroArch se cerró y no sigue detrás.
+        lines += "content_runtime_log = \"true\""
         lines += "menu_show_load_content_animation = \"false\""
         lines += "notification_show_remap_load = \"false\""
         lines += "notification_show_autoconfig = \"false\""

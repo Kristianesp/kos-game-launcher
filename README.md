@@ -224,7 +224,10 @@ Android only lets an app see button presses while another app is in front throug
 service, and that permission must be granted by hand by each person: no app can enable it for
 itself. If you downloaded K'Os, do this once:
 
-1. In K'Os open **START → In-game menu**. Android's accessibility screen opens.
+![K'Os prompt to turn on the in-game menu](docs/aviso-menu.png)
+
+1. K'Os offers it the first time you open it (press **A**); it is also under **START → In-game
+   menu**. Android's accessibility screen opens.
 2. Turn on **K'Os** in the list and accept the warning.
 3. If Android says the setting is restricted (Android 13+ with APKs installed by hand), open the
    K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.

@@ -163,6 +163,7 @@ private fun Screens(ui: UiState) {
         }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
         if (ui.cartOpen) CartPanel(ui, accent)
+        if (ui.askKeys != 0 && !ui.intro) AskPanel(S.IN_GAME_MENU.s, if (ui.askKeys == 2) S.IN_GAME_ASK_OFF.s else S.IN_GAME_ASK.s, S.IN_GAME_ASK_HINTS.s)
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
@@ -621,6 +622,24 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
  * Cuadro del cartucho de un juego (Y mantenida en la lista): su color, acabado y etiqueta, con el
  * cartucho al lado para ver cada cambio al momento.
  */
+/** Aviso con una pregunta de sí o no, sobre todo lo demás. */
+@Composable
+private fun AskPanel(title: String, body: String, hints: String) {
+    val panel = Panel
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(24.dp).widthIn(max = 520.dp).clip(RoundedCornerShape(20.dp)).background(panel).padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(title.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
+            Spacer(Modifier.height(14.dp))
+            BasicText(body, style = text(17, align = TextAlign.Center))
+            Spacer(Modifier.height(20.dp))
+            Hints(hints, Modifier.padding(bottom = 0.dp))
+        }
+    }
+}
+
 @Composable
 private fun CartPanel(ui: UiState, accent: Color) {
     val (system, game) = ui.cartGame() ?: return
