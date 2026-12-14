@@ -10,7 +10,7 @@ K'Os is an Android app for handheld consoles: it sorts your games by system, dow
 covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
 you install it and open it like any other app.
 
-![System selector](docs/sistemas-6.png)
+![System selector](docs/sistemas-7.png)
 
 ## Screenshots
 
