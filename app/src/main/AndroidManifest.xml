@@ -22,6 +22,11 @@
         <package android:name="io.recompiled.redream" />
         <package android:name="me.magnum.melonds" />
         <package android:name="org.mupen64plusae.v3.fzurita" />
+        <!-- Apps con icono, para los sistemas propios (ports, apps…) y para elegir emulador a mano. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

@@ -86,7 +86,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   favoritos o jugados recientemente.
 - **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
 - **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, la placa de CPS-1, los cartuchos de CPS-2 y Naomi, el cartucho de CPS-3 y una bartop para Arcade, con el título del juego en la marquesina y su imagen en la pantalla. Los cartuchos apaisados (Mega Drive, 32X, CPS, Naomi, Atomiswave) se muestran de pie para que quepa la carátula entera, y los de Master System llevan el nombre del juego en su franja roja. Todos los juegos de un sistema tienen el mismo tamaño y forma. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa. Se elige en **Ajustes › Carátulas**. Cada sistema de cartucho tiene además su opción (**Y** en la lista de sistemas) para llenar la etiqueta con la carátula, recortándola, o mostrarla entera, y los cartuchos apaisados se pueden poner de pie o tumbados como el original.
-- **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Juego › Segunda pantalla**.
+- **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. Su tamaño se elige en **Ajustes › Juego › Tamaño en el escaparate** (pequeño, intermedio o grande, que llena la pantalla). Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Juego › Segunda pantalla**.
 - **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juego** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca. **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo.
 - **Animación al abrir un juego.** Todo lo demás se apaga, el cartucho da una vuelta en 3D y cae en la ranura que asoma abajo; el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra en círculo, tapando el arranque del emulador, y se abre igual al volver; con las carátulas o las cajas, sin cartucho que enseñar, el círculo se cierra solo, para que no se vea el salto.
 - **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES y Super Nintendo están redibujados a partir de fotos de los reales, cada uno con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
@@ -99,6 +99,26 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
 - **Colores de carcasa por juego.** Los cartuchos que se vendieron en un color especial salen de ese color: Pokémon Rojo, Azul, Amarillo, Oro, Plata y Cristal, Donkey Kong Land, los Pokémon de Game Boy Advance, Famicom Mini, los Zelda dorados y varias decenas más, reconocidos por el nombre del archivo y su región, también en francés, alemán e italiano. Los tonos están sacados de fotos de los originales, y el plástico tiene su acabado: Oro y Plata llevan purpurina, Cristal es azul translúcido con purpurina y los Pokémon de Game Boy Advance son translúcidos. En Game Boy Color el resto lo dice la cabecera de la ROM: carcasa transparente si el juego solo va en la Color y negra si también va en la Game Boy clásica; si la ROM está comprimida y no se puede leer, se decide por el nombre. Los acabados se dibujan una vez por cartucho, así que no restan fluidez. El cartucho base de Game Boy es el gris neutro del original y el de Game Boy Color, antracita.
+- **Colecciones y favoritos.** Los juegos marcados con **SELECT** forman solos la colección
+  **Favoritos**, al principio de la lista de sistemas. En **Ajustes › K'Os › Nueva colección** se
+  crean otras con juegos de cualquier sistema: se escribe el nombre y se eligen los juegos con un
+  buscador y un teclado propio que se maneja con la cruceta. Cada juego se abre con el emulador de su
+  sistema. **Y** sobre una colección cambia su nombre, sus juegos o su color, o la borra (los juegos no
+  se tocan).
+
+  | | |
+  | --- | --- |
+  | ![Buscador de juegos para una colección](docs/buscador-coleccion.png) | ![Colección con juegos de varios sistemas](docs/coleccion.png) |
+
+- **Sistemas propios de apps.** En **Ajustes › K'Os › Nuevo sistema de apps** se crea un sistema con
+  las apps de Android que elijas, por ejemplo uno de *Ports*. Cada app sale con su icono en grande y se
+  abre como un juego; manteniendo **Y** se le pone una imagen propia.
+
+  ![Sistema de ports hecho con apps de Android](docs/sistema-ports.png)
+
+- **Imagen del cartucho o disco por sistema.** En los ajustes del sistema (**Y** en la lista de sistemas), **Imagen del cartucho o disco** cambia de una vez la imagen de todos sus cartuchos o discos: carátula, imagen mixta, captura, pantalla de título, marquesina, caja 3D… Salen las que ES-DE haya descargado para ese sistema; el juego con etiqueta propia la conserva y al que le falte esa imagen se le pone la carátula.
+
+  ![Cartuchos de Game Boy con la captura del juego como etiqueta](docs/imagen-cartucho.png)
 - **Cartucho a tu gusto.** Manteniendo **Y** en la lista de juegos se abre un cuadro con el cartucho del juego elegido y sus opciones: color de la carcasa (16 colores), acabado (liso, purpurina, translúcido o las dos cosas) y etiqueta. La etiqueta puede ser la carátula, otra imagen del juego de tu colección o cualquier imagen de la consola (**Imagen propia**), que se copia a `ES-DE/downloaded_media/<sistema>/labels/` y queda guardada; también puedes dejar ahí tus propias imágenes con el nombre de la ROM. Cada cambio se ve al momento, y **Restablecer** vuelve a lo automático.
 - **Temas.** Oscuro, claro y OLED (negro puro), en **Ajustes › Aspecto › Tema**.
 - **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
@@ -167,6 +187,10 @@ por defecto y, donde tiene sentido, alternativas: pulsa **Y** sobre un sistema y
 | Neo Geo Pocket Color | RetroArch · Beetle NeoPop | RACE |
 | Neo Geo / Arcade / CPS | RetroArch · FinalBurn Neo | MAME 2003-Plus |
 | PICO-8 | RetroArch · Retro8 | — |
+
+¿Un emulador que K'Os no conoce? En la fila **Emulador: otra app** eliges cualquier app instalada y
+pasa a ser el emulador de ese sistema; K'Os le da el juego y, si la app no acepta juegos de otras apps,
+la abre sin él y lo avisa. **←** la quita.
 
 Si la aplicación elegida no está instalada, K'Os lo avisa en vez de fallar en silencio, y la fila de
 ajustes la marca como *no instalado*. Los núcleos de RetroArch se descargan desde el propio RetroArch
@@ -344,6 +368,7 @@ aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota
 | `GameMenu.kt` | Menú dentro del juego y servicio que ve SELECT + START |
 | `Status.kt` | Barra de estado |
 | `Strings.kt` | Traducciones de la interfaz |
+| `Shelves.kt` | Favoritos, colecciones, sistemas de apps y teclado |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
 | `Dual.kt` | Segunda pantalla, escaparate, vídeos y visor |
 

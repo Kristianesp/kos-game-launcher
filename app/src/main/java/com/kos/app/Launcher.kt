@@ -28,6 +28,7 @@ fun installed(context: Context, pkg: String): Boolean =
 fun installed(context: Context, launch: Launch): Boolean = when (launch) {
     is Launch.RetroArch -> RETROARCH_PACKAGES.any { installed(context, it) }
     is Launch.App -> installed(context, launch.pkg)
+    Launch.Own -> true
 }
 
 private fun retroArchPackage(context: Context): String =
@@ -79,6 +80,19 @@ fun quitRetroArch(context: Context): Boolean = runCatching {
 fun packageOf(context: Context, launch: Launch): String = when (launch) {
     is Launch.RetroArch -> retroArchPackage(context)
     is Launch.App -> launch.pkg
+    Launch.Own -> context.packageName
+}
+
+/** Abre una app de Android como un juego, en la pantalla de su sistema. [notice]: aviso si se abre aunque no sea lo pedido. */
+fun openApp(context: Context, pkg: String, system: SystemDef, notice: String? = null): LaunchResult {
+    val intent = context.packageManager.getLaunchIntentForPackage(pkg) ?: return LaunchResult.Failed(S.EMULATOR_MISSING.s(pkg))
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return try {
+        context.startActivity(intent, Dual.gameOptions(context, system))
+        if (notice != null) LaunchResult.Failed(notice) else LaunchResult.Started
+    } catch (e: Exception) {
+        LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))
+    }
 }
 
 fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
@@ -92,6 +106,7 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
             putExtra("CONFIGFILE", "/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg")
         }
 
+        Launch.Own -> return game.app?.let { openApp(context, it, system) } ?: LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))
         is Launch.App -> {
             if (!installed(context, launch.pkg)) return LaunchResult.Failed(S.EMULATOR_MISSING.s(launch.label))
             val docId = documentId(game.file) ?: return LaunchResult.Failed(S.CANT_OPEN_FROM.s(game.file.parent ?: ""))
@@ -101,8 +116,14 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
                 return LaunchResult.NeedsFolder(DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, romsId))
             }
             Intent(launch.action).apply {
-                component = ComponentName(launch.pkg, if (launch.activity.startsWith(".")) launch.pkg + launch.activity else launch.activity)
-                data = uri
+                // Una app elegida a mano: se le da el juego y Android busca la pantalla que lo abre.
+                if (launch.activity.isEmpty()) {
+                    setPackage(launch.pkg)
+                    setDataAndType(uri, context.contentResolver.getType(uri) ?: "*/*")
+                    if (resolveActivity(context.packageManager) == null) setDataAndType(uri, "*/*")
+                    if (resolveActivity(context.packageManager) == null) return openApp(context, launch.pkg, system, S.APP_NO_GAME.s(launch.label))
+                } else component = ComponentName(launch.pkg, if (launch.activity.startsWith(".")) launch.pkg + launch.activity else launch.activity)
+                if (launch.activity.isNotEmpty()) data = uri
                 clipData = ClipData.newRawUri(null, uri)
                 launch.extra?.let { putExtra(it, uri.toString()) }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

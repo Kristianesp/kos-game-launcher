@@ -27,11 +27,19 @@ sealed interface Launch {
         val extra: String? = null,
         val action: String = Intent.ACTION_VIEW,
     ) : Launch
+
+    /** Colecciones y sistemas propios: cada juego se abre con el de su sistema, y cada app sola. */
+    data object Own : Launch {
+        override val label: String get() = "K'Os"
+    }
 }
 
 /** Emulador elegido para cada sistema (por su [Launch.label]); sin elección, el primero. */
 object Emulators {
     val chosen = mutableStateMapOf<String, String>()
+
+    /** App cualquiera elegida a mano como emulador del sistema, para las que K'Os no conoce. */
+    val extra = mutableStateMapOf<String, Launch.App>()
 }
 
 data class SystemDef(
@@ -42,7 +50,7 @@ data class SystemDef(
     val launch: Launch,
     val alternatives: List<Launch> = emptyList(),
 ) {
-    val options: List<Launch> get() = listOf(launch) + alternatives
+    val options: List<Launch> get() = listOf(launch) + alternatives + listOfNotNull(Emulators.extra[id])
 
     /** El emulador con el que se abre ahora mismo el sistema. */
     val active: Launch get() = options.firstOrNull { it.label == Emulators.chosen[id] } ?: launch
@@ -50,7 +58,11 @@ data class SystemDef(
 
 /** [media]: imagen real del cartucho o disco, si el usuario la tiene. */
 /** [video]: el vídeo del juego que haya bajado ES-DE, para el escaparate de la segunda pantalla. */
-data class Game(val file: File, val title: String, val cover: File?, val media: File? = null, val video: File? = null)
+/** [home]: en una colección, el sistema de verdad del juego. [app]: el paquete, si es una app de Android. */
+data class Game(
+    val file: File, val title: String, val cover: File?, val media: File? = null, val video: File? = null,
+    val home: SystemDef? = null, val app: String? = null,
+)
 
 data class GameSystem(val def: SystemDef, val games: List<Game>)
 
@@ -131,7 +143,7 @@ private val NOT_GAMES = setOf(
 private val DISC_TRACKS = setOf("bin", "img", "raw")
 private val DISC_INDEX = setOf("cue", "gdi", "m3u")
 
-private val IMAGES = setOf("png", "jpg", "jpeg", "webp")
+internal val IMAGES = setOf("png", "jpg", "jpeg", "webp")
 
 private val TAGS = Regex("""\s*[(\[][^)\]]*[)\]]""")
 
@@ -210,6 +222,38 @@ fun labelImages(context: Context, def: SystemDef, game: Game): List<File> {
     return LABEL_FOLDERS.keys.mapNotNull { folder ->
         media.firstNotNullOfOrNull { dir -> IMAGES.firstNotNullOfOrNull { ext -> File(dir, "$folder/$base.$ext").takeIf { it.isFile } } }
     }
+}
+
+/** Imagen que llevan en la etiqueta todos los cartuchos de un sistema, si se ha elegido otra que la carátula. */
+object Labels {
+    /** Carpeta de ES-DE elegida por sistema; sin elección, la carátula. */
+    val chosen = mutableStateMapOf<String, String>()
+
+    /** Imágenes de esa carpeta por sistema: nombre del juego sin extensión -> archivo. */
+    val images = mutableStateMapOf<String, Map<String, File>>()
+}
+
+private fun systemMedia(context: Context, def: SystemDef): List<File> =
+    storageRoots(context).map { File(it, "ES-DE/downloaded_media/${def.id}") }.filter { it.isDirectory }
+
+/** Carpetas de imágenes de ES-DE que tiene el sistema para la etiqueta de sus cartuchos. Mira el disco. */
+fun labelFolders(context: Context, def: SystemDef): List<String> {
+    val media = systemMedia(context, def)
+    return LABEL_FOLDERS.keys.filter { folder -> folder != LABELS_FOLDER && media.any { File(it, folder).isDirectory } }
+}
+
+/** Nombre de la carpeta de imágenes [folder]; null es la carátula. */
+fun labelFolderName(folder: String?): String = LABEL_FOLDERS[folder]?.s ?: S.IMAGE_COVER.s
+
+/** Lee las imágenes de la carpeta elegida para el sistema y las deja en [Labels.images]. Mira el disco: fuera del hilo de la interfaz. */
+fun loadLabels(context: Context, def: SystemDef) {
+    val folder = Labels.chosen[def.id]
+    if (folder == null) { Labels.images.remove(def.id); return }
+    val found = HashMap<String, File>()
+    for (dir in systemMedia(context, def).asReversed()) {
+        File(dir, folder).listFiles { f -> f.extension.lowercase() in IMAGES }?.forEach { found[it.nameWithoutExtension] = it }
+    }
+    if (Labels.chosen[def.id] == folder) Labels.images[def.id] = found
 }
 
 /** Carpetas de medios del sistema de ese juego: primero la de su carátula, luego las de cada ES-DE. */

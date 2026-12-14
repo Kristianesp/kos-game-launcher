@@ -24,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,6 +98,9 @@ object Dual {
 
     /** Los vídeos de los juegos se reproducen solos en el sitio de la carátula. */
     var videos by mutableStateOf(true)
+
+    /** Tamaño del cartucho o disco en el escaparate: 0 pequeño, 1 intermedio, 2 grande. */
+    var stageSize by mutableStateOf(2)
 
     /** Segundos que espera el vídeo con la selección quieta antes de salir. */
     var videoDelay by mutableStateOf(2)
@@ -420,7 +424,7 @@ fun Stage(ui: UiState) {
         CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale), LocalSpot provides spot) {
             val launch = ui.launching || Dual.playing != null
             Column(
-                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp),
+                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = if (ui.screen == Screen.Games) 14.dp else 22.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -435,31 +439,38 @@ fun Stage(ui: UiState) {
                     }
                     BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(8.dp))
-                    BasicText(S.GAMES_COUNT.s(system.games.size), style = text(18, color = Muted, align = TextAlign.Center))
+                    BasicText((if (Shelves.of(system.def.id)?.apps == true) S.APPS_COUNT else S.GAMES_COUNT).s(system.games.size), style = text(18, color = Muted, align = TextAlign.Center))
                     return@Column
                 }
                 val games = ui.games(system)
                 val index = ui.indexOf(system)
                 val game = games[index]
                 BasicText("${system.def.name.uppercase()}   ${index + 1} / ${games.size}", style = caption)
-                Spacer(Modifier.height(10.dp))
-                // Su vídeo sale donde la carátula a los dos segundos de quedarse quieta la selección.
-                val side = min(390f, wide - 56f).dp
+                Spacer(Modifier.height(8.dp))
                 // Al pasar juegos deprisa el cartucho espera a que la selección pare: montarlo, con su etiqueta
                 // y su vaivén, en cada paso hacía ir a tirones la lista de la otra pantalla. Al abrir no espera.
                 var settled by remember(system.def.id) { mutableStateOf(game) }
                 LaunchedEffect(game) { delay(SETTLE_MILLIS); settled = game }
                 val shown = if (launch) game else settled
-                Cover(shown, accent, side, media = system.def, launch = launch, video = clipOf(ui, shown, !launch), chosen = true, tilt = true)
-                Spacer(Modifier.height(10.dp))
+                // En grande el soporte llena el hueco que dejan los textos: a lo ancho si es apaisado y a lo alto si no.
+                // Su vídeo sale donde la carátula a los dos segundos de quedarse quieta la selección.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val big = min(maxWidth.value, maxHeight.value / mediaHeight(shown.home ?: system.def, shown))
+                    val small = min(390f, wide - 56f)
+                    val side = when (Dual.stageSize) { 0 -> small; 1 -> (small + big) / 2; else -> big }.dp
+                    Box(Modifier.wrapContentSize(unbounded = true)) {
+                        Cover(shown, accent, side, media = shown.home ?: system.def, launch = launch, video = clipOf(ui, shown, !launch), chosen = true, tilt = true)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 BasicText(
                     if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title,
                     style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (ui.screen == Screen.Games) {
-                ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { it.media != null || hasMedia(system.def) }?.let {
-                    Insert(system.def, it, accent, spot, launch, tilted = true)
+                ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { it.media != null || hasMedia(it.home ?: system.def) }?.let {
+                    Insert(it.home ?: system.def, it, accent, spot, launch, tilted = true)
                 }
             }
         }

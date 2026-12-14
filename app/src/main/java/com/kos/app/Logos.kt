@@ -41,7 +41,7 @@ fun CardStyle.sourcesFor(def: SystemDef): List<String> =
     if (this == CardStyle.Controller && def.id in HANDHELDS) CardStyle.Console.sources else sources
 
 /** Slate dibuja los mandos de pie; se giran para verlos como se cogen. El de Wii sí va de pie. */
-fun turned(def: SystemDef, style: CardStyle): Boolean = style == CardStyle.Controller && def.id !in HANDHELDS && def.id != "wii" && drawn(def, style) == null
+fun turned(def: SystemDef, style: CardStyle): Boolean = style == CardStyle.Controller && !def.own && def.id !in HANDHELDS && def.id != "wii" && drawn(def, style) == null
 
 private const val RECALBOX = "https://raw.githubusercontent.com/recalbox/recalbox-themes/master/themes/recalbox-multi"
 private const val BATOCERA = "https://raw.githubusercontent.com/fabricecaruso/es-theme-carbon/master/art/consoles"

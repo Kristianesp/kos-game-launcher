@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
 import androidx.compose.ui.zIndex
@@ -153,16 +154,20 @@ private fun Screens(ui: UiState) {
         // Al abrir un juego, su cartucho o disco entra en la ranura; con escaparate, lo hace allí.
         val system = ui.current
         val chosen = system?.takeIf { ui.screen == Screen.Games }?.let { ui.games(it).getOrNull(ui.indexOf(it)) }
-        if (system != null && chosen != null && ui.covers == Covers.Media && Dual.second == null && (chosen.media != null || hasMedia(system.def))) {
-            Insert(system.def, chosen, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
+        // En una colección, cada juego con el soporte de su sistema.
+        val home = chosen?.home ?: system?.def
+        if (home != null && chosen != null && ui.covers == Covers.Media && Dual.second == null && (chosen.media != null || hasMedia(home))) {
+            Insert(home, chosen, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
         } else {
             // Sin cartucho que entre aquí, la pantalla se cierra en círculo igual, para que el emulador no
             // aparezca de golpe; con escaparate, cuando el cartucho de la otra pantalla ya ha caído.
-            val wait = if (Dual.second != null && system != null && chosen != null) launchMillis(system.def, chosen) - IRIS_MILLIS else 0L
+            val wait = if (Dual.second != null && home != null && chosen != null) launchMillis(home, chosen) - IRIS_MILLIS else 0L
             Iris(ui.launching, wait.coerceAtLeast(0L))
         }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
         if (ui.cartOpen) CartPanel(ui, accent)
+        if (ui.shelfOpen) ui.current?.let { ShelfPanel(ui, it, accent) }
+        ui.picker?.let { PickerPanel(it, accent) }
         if (ui.askKeys != 0 && !ui.intro) AskPanel(S.IN_GAME_MENU.s, if (ui.askKeys == 2) S.IN_GAME_ASK_OFF.s else S.IN_GAME_ASK.s, S.IN_GAME_ASK_HINTS.s)
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
@@ -332,7 +337,7 @@ private fun SystemsScreen(ui: UiState) {
         Spacer(Modifier.height(18.dp))
         // El nombre arriba, pegado a las tarjetas, y la cuenta de juegos abajo. El nombre es el logo del
         // sistema cuando lo hay y la tarjeta no lo enseña ya; si no, el texto.
-        val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo }
+        val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo && !system.def.own }
         // Sin recuadro, el dibujo deja aire en su hueco: el nombre baja a buscarlo.
         val loose = ui.cards.dark && !ui.cardBack
         Box(Modifier.height(56.dp).offset(y = if (loose) 9.dp else 3.dp), contentAlignment = Alignment.Center) {
@@ -346,9 +351,10 @@ private fun SystemsScreen(ui: UiState) {
             spacing = 250.dp,
             modifier = Modifier.fillMaxWidth().weight(1f),
         ) { index -> SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack) }
-        BasicText(S.GAMES_COUNT.s(system.games.size), modifier = Modifier.offset(y = if (loose) (-16).dp else 0.dp), style = text(18, color = Muted))
+        val count = if (Shelves.of(system.def.id)?.apps == true) S.APPS_COUNT.s(system.games.size) else S.GAMES_COUNT.s(system.games.size)
+        BasicText(count, modifier = Modifier.offset(y = if (loose) (-16).dp else 0.dp), style = text(18, color = Muted))
         Spacer(Modifier.height(34.dp))
-        Hints(S.HINTS_SYSTEMS.s, visible = ui.legend)
+        Hints(if (system.def.own) S.HINTS_SHELF.s else S.HINTS_SYSTEMS.s, visible = ui.legend)
     }
 }
 
@@ -543,12 +549,17 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         "" to "",
         S.THEME.s to skin.label,
         S.CARD_BACK.s to if (ui.cardBack) S.CARD_BACK_ON.s else S.CARD_BACK_OFF.s,
+        S.SYSTEM_LABEL.s to labelFolderName(Labels.chosen[def.id]),
+        S.STAGE_SIZE.s to when (Dual.stageSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
+        S.SHELF_NEW.s to S.CREATE.s,
+        S.SHELF_NEW_APPS.s to S.CREATE.s,
+        S.EMU_APP.s to (Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s),
     )
     val help = listOf(
         S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
         S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
         S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
-        S.HELP_CARD_BACK,
+        S.HELP_CARD_BACK, S.HELP_SYSTEM_LABEL, S.HELP_STAGE_SIZE, S.HELP_SHELF_NEW, S.HELP_SHELF_NEW_APPS, S.HELP_EMU_APP,
     )
     val panel = Panel
     // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.
@@ -701,9 +712,13 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         all.substringBefore("     ") + (if (up) " ▲" else " ▼") + "  ·  " + S.HOLD.s + (if (up) " ▼" else " ▲") + "     " + all.substringAfter("     ")
     }.let { all ->
         // Con cartucho que retocar, la leyenda dice que Y mantenida abre su cuadro.
-        if (ui.cartGame() == null) all else all.substringBefore("     SELECT") + "  ·  " + S.HOLD.s + " " + S.TAB_CART.s + "     SELECT" + all.substringAfter("     SELECT")
+        // Con cartucho que retocar, o una app a la que poner imagen, la leyenda dice qué abre Y mantenida.
+        val held = if (game.app != null) S.APP_IMAGE.s else if (ui.cartGame() != null) S.TAB_CART.s else null
+        if (held == null) all else all.substringBefore("     SELECT") + "  ·  " + S.HOLD.s + " " + held + "     SELECT" + all.substringAfter("     SELECT")
     }
-    val media = system.def.takeIf { ui.covers == Covers.Media }
+    // En una colección, cada juego con el soporte y la caja de su propio sistema.
+    fun mediaOf(g: Game) = (g.home ?: system.def).takeIf { ui.covers == Covers.Media }
+    val media = mediaOf(game)
     // Con escaparate en la otra pantalla, el vídeo sale allí; con una sola, aquí, en la carátula elegida.
     val clip = clipOf(ui, game, Dual.second == null && !ui.launching)
     // Al abrir, la carátula crece; el cartucho o el disco tienen su propia animación.
@@ -717,7 +732,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp, media = media, launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = system.def)
+                    Cover(games[it], accent, 200.dp, media = mediaOf(games[it]), launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = games[it].home ?: system.def)
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -736,9 +751,10 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 cube = cube, flow = flow, zoom = zoom, selfTurn = flow && hasCarton(system.def),
             ) {
                 val chosen = it == index
-                if (cube) CubeFace(games[it], accent, media, going && chosen, clip.takeIf { chosen }, chosen)
-                else if (flow) Cover(games[it], accent, 250.dp, reflect = true, tilt = chosen, box = system.def)
-                else Cover(games[it], accent, 300.dp, media = media, launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = system.def)
+                val home = games[it].home ?: system.def
+                if (cube) CubeFace(games[it], accent, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen)
+                else if (flow) Cover(games[it], accent, 250.dp, reflect = true, tilt = chosen, box = home)
+                else Cover(games[it], accent, 300.dp, media = mediaOf(games[it]), launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = home)
             }
             BasicText(
                 title,
@@ -749,6 +765,160 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             )
             Spacer(Modifier.height(20.dp))
             Hints(hints, visible = ui.legend)
+        }
+    }
+}
+
+/**
+ * Cuadro de una colección o sistema propio (Y): nombre, sus juegos o apps, color y borrar. Borrar
+ * pide pulsar A dos veces y solo quita la colección: los juegos y las apps se quedan.
+ */
+@Composable
+private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
+    val shelf = Shelves.of(system.def.id)
+    val apps = shelf?.apps == true
+    val panel = Panel
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(18.dp).widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))).padding(20.dp),
+        ) {
+            BasicText(system.def.name.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(12.dp))
+            for (row in shelfRows(system.def.id)) {
+                val selected = row == ui.shelfRow
+                val (name, value) = when (row) {
+                    0 -> S.SHELF_NAME.s to (shelf?.name ?: "")
+                    1 -> (if (apps) S.SHELF_APPS.s else S.SHELF_GAMES.s) to "${system.games.size}  ·  ${S.SHELF_EDIT_GO.s}"
+                    2 -> S.SHELF_COLOR.s to ""
+                    else -> S.SHELF_DELETE.s to if (ui.shelfArmed) S.SHELF_DELETE_SURE.s else S.SHELF_DELETE_SAFE.s
+                }
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) lerp(panel, accent, 0.45f) else Color.Transparent)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(name, style = text(17, FontWeight.Bold), maxLines = 1)
+                    Spacer(Modifier.width(16.dp).weight(1f))
+                    if (row == 2) {
+                        if (selected) BasicText("‹  ", style = text(15, color = Paper))
+                        Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(Color(system.def.color)))
+                        if (selected) BasicText("  ›", style = text(15, color = Paper))
+                    } else BasicText(
+                        value, style = text(15, color = if (selected) Paper else Muted, align = TextAlign.End),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Hints(S.HINTS_SHELF_PANEL.s, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Teclado de K'Os con la lista de juegos o apps al lado: se escribe con la cruceta y A, y se marca con A. */
+@Composable
+private fun PickerPanel(picker: Picker, accent: Color) {
+    val panel = Panel
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
+    Column(Modifier.fillMaxSize().padding(horizontal = 30.dp).padding(top = 26.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicText(picker.title.uppercase(), modifier = Modifier.weight(1f), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (picker.listed && !picker.single) BasicText(S.PICK_CHOSEN.s(picker.chosen.size), style = text(13, FontWeight.Bold, Muted))
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Column(Modifier.width(337.dp)) {
+                val empty = picker.text.isEmpty()
+                BasicText(
+                    if (empty && picker.listed) S.PICK_SEARCH.s else picker.text + "▏",
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                    style = text(18, FontWeight.Bold, if (empty && picker.listed) Muted else Paper), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(12.dp))
+                Keyboard(picker, accent)
+            }
+            if (picker.listed) {
+                Spacer(Modifier.width(20.dp))
+                PickList(picker, accent, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        Hints(if (picker.single) S.HINTS_PICK_ONE.s else if (picker.listed) S.HINTS_PICK_LIST.s else S.HINTS_PICK_NAME.s, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Keyboard(picker: Picker, accent: Color) {
+    val panel = Panel
+    // Las letras se ven como se van a escribir: mayúscula al empezar palabra.
+    val upper = picker.text.isEmpty() || picker.text.endsWith(' ')
+    @Composable
+    fun Key(index: Int, label: String, width: Dp) {
+        val on = !picker.inList && picker.key == index
+        Box(
+            Modifier.size(width = width, height = 34.dp).clip(RoundedCornerShape(8.dp))
+                .background(if (on) lerp(panel, accent, 0.6f) else Color.Black.copy(alpha = 0.22f)),
+            contentAlignment = Alignment.Center,
+        ) { BasicText(label, style = text(15, FontWeight.Bold, if (on) Paper else Paper.copy(alpha = 0.85f)), maxLines = 1) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (c in 0 until 10) {
+                val index = r * 10 + c
+                val char = KEY_ROWS[index]
+                Key(index, (if (upper) char.uppercaseChar() else char.lowercaseChar()).toString(), 31.dp)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Key(KEY_SPACE, S.KEY_SPACE.s, 110.dp)
+            Key(KEY_DELETE, "⌫", 110.dp)
+            Key(KEY_OK, "OK", 111.dp)
+        }
+    }
+}
+
+private const val PICK_ROWS = 7
+
+@Composable
+private fun PickList(picker: Picker, accent: Color, modifier: Modifier) {
+    val panel = Panel
+    val items = picker.results()
+    val context = LocalContext.current
+    val apps = picker.mode == Pick.Apps || picker.mode == Pick.Emulator
+    Column(modifier) {
+        if (items.isEmpty()) {
+            BasicText(S.PICK_NONE.s, modifier = Modifier.padding(14.dp), style = text(15, color = Muted))
+            return@Column
+        }
+        val start = (picker.row - PICK_ROWS / 2).coerceIn(0, (items.size - PICK_ROWS).coerceAtLeast(0))
+        for (index in start until (start + PICK_ROWS).coerceAtMost(items.size)) {
+            val item = items[index]
+            val selected = picker.inList && index == picker.row
+            val on = item.id in picker.chosen
+            Row(
+                Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) lerp(panel, accent, 0.45f) else Color.Transparent)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) accent else Color.Black.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.Center,
+                ) { if (on) BasicText("✓", style = text(12, FontWeight.Bold, Color.White)) }
+                Spacer(Modifier.width(10.dp))
+                if (apps) {
+                    val icon = remember(item.id) {
+                        runCatching { context.packageManager.getApplicationIcon(item.id).toBitmap(72, 72).asImageBitmap() }.getOrNull()
+                    }
+                    if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(30.dp))
+                    Spacer(Modifier.width(10.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    BasicText(item.title, style = text(16, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(item.detail, style = text(11, color = Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

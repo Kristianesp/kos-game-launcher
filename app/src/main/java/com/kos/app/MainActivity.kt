@@ -36,10 +36,10 @@ val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
     if (general) when (page) {
         0 -> listOf(23, 2, 24, 3, 21, 4, 7)
-        1 -> listOfNotNull(6, 15, 10, 13.takeIf { Dual.available })
-        else -> listOf(5, 16, 9)
+        1 -> listOfNotNull(6, 15, 10, 13.takeIf { Dual.available }, 26.takeIf { Dual.available })
+        else -> listOf(27, 28, 5, 16, 9)
     }
-    else listOf(8, 0, 1) + listOfNotNull(11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) }, 14.takeIf { Dual.available })
+    else listOf(8, 29, 0, 1) + listOfNotNull(25.takeIf { def != null && hasMedia(def) }, 11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) }, 14.takeIf { Dual.available })
 
 /** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. */
 fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
@@ -62,6 +62,17 @@ class UiState {
     var hasAccess by mutableStateOf(false)
     var loading by mutableStateOf(true)
     var systems by mutableStateOf<List<GameSystem>>(emptyList())
+
+    /** Los sistemas encontrados en la memoria, sin colecciones ni sistemas propios. */
+    var library by mutableStateOf<List<GameSystem>>(emptyList())
+
+    /** Teclado y lista para escribir un nombre o elegir juegos, apps o emulador. */
+    var picker by mutableStateOf<Picker?>(null)
+
+    /** Cuadro de la colección o sistema propio elegido (Y), su fila y si borrar espera la confirmación. */
+    var shelfOpen by mutableStateOf(false)
+    var shelfRow by mutableStateOf(0)
+    var shelfArmed by mutableStateOf(false)
     var screen by mutableStateOf(Screen.Systems)
     var systemIndex by mutableStateOf(0)
     var view by mutableStateOf(ViewMode.Row)
@@ -126,8 +137,12 @@ class UiState {
     private val ordered = HashMap<String, List<Game>>()
 
     val current: GameSystem? get() = systems.getOrNull(systemIndex)
-    fun indexOf(system: GameSystem): Int = (gameIndex[system.def.id] ?: 0).coerceIn(0, system.games.lastIndex)
-    fun key(system: GameSystem, game: Game): String = "${system.def.id}/${game.file.name}"
+    fun indexOf(system: GameSystem): Int = (gameIndex[system.def.id] ?: 0).coerceIn(0, system.games.lastIndex.coerceAtLeast(0))
+    fun key(system: GameSystem, game: Game): String = "${(game.home ?: system.def).id}/${game.file.name}"
+
+    /** El sistema de verdad del juego: en una colección, el suyo; si no, [system]. */
+    fun home(system: GameSystem, game: Game): GameSystem =
+        game.home?.let { home -> systems.firstOrNull { it.def.id == home.id } } ?: system
     fun isFavorite(system: GameSystem, game: Game): Boolean = key(system, game) in favorites
 
     /**
@@ -136,9 +151,10 @@ class UiState {
      */
     fun cartGame(): Pair<GameSystem, Game>? {
         if (screen != Screen.Games) return null
-        val system = current ?: return null
+        val shown = current ?: return null
+        val game = games(shown).getOrNull(indexOf(shown)) ?: return null
+        val system = home(shown, game)
         if (!hasCartridge(system.def)) return null
-        val game = games(system).getOrNull(indexOf(system)) ?: return null
         return if (game.media == null) system to game else null
     }
 
@@ -193,6 +209,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** App a la que se le está eligiendo imagen propia. */
+    private var imageFor: String? = null
+
+    private val pickAppImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val pkg = imageFor ?: return@registerForActivityResult
+        imageFor = null
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ext = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(contentResolver.getType(uri)).orEmpty().lowercase()
+                    contentResolver.openInputStream(uri)!!.use { saveAppImage(applicationContext, pkg, it, ext) }
+                }.isSuccess
+            }
+            if (saved) refreshShelves() else ui.message = S.LABEL_FAILED.s
+        }
+    }
+
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val waiting = pending
         pending = null
@@ -235,12 +269,17 @@ class MainActivity : ComponentActivity() {
         prefs.getString("eq_manual", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == EQ_BANDS.size }
             ?.forEachIndexed { band, gain -> ui.music.manual[band] = gain.coerceIn(-EQ_MAX, EQ_MAX) }
         I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
+        for (def in SYSTEMS) prefs.getString("emu_app_${def.id}", null)?.let { Emulators.extra[def.id] = Launch.App(it.substringAfter('|'), it.substringBefore('|'), "") }
         for (def in SYSTEMS) prefs.getString("emu_${def.id}", null)?.let { Emulators.chosen[def.id] = it }
+        Shelves.load(prefs)
+        for (def in SYSTEMS) prefs.getString("label_${def.id}", null)?.let { Labels.chosen[def.id] = it }
+        lifecycleScope.launch(Dispatchers.IO) { for (def in SYSTEMS) if (def.id in Labels.chosen) loadLabels(applicationContext, def) }
         for (def in SYSTEMS) if (prefs.contains("crop_${def.id}")) MediaCrop[def.id] = prefs.getBoolean("crop_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("upright_${def.id}")) MediaUpright[def.id] = prefs.getBoolean("upright_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("game_screen_${def.id}")) Dual.gameScreen[def.id] = prefs.getInt("game_screen_${def.id}", 0)
         for ((key, value) in prefs.all) if (key.startsWith("shell_") && value is String) Customs[key.removePrefix("shell_")] = Custom.decode(value)
         Dual.mode = prefs.getInt("dual", 1)
+        Dual.stageSize = prefs.getInt("stage_size", 2)
         Dual.videos = prefs.getBoolean("videos", true)
         Dual.videoDelay = prefs.getInt("video_delay", 2)
         Dual.main = this
@@ -443,15 +482,16 @@ class MainActivity : ComponentActivity() {
         ui.loading = true
         lifecycleScope.launch {
             val found = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
-            ui.systems = found
-            ui.reorder()
+            ui.library = found
             found.forEach {
                 ui.filters[it.def.id] = filterOf(it.def)
                 ui.frames[it.def.id] = frameOf(it.def)
             }
+            val keep = if (ui.systems.isEmpty()) prefs.getString("system", null) else ui.current?.def?.id
+            assemble(keep)
             fetchArt()
-            ui.systemIndex = found.indexOfFirst { it.def.id == prefs.getString("system", null) }.coerceAtLeast(0)
             ui.loading = false
+            refreshShelves(keep)
         }
     }
 
@@ -517,6 +557,14 @@ class MainActivity : ComponentActivity() {
             if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK)) answerGameKeys(false)
             return true
         }
+        ui.picker?.let { picker ->
+            onPickerKey(picker, code, repeat)
+            return true
+        }
+        if (ui.shelfOpen) {
+            onShelfKey(system, code, repeat)
+            return true
+        }
         if (ui.cartOpen) {
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP -> ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) - 1).coerceAtLeast(0)]
@@ -563,13 +611,14 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_BUTTON_L1 -> moveSystem(-3)
                 KeyEvent.KEYCODE_BUTTON_R1 -> moveSystem(3)
                 in CONFIRM -> if (repeat == 0) {
+                    if (system.games.isEmpty()) { ui.message = S.SHELF_EMPTY.s; return true }
                     prefs.edit().putString("system", system.def.id).apply()
                     ui.screen = Screen.Games
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) openSettings(general = false)
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.own) openShelf(system) else openSettings(general = false) }
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -588,12 +637,14 @@ class MainActivity : ComponentActivity() {
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) view(ui.games(system)[ui.indexOf(system)])
                 // Con cartucho que retocar, Y cambia la vista al soltarla: mantenida abre el cuadro del cartucho.
+                // En un sistema de apps, Y mantenida elige la imagen propia de la app.
                 KeyEvent.KEYCODE_BUTTON_Y -> when {
-                    ui.cartGame() == null -> if (repeat == 0) nextView()
+                    ui.cartGame() == null && appOf(system) == null -> if (repeat == 0) nextView()
                     repeat == 0 -> viewArmed = true
                     viewArmed -> {
                         viewArmed = false
-                        openCart()
+                        val app = appOf(system)
+                        if (app != null) { imageFor = app; runCatching { pickAppImage.launch(arrayOf("image/*")) } } else openCart()
                     }
                 }
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) toggleFavorite(system)
@@ -632,9 +683,30 @@ class MainActivity : ComponentActivity() {
     }
 
     /** La carátula crece un instante antes de abrir el emulador. */
-    private fun play(system: GameSystem, game: Game, other: Boolean = Dual.other) {
+    private fun play(shown: GameSystem, game: Game, other: Boolean = Dual.other) {
+        // En una colección el juego se abre con su sistema de verdad, y una app se abre sola.
+        val system = ui.home(shown, game)
         ui.launching = true
         Dual.other = other
+        game.app?.let { pkg ->
+            lifecycleScope.launch {
+                delay(IRIS_MILLIS + 30)
+                when (val result = openApp(this@MainActivity, pkg, system.def)) {
+                    LaunchResult.Started -> {
+                        ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
+                        prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
+                        delay(1500)
+                        if (ui.sort == Sort.Recent) reorder(shown) {}
+                        if (Dual.gameDisplay != null) ui.launching = false
+                        return@launch
+                    }
+                    is LaunchResult.Failed -> ui.message = result.message
+                    is LaunchResult.NeedsFolder -> Unit
+                }
+                ui.launching = false
+            }
+            return
+        }
         // Si RetroArch se cerró él solo ya no está detrás: traerlo delante lo abriría vacío.
         if (Session.suspended && closedItself()) Session.suspended = false
         val behind = Session.suspended && system.def.active is Launch.RetroArch
@@ -661,7 +733,7 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
                     delay(1500)
-                    if (ui.sort == Sort.Recent) reorder(system) {}
+                    if (ui.sort == Sort.Recent) reorder(shown) {}
                     // Con dos pantallas la lista puede seguir a la vista: la carátula vuelve a su tamaño.
                     if (Dual.gameDisplay != null) ui.launching = false
                     return@launch
@@ -787,6 +859,15 @@ class MainActivity : ComponentActivity() {
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             16 -> scrape(system)
+            27, 28 -> {
+                ui.settingsOpen = false
+                val apps = ui.settingsRow == 28
+                ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
+            }
+            29 -> if (delta > 0) pickEmulator(def) else Emulators.extra.remove(def.id)?.let { app ->
+                if (Emulators.chosen[def.id] == app.label) { Emulators.chosen.remove(def.id); prefs.edit().remove("emu_${def.id}").apply() }
+                prefs.edit().remove("emu_app_${def.id}").apply()
+            }
             10 -> if (ui.gameKeys) {
                 ui.message = S.IN_GAME_READY.s
             } else {
@@ -794,6 +875,10 @@ class MainActivity : ComponentActivity() {
                 android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
             }
             13 -> setDual((Dual.mode + delta + 3) % 3)
+            26 -> {
+                Dual.stageSize = (Dual.stageSize + delta + 3) % 3
+                prefs.edit().putInt("stage_size", Dual.stageSize).apply()
+            }
             15 -> {
                 // Apagados y, después, cada espera.
                 val options = listOf(-1) + VIDEO_DELAYS
@@ -858,6 +943,14 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putString("emu_${def.id}", choice.label).apply()
                 if (!installed(applicationContext, choice)) ui.message = S.EMULATOR_MISSING.s(choice.label.substringBefore(" · "))
             }
+            25 -> {
+                val folders = labelFolders(applicationContext, def)
+                if (folders.isEmpty()) { ui.message = S.SYSTEM_LABEL_NONE.s(def.name); return }
+                val folder = step(listOf<String?>(null) + folders, Labels.chosen[def.id], delta)
+                if (folder == null) Labels.chosen.remove(def.id) else Labels.chosen[def.id] = folder
+                prefs.edit().apply { if (folder == null) remove("label_${def.id}") else putString("label_${def.id}", folder) }.apply()
+                lifecycleScope.launch(Dispatchers.IO) { loadLabels(applicationContext, def) }
+            }
             23 -> {
                 skin = step(Theme.entries, skin, delta)
                 prefs.edit().putInt("theme", skin.ordinal).apply()
@@ -891,7 +984,7 @@ class MainActivity : ComponentActivity() {
         // El logo hace falta siempre: es el nombre del sistema elegido, sobre las tarjetas.
         val styles = (listOf(wanted, CardStyle.Logo) + if (Dual.available) listOf(CardStyle.Console, CardStyle.Controller) else emptyList())
             .distinct().filter { it != CardStyle.Text }
-        val systems = ui.systems.map { it.def }
+        val systems = ui.systems.map { it.def }.filter { !it.own }
         val gate = kotlinx.coroutines.sync.Semaphore(4)
         lifecycleScope.launch {
             var found = 0
@@ -910,6 +1003,7 @@ class MainActivity : ComponentActivity() {
         val key = ui.key(system, ui.games(system)[ui.indexOf(system)])
         reorder(system) { ui.favorites = if (key in ui.favorites) ui.favorites - key else ui.favorites + key }
         prefs.edit().putStringSet("favorites", ui.favorites).apply()
+        assemble()
     }
 
     /** Aplica un cambio que altera el orden y deja la selección sobre el mismo juego. */
@@ -955,14 +1049,197 @@ class MainActivity : ComponentActivity() {
             }
             if (found > 0) {
                 val selected = ui.key(system, ui.games(system)[ui.indexOf(system)])
-                ui.systems = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
-                ui.reorder()
+                ui.library = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+                assemble()
                 ui.systems.firstOrNull { it.def.id == system.def.id }?.let { fresh ->
                     ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
                 }
             }
             ui.message = S.COVERS_RESULT.s(found, missing.size - found) + (stopped?.let { ". $it" } ?: "")
             scraping = false
+        }
+    }
+
+    /** La app elegida en la lista de juegos, si es un sistema de apps. */
+    private fun appOf(system: GameSystem): String? = ui.games(system).getOrNull(ui.indexOf(system))?.app
+
+    /** Sistemas de apps ya montados: así un cambio de favoritos no vuelve a pintar sus carátulas. */
+    private var appSystems: Map<String, GameSystem> = emptyMap()
+
+    /** Vuelve a montar los sistemas de apps, con sus carátulas pintadas fuera del hilo, y luego la lista entera. */
+    private fun refreshShelves(keep: String? = ui.current?.def?.id) {
+        lifecycleScope.launch {
+            val shelves = Shelves.list.filter { it.apps }
+            appSystems = withContext(Dispatchers.IO) { shelves.associate { it.id to GameSystem(shelfDef(it), appGames(applicationContext, it)) } }
+            assemble(keep ?: ui.current?.def?.id)
+        }
+    }
+
+    /** Lista de sistemas: favoritos, colecciones y sistemas propios delante; luego los encontrados. Deja elegido [keep]. */
+    private fun assemble(keep: String? = ui.current?.def?.id) {
+        val apps = Shelves.list.filter { it.apps }.map { GameSystem(shelfDef(it), appSystems[it.id]?.games.orEmpty()) }
+        val pool = ui.library + apps
+        val built = Shelves.list.map { shelf ->
+            if (shelf.apps) apps.first { it.def.id == shelf.id } else GameSystem(shelfDef(shelf), shelfGames(shelf.items, pool))
+        }
+        val favorites = shelfGames(ui.favorites, pool).takeIf { it.isNotEmpty() }?.let { GameSystem(favoritesDef(), it) }
+        val own = listOfNotNull(favorites) + built
+        for (system in own) {
+            val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
+            for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
+        }
+        ui.systems = own + ui.library
+        ui.reorder()
+        val at = ui.systems.indexOfFirst { it.def.id == keep }
+        if (at < 0 && ui.screen == Screen.Games) ui.screen = Screen.Systems
+        ui.systemIndex = (if (at >= 0) at else ui.systemIndex).coerceAtMost(ui.systems.lastIndex).coerceAtLeast(0)
+    }
+
+    private fun openShelf(system: GameSystem) {
+        ui.shelfRow = shelfRows(system.def.id).first()
+        ui.shelfArmed = false
+        ui.shelfOpen = true
+    }
+
+    private fun onShelfKey(system: GameSystem, code: Int, repeat: Int) {
+        val id = system.def.id
+        val rows = shelfRows(id)
+        val shelf = Shelves.of(id)
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> { ui.shelfRow = rows[(rows.indexOf(ui.shelfRow) - 1).coerceAtLeast(0)]; ui.shelfArmed = false }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { ui.shelfRow = rows[(rows.indexOf(ui.shelfRow) + 1).coerceAtMost(rows.lastIndex)]; ui.shelfArmed = false }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (repeat == 0 && ui.shelfRow == 2 && shelf != null) {
+                val color = step(SHELF_COLORS, SHELF_COLORS.firstOrNull { it == shelf.color } ?: SHELF_COLORS[0], if (code == KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1)
+                Shelves.put(shelf.copy(color = color))
+                Shelves.save(prefs)
+                if (shelf.apps) refreshShelves() else assemble()
+            }
+            in CONFIRM -> if (repeat == 0) when (ui.shelfRow) {
+                0 -> if (shelf != null) { ui.shelfOpen = false; ui.picker = Picker(Pick.Rename, id, S.SHELF_NAME.s, emptyList(), emptySet(), shelf.name) }
+                1 -> { ui.shelfOpen = false; if (shelf?.apps == true) pickApps(shelf) else pickGames(id) }
+                2 -> Unit
+                3 -> if (shelf != null) {
+                    if (!ui.shelfArmed) ui.shelfArmed = true else {
+                        ui.shelfOpen = false
+                        // La selección pasa a la tarjeta de al lado.
+                        val next = (ui.systems.getOrNull(ui.systemIndex + 1) ?: ui.systems.getOrNull(ui.systemIndex - 1))?.def?.id
+                        Shelves.list = Shelves.list - shelf
+                        Shelves.save(prefs)
+                        assemble(next)
+                    }
+                }
+            }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.shelfOpen = false
+        }
+    }
+
+    private fun pickGames(target: String) {
+        val chosen = if (target == FAVORITES) ui.favorites else Shelves.of(target)?.items?.toSet() ?: return
+        val name = if (target == FAVORITES) S.FAVORITES.s else Shelves.of(target)!!.name
+        val items = ui.library.flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.name}", it.title, system.def.name) } }
+            .sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
+        ui.picker = Picker(Pick.Games, target, S.PICK_GAMES.s(name), items, chosen)
+    }
+
+    private fun pickApps(shelf: Shelf) {
+        lifecycleScope.launch {
+            val apps = withContext(Dispatchers.IO) { launchableApps(applicationContext) }
+            val chosen = shelf.items.toSet()
+            val items = apps.map { PickItem(it.pkg, it.label, it.pkg) }.sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
+            ui.picker = Picker(Pick.Apps, shelf.id, S.PICK_APPS.s(shelf.name), items, chosen)
+        }
+    }
+
+    private fun pickEmulator(def: SystemDef) {
+        lifecycleScope.launch {
+            val apps = withContext(Dispatchers.IO) { launchableApps(applicationContext) }
+            val chosen = setOfNotNull(Emulators.extra[def.id]?.pkg)
+            val items = apps.map { PickItem(it.pkg, it.label, it.pkg) }.sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
+            ui.settingsOpen = false
+            ui.picker = Picker(Pick.Emulator, def.id, S.PICK_EMULATOR.s(def.name), items, chosen)
+        }
+    }
+
+    private fun onPickerKey(picker: Picker, code: Int, repeat: Int) {
+        val list = picker.results()
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (picker.inList) picker.inList = false else picker.moveKey(-1, 0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (!picker.inList && !picker.moveKey(1, 0) && picker.listed && list.isNotEmpty()) picker.inList = true
+            KeyEvent.KEYCODE_DPAD_UP -> if (picker.inList) picker.row = (picker.row - 1).coerceAtLeast(0) else picker.moveKey(0, -1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (picker.inList) picker.row = (picker.row + 1).coerceAtMost(list.lastIndex) else picker.moveKey(0, 1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (picker.inList) picker.row = (picker.row - 7).coerceAtLeast(0)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (picker.inList) picker.row = (picker.row + 7).coerceAtMost(list.lastIndex.coerceAtLeast(0))
+            KeyEvent.KEYCODE_BUTTON_X -> picker.delete()
+            KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) picker.space()
+            KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) finishPicker(picker, true)
+            // En las listas B guarda lo marcado; al escribir un nombre o elegir emulador, cancela.
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) finishPicker(picker, picker.listed && !picker.single)
+            in CONFIRM -> if (repeat == 0) when {
+                picker.inList -> list.getOrNull(picker.row)?.let { item ->
+                    if (picker.single) {
+                        picker.chosen = setOf(item.id)
+                        finishPicker(picker, true)
+                    } else picker.chosen = if (item.id in picker.chosen) picker.chosen - item.id else picker.chosen + item.id
+                }
+                picker.key == KEY_SPACE -> picker.space()
+                picker.key == KEY_DELETE -> picker.delete()
+                picker.key == KEY_OK -> finishPicker(picker, true)
+                else -> picker.type(KEY_ROWS[picker.key])
+            }
+        }
+        val count = picker.results().size
+        picker.row = picker.row.coerceIn(0, (count - 1).coerceAtLeast(0))
+        if (count == 0) picker.inList = false
+    }
+
+    private fun finishPicker(picker: Picker, accept: Boolean) {
+        ui.picker = null
+        if (!accept) return
+        val name = picker.text.trim()
+        val target = picker.target
+        when (picker.mode) {
+            Pick.NewGames, Pick.NewApps -> {
+                if (name.isEmpty()) { ui.message = S.SHELF_NO_NAME.s; return }
+                val apps = picker.mode == Pick.NewApps
+                val shelf = Shelf("kos-shelf-${System.currentTimeMillis()}", name, apps, emptyList(), SHELF_COLORS[(Shelves.list.size + 1) % SHELF_COLORS.size])
+                Shelves.put(shelf)
+                Shelves.save(prefs)
+                ui.screen = Screen.Systems
+                assemble(shelf.id)
+                if (apps) pickApps(shelf) else pickGames(shelf.id)
+            }
+            Pick.Rename -> {
+                val shelf = target?.let { Shelves.of(it) } ?: return
+                if (name.isEmpty()) return
+                Shelves.put(shelf.copy(name = name))
+                Shelves.save(prefs)
+                if (shelf.apps) refreshShelves() else assemble()
+            }
+            Pick.Games -> if (target == FAVORITES) {
+                // Los favoritos que no salen en la lista (los de apps) se quedan como estaban.
+                ui.favorites = ui.favorites - picker.items.map { it.id }.toSet() + picker.chosen
+                prefs.edit().putStringSet("favorites", ui.favorites).apply()
+                assemble()
+            } else {
+                val shelf = target?.let { Shelves.of(it) } ?: return
+                Shelves.put(shelf.copy(items = picker.chosen.toList()))
+                Shelves.save(prefs)
+                assemble()
+            }
+            Pick.Apps -> {
+                val shelf = target?.let { Shelves.of(it) } ?: return
+                Shelves.put(shelf.copy(items = picker.chosen.toList()))
+                Shelves.save(prefs)
+                refreshShelves()
+            }
+            Pick.Emulator -> {
+                val pkg = picker.chosen.firstOrNull() ?: return
+                val id = target ?: return
+                val app = Launch.App(appLabel(this, pkg) ?: pkg, pkg, "")
+                Emulators.extra[id] = app
+                Emulators.chosen[id] = app.label
+                prefs.edit().putString("emu_app_$id", "$pkg|${app.label}").putString("emu_$id", app.label).apply()
+            }
         }
     }
 

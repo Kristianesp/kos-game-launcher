@@ -967,8 +967,9 @@ internal val Customs = mutableStateMapOf<String, Custom>()
 /** Clave de un juego en [Customs] (y, con el prefijo «shell_», en las preferencias). */
 internal fun customKey(def: SystemDef, game: Game): String = "${def.id}/${game.file.name}"
 
-/** Imagen que lleva el cartucho del juego en la etiqueta: la elegida o, si no, la carátula. */
-private fun labelOf(def: SystemDef, game: Game): java.io.File? = Customs[customKey(def, game)]?.label ?: game.cover
+/** Imagen que lleva el cartucho del juego en la etiqueta: la elegida para él, la elegida para su sistema o, si no, la carátula. */
+private fun labelOf(def: SystemDef, game: Game): java.io.File? =
+    Customs[customKey(def, game)]?.label ?: Labels.images[def.id]?.get(game.file.nameWithoutExtension) ?: game.cover
 
 /** Región entre paréntesis, como la escriben las colecciones No-Intro. */
 private val NO_INTRO = Regex("\\((usa|europe|japan|world|spain|france|germany|italy|australia|korea)")
@@ -1477,6 +1478,13 @@ private val FACES = object : LinkedHashMap<Triple<Cartridge, Int, Int>, ImageBit
 fun launchMillis(def: SystemDef, game: Game): Long =
     if (game.media == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600
 
+/** Parte del alto de su cuadrado que ocupa el soporte del juego, de 0 a 1: el cartucho apaisado deja hueco arriba y abajo. */
+internal fun mediaHeight(def: SystemDef, game: Game): Float {
+    if (game.media != null || def.id in DISCS) return 1f
+    val aspect = cartridge(def, game)?.aspect ?: return 1f
+    return if (aspect > 1f) 1f / aspect else 1f
+}
+
 @Composable
 internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float = { 0f }) {
     val real = game.media
@@ -1487,7 +1495,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
         }
         return
     }
-    DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader, video, spin) }
+    DISCS[def.id]?.let { return DiscCover(def, it, game, accent, size, loader, video, spin) }
     val cart = cartridge(def, game) ?: return
     val box = size * 0.97f
     val w = if (cart.aspect >= 1f) box else box * cart.aspect
@@ -1563,7 +1571,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
 }
 
 @Composable
-private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float) {
+private fun DiscCover(def: SystemDef, disc: Disc, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float) {
     val diameter = size * if (disc.shell) 0.80f else 0.93f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -1585,7 +1593,7 @@ private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: I
             }
         }
         Art(
-            game, accent, loader, crop = true, video = video,
+            game, accent, loader, crop = true, video = video, cover = labelOf(def, game),
             modifier = Modifier.size(diameter).clip(
                 GenericShape { area, _ ->
                     fillType = PathFillType.EvenOdd

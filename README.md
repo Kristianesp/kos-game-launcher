@@ -102,13 +102,32 @@ The screenshots show the app with a personal collection; box art and console ima
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Look › Card background**) and show just the drawing. The logo of the selected system sits above the cards, with its game count below.
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
-- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
+- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Its size is set in **Settings › Game › Showcase size** (small, medium or large, which fills the screen). Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES and Super Nintendo are redrawn from photos of the real ones, each with its own back; the Super Nintendo one has its front edges rounded and a flat back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
 - **Shell colours per game.** Cartridges that were sold in a special colour come out in it: Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, Donkey Kong Land, the Game Boy Advance Pokémon games, Famicom Mini, the golden Zeldas and several dozen more, recognised by file name and region, in French, German and Italian too. The shades are taken from photos of the originals and the plastic has its finish: Gold and Silver carry glitter, Crystal is translucent blue with glitter and the Game Boy Advance Pokémon games are translucent. On Game Boy Color the ROM header says the rest: clear shell for games that only run on the Color, black for those that also run on the original Game Boy; when the ROM is compressed and cannot be read, the name decides. Finishes are drawn once per cartridge, so they cost no smoothness. The stock Game Boy cartridge is the neutral grey of the original and the Game Boy Color one, anthracite.
+- **Collections and favourites.** Games marked with **SELECT** form the **Favourites** collection on
+  their own, first in the system list. **Settings › K'Os › New collection** creates others with games
+  from any system: type a name and pick the games with a search and K'Os' own keyboard, driven with
+  the d-pad. Each game opens with its own system's emulator. **Y** on a collection changes its name,
+  games or colour, or deletes it (the games are left alone).
+
+  | | |
+  | --- | --- |
+  | ![Game search for a collection](docs/buscador-coleccion.png) | ![Collection with games from several systems](docs/coleccion.png) |
+
+- **Your own app systems.** **Settings › K'Os › New app system** creates a system from the Android
+  apps you choose, for example one for *Ports*. Each app shows its icon large and opens like a game;
+  holding **Y** gives it an image of your own.
+
+  ![Ports system made of Android apps](docs/sistema-ports.png)
+
+- **Cartridge or disc image per system.** In the system settings (**Y** in the system list), **Cartridge or disc image** changes the picture on all its cartridges or discs at once: cover, mix image, screenshot, title screen, marquee, 3D box… It offers the ones ES-DE has downloaded for that system; a game with its own label keeps it, and games missing that image show the cover.
+
+  ![Game Boy cartridges with the game's screenshot as the label](docs/imagen-cartucho.png)
 - **Your own cartridge.** Holding **Y** in the game list opens a panel with the cartridge of the chosen game and its options: shell colour (16 colours), finish (plain, glitter, translucent or both) and label. The label can be the cover, another image of the game from your collection or any image on the console (**Own image**), which is copied to `ES-DE/downloaded_media/<system>/labels/` and kept; you can also drop your own images there, named like the ROM. Every change shows at once, and **Reset** goes back to automatic.
 - **Themes.** Dark, light and OLED (pure black), in **Settings › Look › Theme**.
 - **Game boxes with depth.** In the 3D carousel, covers are boxes with the real proportions of each system: Game Boy, NES or Super Nintendo cardboard (landscape), DVD case, CD case, Mega Drive, Master System, Nintendo DS or PSP… and a box of their own for arcade boards (Arcade, CPS, Naomi, Atomiswave) and Pico-8, which never had one. The ones at the sides show their edge, tinted with the main colour of each cover, and get smaller the further away they are. When a cover does not have the shape of its system's box, the cover wins. The floor reflection, spine included, can be turned off in **Settings › Look** for smoother scrolling on modest handhelds.
@@ -177,6 +196,10 @@ emulator and, where it makes sense, alternatives: press **Y** on a system and ch
 | Neo Geo Pocket Color | RetroArch · Beetle NeoPop | RACE |
 | Neo Geo / Arcade / CPS | RetroArch · FinalBurn Neo | MAME 2003-Plus |
 | PICO-8 | RetroArch · Retro8 | — |
+
+An emulator K'Os does not know? The **Emulator: other app** row lets you pick any installed app as
+that system's emulator; K'Os hands it the game and, if the app does not take games from other apps,
+opens it without one and tells you. **←** removes it.
 
 If the chosen app is not installed, K'Os says so instead of failing silently, and the settings row
 shows it as *not installed*. RetroArch cores are downloaded from RetroArch itself (*Load Core →
@@ -353,6 +376,7 @@ as soon as the service reports that the quota has been reached.
 | `GameMenu.kt` | In-game menu and the service that sees SELECT + START |
 | `Status.kt` | Status bar |
 | `Strings.kt` | Interface translations |
+| `Shelves.kt` | Favourites, collections, app systems and keyboard |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
 | `Dual.kt` | Second screen, showcase, videos and viewer |
 
