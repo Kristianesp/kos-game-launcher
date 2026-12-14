@@ -63,7 +63,7 @@ private fun retroArchIntent(context: Context, flags: Int) = Intent(Intent.ACTION
 }
 
 /** Pone delante el RetroArch que siga abierto, con el juego que tuviera. */
-fun showRetroArch(context: Context): Boolean = runCatching { context.startActivity(retroArchIntent(context, 0)) }.isSuccess
+fun showRetroArch(context: Context): Boolean = runCatching { context.startActivity(retroArchIntent(context, 0), Dual.sameScreen()) }.isSuccess
 
 /**
  * Cierra RetroArch desde fuera, que Android no permite hacer directamente: al vaciarle la tarea
@@ -72,7 +72,7 @@ fun showRetroArch(context: Context): Boolean = runCatching { context.startActivi
  * la red por si llegara a rearrancar: así se cierra solo en cuanto se le tapa.
  */
 fun quitRetroArch(context: Context): Boolean = runCatching {
-    context.startActivity(retroArchIntent(context, Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("QUITFOCUS", ""))
+    context.startActivity(retroArchIntent(context, Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("QUITFOCUS", ""), Dual.sameScreen())
 }.isSuccess
 
 /** Paquete que se abre para ese emulador. */
@@ -112,7 +112,7 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
     return try {
-        context.startActivity(intent)
+        context.startActivity(intent, Dual.gameOptions(context, system))
         LaunchResult.Started
     } catch (e: Exception) {
         LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))

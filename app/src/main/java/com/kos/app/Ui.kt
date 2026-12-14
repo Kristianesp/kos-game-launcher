@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
@@ -102,12 +105,7 @@ private fun Screens(ui: UiState) {
         animationSpec = tween(280),
         label = "accent",
     )
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Ink)
-            .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.42f), Ink))),
-    ) {
+    Box(Modifier.fillMaxSize().then(backdrop(ui.current?.def))) {
         when {
             !ui.hasAccess -> Notice(S.NEED_ACCESS.s, S.NEED_ACCESS_HOW.s)
             ui.loading -> Notice(S.SEARCHING_GAMES.s, "")
@@ -134,6 +132,29 @@ private fun Screens(ui: UiState) {
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
+}
+
+/** Fondo de algunos sistemas con los colores de su consola: el de arriba y un toque en la esquina de abajo. */
+private val BACKDROPS = mapOf(
+    // Gris de la carcasa de la Game Boy y el magenta de sus botones.
+    "gb" to (Color(0xFFB9B8B0) to Color(0xFFA51E5C)),
+)
+
+/** Fondo de la pantalla: degradado del color del sistema hacia el negro, con su toque si lo tiene. */
+@Composable
+internal fun backdrop(def: SystemDef?): Modifier {
+    val look = def?.let { BACKDROPS[it.id] }
+    val top by animateColorAsState(look?.first ?: def?.color?.let { Color(it) } ?: Muted, tween(280), label = "top")
+    val touch by animateColorAsState(look?.second?.copy(alpha = 0.50f) ?: Color.Transparent, tween(280), label = "touch")
+    return Modifier
+        .background(Ink)
+        .background(Brush.verticalGradient(listOf(lerp(Ink, top, 0.42f), Ink)))
+        .drawBehind {
+            if (touch.alpha > 0f) {
+                val corner = Offset(size.width, size.height)
+                drawRect(Brush.radialGradient(listOf(touch, Color.Transparent), center = corner, radius = size.minDimension * 0.8f))
+            }
+        }
 }
 
 @Composable
@@ -270,7 +291,7 @@ private fun SystemsScreen(ui: UiState) {
             vertical = false,
             spacing = 250.dp,
             modifier = Modifier.fillMaxWidth().weight(1f),
-        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.art[ui.systems[index].def.id]) }
+        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)]) }
         BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
         Spacer(Modifier.height(6.dp))
         BasicText(S.GAMES_COUNT.s(system.games.size), style = text(15, color = Muted))
@@ -286,14 +307,10 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?)
     val shape = RoundedCornerShape(28.dp)
     if (art != null) {
         // Los logos están pensados para fondo claro: tarjeta clara con una franja del color del sistema.
-        Box(Modifier.size(width = 270.dp, height = 320.dp).shadow(24.dp, shape).clip(shape).background(if (style.dark) Color(0xFF23262E) else Color(0xFFF1EFE9))) {
-            AsyncImage(
-                model = art,
-                imageLoader = imageLoader(context),
-                contentDescription = system.def.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 26.dp).padding(bottom = 30.dp).size(218.dp),
-            )
+        // Consolas y mandos van a color, unos claros y otros negros: un gris medio deja ver los dos.
+        val back = if (style.dark) Brush.verticalGradient(listOf(Color(0xFF6A7080), Color(0xFF3E434F))) else SolidColor(Color(0xFFF1EFE9))
+        Box(Modifier.size(width = 270.dp, height = 320.dp).shadow(24.dp, shape).clip(shape).background(back)) {
+            SystemArt(art, system.def, style, Modifier.align(Alignment.Center).padding(horizontal = 26.dp).padding(bottom = 30.dp).size(218.dp))
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(42.dp).background(color)) {
                 BasicText(
                     system.def.name.uppercase(),
@@ -328,13 +345,68 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?)
     }
 }
 
+/** Recorta los márgenes transparentes: cada tema deja un hueco distinto alrededor del dibujo. */
+private object Trim : coil.transform.Transformation {
+    override val cacheKey = "trim"
+
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val w = input.width
+        val h = input.height
+        val pixels = IntArray(w * h)
+        input.getPixels(pixels, 0, w, 0, 0, w, h)
+        var left = w
+        var top = h
+        var right = -1
+        var bottom = -1
+        for (y in 0 until h) for (x in 0 until w) if (pixels[y * w + x] ushr 24 > 16) {
+            if (x < left) left = x
+            if (x > right) right = x
+            if (y < top) top = y
+            if (y > bottom) bottom = y
+        }
+        if (right < left || (left == 0 && top == 0 && right == w - 1 && bottom == h - 1)) return input
+        return android.graphics.Bitmap.createBitmap(input, left, top, right - left + 1, bottom - top + 1)
+    }
+}
+
+/** Parte del lado del hueco que ocupa un dibujo cuadrado; los alargados se compensan para pesar lo mismo. */
+private const val ART_WEIGHT = 0.74f
+
+/**
+ * Arte de un sistema, sin sus márgenes y con la misma superficie aproximada que los demás, para
+ * que una consola no se vea el doble que otra. Los mandos que el tema dibuja de pie se giran.
+ */
+@Composable
+internal fun SystemArt(art: java.io.File, def: SystemDef, style: CardStyle, modifier: Modifier) {
+    val context = LocalContext.current
+    var aspect by remember(art) { mutableStateOf(1f) }
+    val request = remember(art) { coil.request.ImageRequest.Builder(context).data(art).transformations(Trim).allowHardware(false).build() }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = min(maxWidth.value, maxHeight.value)
+        var w = min(side, ART_WEIGHT * side * kotlin.math.sqrt(aspect))
+        var h = w / aspect
+        if (h > side) {
+            h = side
+            w = h * aspect
+        }
+        AsyncImage(
+            model = request,
+            imageLoader = imageLoader(context),
+            contentDescription = def.name,
+            contentScale = ContentScale.Fit,
+            onSuccess = { state -> state.painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) aspect = it.width / it.height } },
+            modifier = Modifier.size(w.dp, h.dp).graphicsLayer { rotationZ = if (turned(def, style)) -90f else 0f },
+        )
+    }
+}
+
 private var loader: ImageLoader? = null
 
 /**
  * Único cargador de imágenes de la app. Entiende SVG, guarda las imágenes opacas con 16 bits
  * por píxel (la mitad de memoria) y limita la caché a una fracción pequeña de la memoria.
  */
-private fun imageLoader(context: Context): ImageLoader =
+internal fun imageLoader(context: Context): ImageLoader =
     loader ?: ImageLoader.Builder(context.applicationContext)
         .components { add(SvgDecoder.Factory()) }
         .allowRgb565(true)
@@ -364,35 +436,80 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.IN_GAME_MENU.s to if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s,
         S.MEDIA_CROP.s to if (cropsMedia(def)) S.MEDIA_CROP_ON.s else S.MEDIA_CROP_OFF.s,
         S.MEDIA_TURN.s to if (standsUpright(def)) S.MEDIA_TURN_UP.s else S.MEDIA_TURN_FLAT.s,
+        S.DUAL.s to when (Dual.mode) { 0 -> S.DUAL_OFF.s; 1 -> S.DUAL_STAGE.s; else -> S.DUAL_LIST.s },
+        S.GAME_SCREEN.s to Dual.label(context, def),
+        S.VIDEOS.s to if (!Dual.videos) S.VIDEOS_OFF.s else if (Dual.videoDelay == 0) S.VIDEOS_NOW.s else S.VIDEOS_AFTER.s(Dual.videoDelay),
+        S.FETCH_COVERS.s to S.FETCH_COVERS_GO.s(def.name),
     )
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
-    Column(
-        Modifier
-            .align(Alignment.Center)
-            .width(520.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF1B1D24))
-            .padding(horizontal = 26.dp, vertical = 24.dp),
-    ) {
-        BasicText(if (ui.settingsGeneral) S.SETTINGS.s else def.name.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp))
-        Spacer(Modifier.height(16.dp))
-        for (index in settingsRows(ui.settingsGeneral, def)) {
-            val (name, value) = rows[index]
-            val selected = index == ui.settingsRow
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) lerp(Color(0xFF1B1D24), accent, 0.45f) else Color.Transparent)
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
-                BasicText(if (selected) "‹  $value  ›" else value, style = text(16, color = if (selected) Paper else Muted))
+    val help = listOf(
+        S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
+        S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
+    )
+    val panel = Color(0xFF1B1D24)
+    // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
+    Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 780.dp).fillMaxWidth().padding(horizontal = 30.dp).padding(top = 24.dp)) {
+        BasicText(
+            if (ui.settingsGeneral) S.SETTINGS.s else "${S.SETTINGS.s}  ·  ${def.name.uppercase()}",
+            style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1,
+        )
+        Spacer(Modifier.height(14.dp))
+        if (ui.settingsGeneral) {
+            // Secciones: la elegida, resaltada; se cambia con L1 y R1.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText("L1", style = text(10, FontWeight.Bold, Muted))
+                Spacer(Modifier.width(10.dp))
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(4.dp)) {
+                    listOf(S.TAB_LOOK, S.TAB_PLAY, S.TAB_APP).forEachIndexed { page, name ->
+                        val on = page == ui.settingsPage
+                        BasicText(
+                            name.s.uppercase(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (on) lerp(panel, accent, 0.55f) else Color.Transparent)
+                                .padding(vertical = 8.dp),
+                            style = text(12, FontWeight.Bold, if (on) Paper else Muted, TextAlign.Center).copy(letterSpacing = 2.sp),
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                BasicText("R1", style = text(10, FontWeight.Bold, Muted))
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            for (index in settingsRows(ui.settingsGeneral, def, ui.settingsPage)) {
+                val (name, value) = rows[index]
+                val selected = index == ui.settingsRow
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) lerp(panel, accent, 0.45f) else Color.Transparent)
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(name, style = text(17, FontWeight.Bold), maxLines = 1)
+                    Spacer(Modifier.width(16.dp))
+                    BasicText(
+                        if (selected) "‹  $value  ›" else value,
+                        modifier = Modifier.weight(1f),
+                        style = text(15, color = if (selected) Paper else Muted, align = TextAlign.End),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Hints(S.HINTS_SETTINGS.s)
+        // Para qué sirve la opción elegida.
+        BasicText(
+            help[ui.settingsRow].s,
+            modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 14.dp),
+            style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(12.dp))
+        Hints(S.HINTS_SETTINGS.s + if (ui.settingsGeneral) "     L1 / R1  " + S.SECTION.s else "")
     }
 }
 
@@ -403,9 +520,17 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val game = games[index]
     val title = if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title
     val header = "${system.def.name.uppercase()}   ${index + 1} / ${games.size}   ${ui.sort.label.uppercase()}"
-    val hints = S.HINTS_GAMES.s
-    val zoom by animateFloatAsState(if (ui.launching) 1.35f else 1f, tween(160), label = "launch")
+    // Con dos pantallas, «Jugar» dice en cuál se abrirá (▲ principal, ▼ la otra) y qué hace mantener A.
+    val hints = S.HINTS_GAMES.s.let { all ->
+        if (!Dual.available) return@let all
+        val up = Dual.screenOf(system.def, other = false) == 0
+        all.substringBefore("     ") + (if (up) " ▲" else " ▼") + "  ·  " + S.HOLD.s + (if (up) " ▼" else " ▲") + "     " + all.substringAfter("     ")
+    }
     val media = system.def.takeIf { ui.covers == Covers.Media }
+    // Con escaparate en la otra pantalla, el vídeo sale allí; con una sola, aquí, en la carátula elegida.
+    val clip = clipOf(ui, game, Dual.second == null && !ui.launching)
+    // Al abrir, la carátula crece; el cartucho o el disco tienen su propia animación.
+    val zoom by animateFloatAsState(if (ui.launching && media == null) 1.35f else 1f, tween(160), label = "launch")
 
     if (ui.view == ViewMode.Column) {
         Column(Modifier.fillMaxSize()) {
@@ -413,7 +538,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             BasicText(header, modifier = Modifier.fillMaxWidth(), style = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp))
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight(), zoom = zoom) {
-                    Cover(games[it], accent, 200.dp, media = media)
+                    Cover(games[it], accent, 200.dp, media = media, launch = ui.launching && it == index, video = clip.takeIf { _ -> it == index })
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -431,7 +556,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 modifier = Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, flow = flow, zoom = zoom,
             ) {
-                if (cube) CubeFace(games[it], accent, media) else if (flow) Cover(games[it], accent, 250.dp, reflect = true) else Cover(games[it], accent, 300.dp, media = media)
+                if (cube) CubeFace(games[it], accent, media, ui.launching && it == index, clip.takeIf { _ -> it == index }) else if (flow) Cover(games[it], accent, 250.dp, reflect = true) else Cover(games[it], accent, 300.dp, media = media, launch = ui.launching && it == index, video = clip.takeIf { _ -> it == index })
             }
             BasicText(
                 title,
@@ -448,21 +573,21 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color, media: SystemDef?) {
+private fun CubeFace(game: Game, accent: Color, media: SystemDef?, launch: Boolean, video: Clip?) {
     Box(
         Modifier
             .size(320.dp)
             .background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f))))
             .padding(14.dp),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp, media = media) }
+    ) { Cover(game, accent, 292.dp, media = media, launch = launch, video = video) }
 }
 
 /** Carátula del juego, o una caja con el título cuando no hay imagen. Con [media], su cartucho o disco. */
 @Composable
-private fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null) {
+internal fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null, launch: Boolean = false, video: Clip? = null) {
     if (media != null && (game.media != null || hasMedia(media))) {
-        MediaCover(media, game, accent, size, imageLoader(LocalContext.current))
+        MediaCover(media, game, accent, size, imageLoader(LocalContext.current), launch, video)
         return
     }
     if (reflect && game.cover != null) {
@@ -488,7 +613,7 @@ private fun Cover(game: Game, accent: Color, size: Dp, reflect: Boolean = false,
         }
         return
     }
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+    Swap(video, size) {
         if (game.cover != null) {
             AsyncImage(
                 model = game.cover,

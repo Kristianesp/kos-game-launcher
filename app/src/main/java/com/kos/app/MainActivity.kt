@@ -20,13 +20,27 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /** Filas del panel: emulador (8), filtro (0) y encuadre (1) son del sistema; el resto, generales. */
 /** [def]: el sistema abierto; si usa cartucho se ofrece recortar su carátula y, si es apaisado, ponerlo de pie. */
-fun settingsRows(general: Boolean, def: SystemDef? = null): List<Int> =
-    if (general) (2..7).toList() + listOf(10, 9)
-    else listOf(8, 0, 1) + listOfNotNull(11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) })
+/** Los generales van en tres secciones ([page]), que se cambian con L1 y R1: aspecto, juego y K'Os. */
+const val SETTINGS_PAGES = 3
+
+/** Segundos de espera que se pueden elegir para el vídeo de un juego. */
+val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
+
+fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
+    if (general) when (page) {
+        0 -> listOf(2, 3, 4, 7)
+        1 -> listOfNotNull(6, 15, 10, 13.takeIf { Dual.available })
+        else -> listOf(5, 16, 9)
+    }
+    else listOf(8, 0, 1) + listOfNotNull(11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) }, 14.takeIf { Dual.available })
+
+/** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. */
+fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
 
 enum class Screen { Systems, Games, Music }
 
@@ -51,6 +65,12 @@ class UiState {
     var view by mutableStateOf(ViewMode.Row)
     var sort by mutableStateOf(Sort.Name)
     var launching by mutableStateOf(false)
+
+    /** Juego cuyo vídeo o carátula se está viendo a pantalla completa. */
+    var viewer by mutableStateOf<Game?>(null)
+
+    /** El vídeo del visor trae dos pantallas apiladas y se reparte entre las dos de la consola. */
+    var viewerSplit = false
     val music = MusicPlayer()
     var message by mutableStateOf<String?>(null)
     val gameIndex = mutableStateMapOf<String, Int>()
@@ -74,12 +94,13 @@ class UiState {
     var updateStatus by mutableStateOf("")
     var updating by mutableStateOf(false)
     var settingsRow by mutableStateOf(0)
+    var settingsPage by mutableStateOf(0)
 
     /** El panel muestra los ajustes generales (START) o solo los del sistema seleccionado (Y). */
     var settingsGeneral by mutableStateOf(true)
 
     /** Cambia al terminar una descarga de logos, para que las tarjetas vuelvan a mirar el disco. */
-    var art by mutableStateOf<Map<String, java.io.File>>(emptyMap())
+    val arts = mutableStateMapOf<String, java.io.File>()
 
     /** Favoritos y última vez jugado, por clave de juego. */
     var favorites by mutableStateOf<Set<String>>(emptySet())
@@ -112,7 +133,7 @@ class UiState {
 }
 
 class MainActivity : ComponentActivity() {
-    private val ui = UiState()
+    internal val ui = UiState()
     private val prefs by lazy { getSharedPreferences("kos", MODE_PRIVATE) }
 
     /** Juego que esperaba a que el usuario diera acceso a su carpeta. */
@@ -165,12 +186,19 @@ class MainActivity : ComponentActivity() {
         for (def in SYSTEMS) prefs.getString("emu_${def.id}", null)?.let { Emulators.chosen[def.id] = it }
         for (def in SYSTEMS) if (prefs.contains("crop_${def.id}")) MediaCrop[def.id] = prefs.getBoolean("crop_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("upright_${def.id}")) MediaUpright[def.id] = prefs.getBoolean("upright_${def.id}", false)
+        for (def in SYSTEMS) if (prefs.contains("game_screen_${def.id}")) Dual.gameScreen[def.id] = prefs.getInt("game_screen_${def.id}", 0)
+        Dual.mode = prefs.getInt("dual", 1)
+        Dual.videos = prefs.getBoolean("videos", true)
+        Dual.videoDelay = prefs.getInt("video_delay", 2)
+        Dual.main = this
         ui.favorites = prefs.getStringSet("favorites", emptySet())!!.toSet()
         ui.played = prefs.getStringSet("played", emptySet())!!.mapNotNull {
             val at = it.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
             it.substringAfter('|') to at
         }.toMap()
-        setContent { KosApp(ui) }
+        // Con las pantallas intercambiadas, esta ventana enseña el escaparate y la otra, la lista.
+        val display = displayId
+        setContent { Rested(display) { if (Dual.listOnSecond) Stage(ui) else KosApp(ui); Viewer(ui, display) } }
     }
 
     override fun onStart() {
@@ -185,6 +213,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         onUpdateFailed = null
+        if (Dual.main === this) Dual.main = null
+        Dual.second?.finish()
         ui.music.release()
         super.onDestroy()
     }
@@ -243,10 +273,21 @@ class MainActivity : ComponentActivity() {
         if (access && (!ui.hasAccess || ui.systems.isEmpty())) rescan()
         ui.hasAccess = access
         if (!access) ui.loading = false
+        val dual = Dual.available
+        Dual.sync(this)
+        // Al aparecer la segunda pantalla hace falta el arte del escaparate.
+        if (Dual.available && !dual && ui.systems.isNotEmpty()) fetchArt()
+        returned(displayId)
+    }
+
+    /** Una ventana de K'Os vuelve a verse en [display]; si allí estaba el juego, se ha salido de él. */
+    fun returned(display: Int) {
         ui.launching = false
         // Sin el núcleo, RetroArch se queda en negro y no avisa; Android no deja mirar sus núcleos,
         // así que volver a los pocos segundos es la única pista de que no llegó a arrancar.
         ui.gameKeys = gameKeysEnabled(this)
+        if (Session.inGame && Dual.gameDisplay.let { it != null && it != display }) return
+        Dual.playing = null
         Session.launcherVisible = true
         if (Session.inGame && Session.closing == null && Session.system?.active is Launch.RetroArch) Session.suspended = true
         Session.inGame = false
@@ -259,8 +300,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        Session.launcherVisible = false
+        covered(displayId)
         super.onPause()
+    }
+
+    /** Algo tapa la ventana de K'Os de [display]; solo cuenta si es la pantalla del juego. */
+    fun covered(display: Int) {
+        if (Dual.gameDisplay.let { it == null || it == display }) Session.launcherVisible = false
     }
 
     /** Tras salir con el menú del juego: cierra el emulador ya tapado y, si se pidió, reabre el juego. */
@@ -291,6 +337,9 @@ class MainActivity : ComponentActivity() {
 
     private var ignoreKeysUntil = 0L
 
+    /** A está pulsada sobre un juego y aún no se sabe si es pulsación corta o mantenida. */
+    private var armed = false
+
     private fun rescan() {
         ui.loading = true
         lifecycleScope.launch {
@@ -313,19 +362,41 @@ class MainActivity : ComponentActivity() {
             .onFailure { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = key(event) ?: super.dispatchKeyEvent(event)
+
+    /** Botón pulsado en cualquiera de las dos ventanas. Devuelve null si le toca a Android. */
+    fun key(event: KeyEvent): Boolean? {
         val code = event.keyCode
-        val ours = code in HANDLED
-        if (!ours) return super.dispatchKeyEvent(event)
+        if (code !in HANDLED) return null
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) Dual.wake++
         if (android.os.SystemClock.uptimeMillis() < ignoreKeysUntil) return true
         if (event.action == KeyEvent.ACTION_DOWN && onKey(code, event.repeatCount)) return true
+        // Con dos pantallas, A abre el juego al soltarla: mantenida lo manda a la otra pantalla.
+        if (event.action == KeyEvent.ACTION_UP && code in CONFIRM && armed) {
+            armed = false
+            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { play(it, ui.games(it)[ui.indexOf(it)], other = false) }
+            return true
+        }
         // El botón atrás en la pantalla principal sigue el comportamiento normal de Android.
-        return if (code == KeyEvent.KEYCODE_BACK) super.dispatchKeyEvent(event) else true
+        return if (code == KeyEvent.KEYCODE_BACK) null else true
+    }
+
+    /** Elige qué hace la segunda pantalla y lo aplica al momento. */
+    private fun setDual(mode: Int) {
+        Dual.mode = mode
+        Dual.refused = false
+        prefs.edit().putInt("dual", mode).apply()
+        Dual.sync(this)
     }
 
     /** Devuelve true si la tecla se ha gestionado. */
     private fun onKey(code: Int, repeat: Int): Boolean {
         if (ui.intro) return true
+        // R3 intercambia lista y escaparate entre las dos pantallas.
+        if (code == KeyEvent.KEYCODE_BUTTON_THUMBR) {
+            if (repeat == 0 && Dual.second != null) setDual(if (Dual.mode == 2) 1 else 2)
+            return true
+        }
         if (!scraping) ui.message = null
         if (!ui.hasAccess) {
             if (code in CONFIRM && repeat == 0) askAccess()
@@ -333,10 +404,19 @@ class MainActivity : ComponentActivity() {
         }
         val system = ui.current ?: return code != KeyEvent.KEYCODE_BACK
         if (ui.launching) return true
+        if (ui.viewer != null) {
+            if (repeat == 0 && (code in CONFIRM || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BACK)) ui.viewer = null
+            return true
+        }
         if (ui.settingsOpen) {
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = settingsRows(ui.settingsGeneral, system.def).let { it[(it.indexOf(ui.settingsRow) - 1).coerceAtLeast(0)] }
-                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = settingsRows(ui.settingsGeneral, system.def).let { it[(it.indexOf(ui.settingsRow) + 1).coerceAtMost(it.lastIndex)] }
+                KeyEvent.KEYCODE_DPAD_UP -> ui.settingsRow = settingsRows(ui.settingsGeneral, system.def, ui.settingsPage).let { it[(it.indexOf(ui.settingsRow) - 1).coerceAtLeast(0)] }
+                KeyEvent.KEYCODE_DPAD_DOWN -> ui.settingsRow = settingsRows(ui.settingsGeneral, system.def, ui.settingsPage).let { it[(it.indexOf(ui.settingsRow) + 1).coerceAtMost(it.lastIndex)] }
+                KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0 && ui.settingsGeneral) {
+                    val step = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
+                    ui.settingsPage = (ui.settingsPage + step + SETTINGS_PAGES) % SETTINGS_PAGES
+                    ui.settingsRow = settingsRows(true, page = ui.settingsPage).first()
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) changeSetting(system, -1)
                 KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) changeSetting(system, 1)
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> ui.settingsOpen = false
@@ -374,8 +454,15 @@ class MainActivity : ComponentActivity() {
                 next -> moveGame(system, 1)
                 KeyEvent.KEYCODE_BUTTON_L1 -> moveGame(system, -10)
                 KeyEvent.KEYCODE_BUTTON_R1 -> moveGame(system, 10)
-                in CONFIRM -> if (repeat == 0) play(system, ui.games(system)[ui.indexOf(system)])
-                KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) scrape(system)
+                in CONFIRM -> when {
+                    !Dual.available -> if (repeat == 0) play(system, ui.games(system)[ui.indexOf(system)], other = false)
+                    repeat == 0 -> armed = true
+                    armed -> {
+                        armed = false
+                        play(system, ui.games(system)[ui.indexOf(system)], other = true)
+                    }
+                }
+                KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) view(ui.games(system)[ui.indexOf(system)])
                 KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) {
                     ui.view = ViewMode.entries[(ui.view.ordinal + 1) % ViewMode.entries.size]
                     prefs.edit().putInt("view", ui.view.ordinal).apply()
@@ -394,6 +481,7 @@ class MainActivity : ComponentActivity() {
         Session.game = game
         Session.pkg = packageOf(applicationContext, def.active)
         Session.inGame = true
+        Dual.playing = Dual.gameDisplay
     }
 
     /**
@@ -410,11 +498,21 @@ class MainActivity : ComponentActivity() {
     }
 
     /** La carátula crece un instante antes de abrir el emulador. */
-    private fun play(system: GameSystem, game: Game) {
+    private fun play(system: GameSystem, game: Game, other: Boolean = Dual.other) {
         ui.launching = true
-        if (Session.suspended && system.def.active is Launch.RetroArch) return replaceRetroArch(system.def, game)
+        Dual.other = other
+        val behind = Session.suspended && system.def.active is Launch.RetroArch
+        // Desde Android 14 no se puede cerrar otra app tapada: hay que traer a RetroArch delante para cerrarlo.
+        if (behind && android.os.Build.VERSION.SDK_INT >= 34) return replaceRetroArch(system.def, game)
         lifecycleScope.launch {
-            delay(170)
+            if (behind) {
+                // Hasta Android 13 se cierra sin que se vea, tapado por K'Os.
+                Session.suspended = false
+                runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(packageOf(applicationContext, system.def.active)) }
+                delay(250)
+            }
+            // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
+            delay(if (ui.covers == Covers.Media || Dual.second != null) launchMillis(system.def) else 170)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
             Session.resume = false
             when (val result = launchGame(this@MainActivity, system.def, game)) {
@@ -428,6 +526,8 @@ class MainActivity : ComponentActivity() {
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
                     delay(1500)
                     if (ui.sort == Sort.Recent) reorder(system) {}
+                    // Con dos pantallas la lista puede seguir a la vista: la carátula vuelve a su tamaño.
+                    if (Dual.gameDisplay != null) ui.launching = false
                     return@launch
                 }
                 is LaunchResult.Failed -> ui.message = result.message
@@ -464,7 +564,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openSettings(general: Boolean) {
         ui.settingsGeneral = general
-        ui.settingsRow = settingsRows(general).first()
+        ui.settingsRow = settingsRows(general, page = ui.settingsPage).first()
         ui.settingsOpen = true
     }
 
@@ -509,11 +609,27 @@ class MainActivity : ComponentActivity() {
         val def = system.def
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
+            16 -> scrape(system)
             10 -> if (ui.gameKeys) {
                 ui.message = S.IN_GAME_READY.s
             } else {
                 runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
+            }
+            13 -> setDual((Dual.mode + delta + 3) % 3)
+            15 -> {
+                // Apagados y, después, cada espera.
+                val options = listOf(-1) + VIDEO_DELAYS
+                val choice = step(options, if (Dual.videos) Dual.videoDelay else -1, delta)
+                Dual.videos = choice >= 0
+                if (choice >= 0) Dual.videoDelay = choice
+                prefs.edit().putBoolean("videos", Dual.videos).putInt("video_delay", Dual.videoDelay).apply()
+            }
+            14 -> {
+                val count = Dual.displays(this).size.coerceAtLeast(1)
+                val screen = ((Dual.gameScreen[def.id] ?: 0) + delta + count) % count
+                Dual.gameScreen[def.id] = screen
+                prefs.edit().putInt("game_screen_${def.id}", screen).apply()
             }
             12 -> {
                 val upright = !standsUpright(def)
@@ -541,7 +657,6 @@ class MainActivity : ComponentActivity() {
             }
             2 -> {
                 ui.cards = step(CardStyle.entries, ui.cards, delta)
-                ui.art = emptyMap()
                 prefs.edit().putInt("cards", ui.cards.ordinal).apply()
                 fetchArt()
             }
@@ -578,23 +693,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Baja los logos que falten para el estilo de tarjeta elegido. */
+    /**
+     * Arte de las tarjetas, y con dos pantallas también el de consola y mando para el escaparate.
+     * Cada imagen aparece en cuanto está, sin esperar a las demás.
+     */
     private fun fetchArt() {
-        val style = ui.cards
-        if (style == CardStyle.Text) return
+        val wanted = ui.cards
+        val styles = (listOf(wanted) + if (Dual.available) listOf(CardStyle.Console, CardStyle.Controller) else emptyList())
+            .distinct().filter { it != CardStyle.Text }
+        val systems = ui.systems.map { it.def }
+        val gate = kotlinx.coroutines.sync.Semaphore(4)
         lifecycleScope.launch {
-            val systems = ui.systems.map { it.def }
-            // Los archivos se buscan fuera del hilo de la interfaz: pintar una tarjeta no toca el disco.
-            suspend fun refresh() {
-                val found = withContext(Dispatchers.IO) {
-                    systems.mapNotNull { def -> artFile(applicationContext, def, style)?.let { def.id to it } }.toMap()
+            var found = 0
+            kotlinx.coroutines.coroutineScope {
+                for (style in styles) for (def in systems) launch {
+                    val file = ui.arts[artKey(style, def)] ?: gate.withPermit { downloadArt(applicationContext, def, style) } ?: return@launch
+                    ui.arts[artKey(style, def)] = file
+                    if (style == wanted) found++
                 }
-                if (ui.cards == style) ui.art = found
             }
-            refresh()
-            val missing = downloadArt(applicationContext, systems, style)
-            refresh()
-            if (missing == systems.size) ui.message = S.ART_FAILED.s
+            if (found == 0 && wanted != CardStyle.Text && systems.isNotEmpty() && ui.cards == wanted) ui.message = S.ART_FAILED.s
         }
     }
 
@@ -613,6 +731,25 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Descarga las carátulas que faltan en el sistema y recarga la biblioteca si llega alguna. */
+    /** Abre el visor a pantalla completa con el vídeo del juego, o su carátula si no tiene. */
+    private fun view(game: Game) {
+        val video = game.video
+        if (video == null && game.cover == null) { ui.message = S.NO_MEDIA.s; return }
+        // Los vídeos de dos pantallas vienen en vertical, una encima de otra.
+        ui.viewerSplit = video != null && runCatching {
+            val meta = android.media.MediaMetadataRetriever()
+            try {
+                meta.setDataSource(video.path)
+                val w = meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt()
+                val h = meta.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)!!.toInt()
+                h > w * 1.2f
+            } finally {
+                meta.release()
+            }
+        }.getOrDefault(false)
+        ui.viewer = game
+    }
+
     private fun scrape(system: GameSystem) {
         if (scraping) return
         val missing = system.games.filter { it.cover == null }
@@ -657,7 +794,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBR,
         )
     }
 }

@@ -40,6 +40,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Ventana de la segunda pantalla en consolas que la tienen: escaparate o lista. -->
+        <activity
+            android:name=".SecondActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
         <!-- Menú sobre el juego en marcha: en su propia tarea para no traer el lanzador al frente. -->
         <activity
             android:name=".MenuActivity"

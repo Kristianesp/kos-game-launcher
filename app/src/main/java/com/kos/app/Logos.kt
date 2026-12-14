@@ -19,7 +19,8 @@ private const val SLATE = "https://raw.githubusercontent.com/GeekRhapsody/slate-
 enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, val sources: List<String>) {
     Text(S.CARD_TEXT, null, false, emptyList()),
     Logo(S.CARD_LOGO, "system", false, listOf("$CARBON/%s/art/system.svg", "$SLATE/%s/images/logo.svg")),
-    Controller(S.CARD_CONTROLLER, "controller", true, listOf("$CARBON/%s/art/controller.svg", "$SLATE/%s/images/controller.svg")),
+    // El mando real, a color; en las portátiles, la consola. Ver [sourcesFor].
+    Controller(S.CARD_CONTROLLER, "mando", true, listOf("$SLATE/%s/images/controller.svg")),
     // Solo la consola, sin cartucho ni disco. Recalbox separa algunas por región.
     Console(
         S.CARD_CONSOLE, "console-only", true,
@@ -29,6 +30,19 @@ enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, v
     val label: String get() = text.s
 }
 
+/** Portátiles: no tienen mando aparte, así que su «mando» es la propia consola. */
+private val HANDHELDS = setOf("gb", "gbc", "gba", "nds", "gamegear", "psp", "ngpc")
+
+/** Placas de recreativa: comparten la palanca y los botones de «arcade». */
+private val BOARDS = setOf("cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
+
+/** De dónde sale el arte de ese sistema: todo del mismo estilo a color, con la consola en las portátiles. */
+fun CardStyle.sourcesFor(def: SystemDef): List<String> =
+    if (this == CardStyle.Controller && def.id in HANDHELDS) CardStyle.Console.sources else sources
+
+/** Slate dibuja los mandos de pie; se giran para verlos como se cogen. El de Wii sí va de pie. */
+fun turned(def: SystemDef, style: CardStyle): Boolean = style == CardStyle.Controller && def.id !in HANDHELDS && def.id != "wii"
+
 private const val RECALBOX = "https://raw.githubusercontent.com/recalbox/recalbox-themes/master/themes/recalbox-multi"
 private const val BATOCERA = "https://raw.githubusercontent.com/fabricecaruso/es-theme-carbon/master/art/consoles"
 
@@ -37,6 +51,7 @@ private const val RECALBOX_V9 = "https://gitlab.com/recalbox/recalbox-themes/-/r
 
 /** Sistemas que cada tema de Recalbox guarda con otro nombre de carpeta. */
 private val FOLDER_NAMES = mapOf(
+    SLATE to BOARDS.associateWith { "arcade" },
     RECALBOX to mapOf("tg16" to "pcengine", "arcade" to "mame"),
     RECALBOX_V9 to mapOf("tg16" to "pcengine", "cps" to "auto-arcade-capcom"),
 )
@@ -49,27 +64,39 @@ fun artFile(context: Context, def: SystemDef, style: CardStyle): File? =
         listOf("svg", "png").map { File(context.getExternalFilesDir("logos"), "${def.id}-$art.$it") }.firstOrNull { it.exists() }
     }
 
-/**
- * Descarga el arte que falte para [style].
- * Devuelve cuántos sistemas se quedan sin él.
- */
-suspend fun downloadArt(context: Context, systems: List<SystemDef>, style: CardStyle): Int =
+/** Arte del sistema para [style]: el ya descargado o, si falta, recién bajado. null si no lo hay. */
+suspend fun downloadArt(context: Context, def: SystemDef, style: CardStyle): File? =
     withContext(Dispatchers.IO) {
-        systems.count { def ->
-            val art = style.art ?: return@count false
-            if (artFile(context, def, style) != null) return@count false
-            val folder = context.getExternalFilesDir("logos") ?: return@count true
-            folder.mkdirs()
-            val found = style.sources.any { source ->
-                runCatching {
-                    val name = FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
-                    // Con la extensión real, para que cada imagen se abra con su decodificador.
-                    fetch(source.format(name), File(folder, "${def.id}-$art.${source.substringAfterLast('.')}"))
-                }.getOrDefault(false)
-            }
-            !found
+        val art = style.art ?: return@withContext null
+        artFile(context, def, style)?.let { return@withContext it }
+        val folder = context.getExternalFilesDir("logos") ?: return@withContext null
+        folder.mkdirs()
+        style.sourcesFor(def).firstNotNullOfOrNull { source ->
+            runCatching {
+                val name = FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
+                // Con la extensión real, para que cada imagen se abra con su decodificador.
+                File(folder, "${def.id}-$art.${source.substringAfterLast('.')}").takeIf { fetch(source.format(name), it) }
+                    ?.also { if (style == CardStyle.Controller && def.id in BOARDS) tint(it, def.color) }
+            }.getOrNull()
         }
     }
+
+/** Amarillos de la palanca y los botones de «arcade», del más claro a la sombra, y cuánto se oscurece cada uno. */
+private val STICK_YELLOWS = listOf(
+    "#ffe92b" to -0.25f, "#f4db00" to 0f, "#f6dc00" to 0f, "#f4d400" to 0f, "#f1d700" to 0.08f, "#6d662a" to 0.55f, "#5b550f" to 0.65f,
+)
+
+/** Cada placa de recreativa lleva la palanca y los botones de su color, para no ser todas iguales. */
+private fun tint(file: File, color: Long) {
+    val rgb = intArrayOf((color shr 16 and 0xFF).toInt(), (color shr 8 and 0xFF).toInt(), (color and 0xFF).toInt())
+    var svg = file.readText()
+    for ((yellow, dark) in STICK_YELLOWS) {
+        // Negativo aclara hacia el blanco; positivo oscurece hacia el negro.
+        val shade = rgb.map { c -> if (dark < 0) (c + (255 - c) * -dark).toInt() else (c * (1 - dark)).toInt() }
+        svg = svg.replace(yellow, "#%02x%02x%02x".format(shade[0], shade[1], shade[2]), ignoreCase = true)
+    }
+    file.writeText(svg)
+}
 
 private fun fetch(url: String, target: File, attempt: Int = 0): Boolean {
     val connection = URL(url).openConnection() as HttpURLConnection

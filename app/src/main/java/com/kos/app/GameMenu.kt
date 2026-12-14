@@ -100,7 +100,7 @@ fun exitGame(context: Context, relaunch: Boolean = false) {
     Session.relaunch = relaunch
     val app = context.applicationContext
     val home = Runnable {
-        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        app.startActivity(Dual.home(app))
         Session.menu?.finish()
     }
     if (Session.system?.active !is Launch.RetroArch) return home.run()

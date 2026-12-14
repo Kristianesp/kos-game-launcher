@@ -10,21 +10,21 @@ K'Os is an Android app for handheld consoles: it sorts your games by system, dow
 covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
 you install it and open it like any other app.
 
-![System selector](docs/sistemas-4.png)
+![System selector](docs/sistemas-5.png)
 
 ## Screenshots
 
 | 3D carousel | Row |
 | --- | --- |
-| ![3D carousel with reflection](docs/juegos-3d-3.png) | ![Row view](docs/juegos-fila-4.png) |
+| ![3D carousel with reflection](docs/juegos-3d-4.png) | ![Row view](docs/juegos-fila-5.png) |
 
 | Column | Cube |
 | --- | --- |
-| ![Column view](docs/juegos-columna-4.png) | ![Cube view](docs/juegos-cubo-4.png) |
+| ![Column view](docs/juegos-columna-5.png) | ![Cube view](docs/juegos-cubo-5.png) |
 
 | Game Boy | Game Boy Advance |
 | --- | --- |
-| ![Game Boy cartridges](docs/soporte-cartucho.png) | ![Game Boy Advance cartridges](docs/soporte-gba.png) |
+| ![Game Boy cartridges](docs/soporte-cartucho-2.png) | ![Game Boy Advance cartridges](docs/soporte-gba.png) |
 
 | Discs | Mega Drive |
 | --- | --- |
@@ -34,11 +34,19 @@ you install it and open it like any other app.
 
 | System options (Y) | General settings (START) |
 | --- | --- |
-| ![System options](docs/ajustes-sistema-4.png) | ![General settings](docs/ajustes-7.png) |
+| ![System options](docs/ajustes-sistema-5.png) | ![General settings](docs/ajustes-8.png) |
 
 | Music player | Equalizer |
 | --- | --- |
 | ![Music player](docs/musica-2.png) | ![Equalizer](docs/ecualizador.png) |
+
+### Dual-screen handhelds
+
+| Systems and their console | Games and their cartridge with video | DS video split in two |
+| --- | --- | --- |
+| ![System list on top and the console below](docs/dual-sistemas.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
+
+![Play settings: videos, in-game menu and second screen](docs/ajustes-juego.png)
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
@@ -63,7 +71,10 @@ The screenshots show the app with a personal collection; box art and console ima
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
-- **System cards** with text, logo, controller or console art, your choice.
+- **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and each arcade board has its own colour.
+- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
+- **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
+- **Launch animation.** The cartridge lifts and clicks into place; the disc spins up, covering the emulator's start.
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
 - **Start-up animation** that covers the screen while the library loads.
@@ -141,13 +152,16 @@ probably missing.
 
 | Button | Systems | Games |
 | --- | --- | --- |
-| **A** | Open system | Play |
+| **A** | Open system | Play (held, with two screens: on the other screen) |
 | **B** | — | Back |
-| **X** | Rescan games | Download covers |
+| **X** | Rescan games | Show the video or cover full screen |
 | **Y** | Emulator, filter and framing for that system | Change view |
 | **L1 / R1** | Jump 3 | Jump 10 |
 | **SELECT** | Music | Favourite |
 | **START** | General settings | General settings |
+| **R3** | Swap the two screens | Swap the two screens |
+
+Settings take the whole screen; the general ones are split into three sections (*Look*, *Play* and *K'Os*) switched with **L1 / R1**, and each option explains what it does at the bottom.
 
 In the music player: **A** play/pause, **← →** previous/next, **X** shuffle, **Y** rescan,
 **START** equalizer (**L1 / R1** preset, **← →** band, **↑ ↓** gain).
@@ -259,7 +273,7 @@ machine's debug key, so it will not install over an official release. To use you
 
 ## Covers and ScreenScraper
 
-Press **X** in the game list and K'Os looks for the missing covers:
+From **Settings › K'Os › Missing covers**, K'Os looks for those of the selected system:
 
 1. First in the [libretro](https://github.com/libretro-thumbnails) thumbnail repositories,
    no account needed.
@@ -301,6 +315,7 @@ as soon as the service reports that the quota has been reached.
 | `Status.kt` | Status bar |
 | `Strings.kt` | Interface translations |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
+| `Dual.kt` | Second screen, showcase, videos and viewer |
 
 ## Inspiration
 

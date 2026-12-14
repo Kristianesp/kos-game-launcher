@@ -1,0 +1,408 @@
+package com.kos.app
+
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.hardware.display.DisplayManager
+import android.os.Bundle
+import android.view.Display
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import kotlin.math.min
+
+/**
+ * Consolas de dos pantallas (AYN Thor y similares): una enseña la lista y la otra, el escaparate
+ * con el juego elegido en grande. Las dos actividades pintan el mismo estado y cualquiera de las
+ * dos puede hacer cada papel, así que intercambiarlas no mueve ventanas de pantalla.
+ */
+object Dual {
+    var main: MainActivity? = null
+    var second by mutableStateOf<SecondActivity?>(null)
+
+    /** Hay otra pantalla encendida donde dibujar. */
+    var available by mutableStateOf(false)
+
+    /** 0: sin usar; 1: escaparate en la otra pantalla; 2: lista en la otra pantalla. */
+    var mode by mutableStateOf(1)
+
+    /** Pantalla, por su posición en [displays], donde se abren los juegos de cada sistema. */
+    val gameScreen = mutableStateMapOf<String, Int>()
+
+    /** El juego que se abre va, por esta vez, a la pantalla contraria a la de su sistema (A mantenida). */
+    var other = false
+
+    /** Posición de la pantalla donde se abriría ahora un juego de ese sistema: 0 es la principal. */
+    fun screenOf(def: SystemDef, other: Boolean = this.other): Int = (gameScreen[def.id] ?: 0).let { if (other) 1 - it.coerceIn(0, 1) else it }
+
+    /** Pantalla del juego en marcha, o null con una sola pantalla. */
+    var gameDisplay: Int? = null
+
+    /** Pantalla del juego mientras está en marcha: la otra descansa. */
+    var playing by mutableStateOf<Int?>(null)
+
+    /** Cambia con cada botón o toque: la pantalla en reposo vuelve a encenderse. */
+    var wake by mutableStateOf(0)
+
+    /** Los vídeos de los juegos se reproducen solos en el sitio de la carátula. */
+    var videos by mutableStateOf(true)
+
+    /** Segundos que espera el vídeo con la selección quieta antes de salir. */
+    var videoDelay by mutableStateOf(2)
+
+    /** El sistema no dejó abrir la segunda ventana en la otra pantalla: no se insiste. */
+    var refused = false
+
+    val listOnSecond: Boolean get() = mode == 2 && second != null
+
+    fun displays(context: Context): List<Display> =
+        context.getSystemService(DisplayManager::class.java).displays
+            .filter { it.state != Display.STATE_OFF && it.flags and Display.FLAG_PRIVATE == 0 }
+            .sortedBy { it.displayId }
+
+    /** «1 · 1920×1080»: así se distinguen sin saber cuál está arriba en cada consola. */
+    fun label(context: Context, def: SystemDef): String {
+        val all = displays(context)
+        val index = (gameScreen[def.id] ?: 0).coerceIn(0, (all.size - 1).coerceAtLeast(0))
+        val size = android.graphics.Point()
+        @Suppress("DEPRECATION")
+        (all.getOrNull(index) ?: return "${index + 1}").getRealSize(size)
+        return "${index + 1}  ·  ${size.x}×${size.y}"
+    }
+
+    /** Abre o cierra la segunda ventana según haya otra pantalla y lo elegido en ajustes. */
+    fun sync(activity: MainActivity) {
+        val other = displays(activity).firstOrNull { it.displayId != activity.displayId }
+        available = other != null
+        if (other == null || mode == 0) {
+            second?.finish()
+            return
+        }
+        if (second != null || refused) return
+        runCatching {
+            activity.startActivity(
+                Intent(activity, SecondActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                on(other.displayId),
+            )
+        }.onFailure { refused = true }
+    }
+
+    private fun on(display: Int): Bundle = ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle()
+
+    /** Pantalla donde se abren los juegos de ese sistema, o null si solo hay una. */
+    fun target(context: Context, def: SystemDef): Display? {
+        val all = displays(context)
+        return if (all.size < 2) null else all.getOrElse(screenOf(def)) { all[0] }
+    }
+
+    /** Dónde abrir un juego de ese sistema; sin segunda pantalla, donde diga Android. */
+    fun gameOptions(context: Context, def: SystemDef): Bundle? {
+        val target = target(context, def)?.displayId
+        gameDisplay = target
+        return target?.let { on(it) }
+    }
+
+    /** Para volver a traer al emulador ya abierto sin cambiarlo de pantalla. */
+    fun sameScreen(): Bundle? = gameDisplay?.let { on(it) }
+
+    /** La ventana de K'Os que tapa al juego: la que comparte pantalla con él. */
+    fun home(app: Context): Intent {
+        val onSecond = second?.let { it.displayId == gameDisplay } == true
+        return Intent(app, if (onSecond) SecondActivity::class.java else MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+}
+
+@Suppress("DEPRECATION")
+internal val ComponentActivity.displayId: Int get() = windowManager.defaultDisplay.displayId
+
+/** Ventana de la otra pantalla. No tiene estado propio: pinta el de [MainActivity] y le pasa los botones. */
+class SecondActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val main = Dual.main
+        if (main == null || main.displayId == displayId) {
+            Dual.refused = main != null
+            finish()
+            return
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        Dual.second = this
+        val display = displayId
+        setContent { Rested(display) { if (Dual.mode == 2) KosApp(main.ui) else Stage(main.ui); Viewer(main.ui, display) } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Dual.main?.returned(displayId)
+    }
+
+    override fun onPause() {
+        Dual.main?.covered(displayId)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (Dual.second === this) Dual.second = null
+        super.onDestroy()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = Dual.main?.key(event) ?: super.dispatchKeyEvent(event)
+}
+
+/**
+ * Con un juego en la otra pantalla, esta se atenúa a los pocos segundos y a los diez queda en
+ * negro, que en una OLED es apagada; deja también de dibujar. Un botón o un toque la despiertan.
+ */
+@Composable
+fun Rested(display: Int, content: @Composable () -> Unit) {
+    val idle = Dual.playing.let { it != null && it != display }
+    var level by remember { mutableStateOf(0) }
+    LaunchedEffect(idle, Dual.wake) {
+        level = 0
+        if (!idle) return@LaunchedEffect
+        delay(4000)
+        level = 1
+        delay(6000)
+        level = 2
+    }
+    val dark by animateFloatAsState(if (level == 0) 0f else if (level == 1) 0.72f else 1f, tween(900), label = "rest")
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (dark < 1f) content()
+        if (dark > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dark)))
+        if (idle) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Dual.wake++ } })
+    }
+}
+
+/** Cómo ocupa el vídeo su hueco: entero, llenándolo, lo que menos estropee, o solo una de sus dos mitades. */
+enum class Fit { Inside, Fill, Auto, Top, Bottom }
+
+/** Vídeo que toca en el hueco de la carátula, y si va sin sonido. */
+data class Clip(val file: java.io.File, val quiet: Boolean)
+
+/** Reproductores que esperan a los demás para empezar a la vez (las dos mitades de un vídeo de DS). */
+private val waiting = ArrayList<android.media.MediaPlayer>()
+
+/**
+ * Vídeo del juego en bucle dentro de su hueco. Es invisible hasta que pinta su primer fotograma y
+ * entonces se funde sobre lo que haya debajo: no se ve el hueco vacío mientras carga.
+ * Con [together] > 1 espera a que estén listos tantos reproductores para arrancar sincronizados.
+ */
+@Composable
+internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, together: Int = 1, onShown: () -> Unit = {}) {
+    var aspect by remember(file) { mutableStateOf(4f / 3f) }
+    var visible by remember(file) { mutableStateOf(false) }
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(450), label = "video")
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
+        val sw = constraints.maxWidth.toFloat()
+        val sh = constraints.maxHeight.toFloat()
+        val half = fit == Fit.Top || fit == Fit.Bottom
+        // Lo que tiene que caber en el hueco: el vídeo, o media altura suya.
+        val shape = if (half) aspect * 2 else aspect
+        val slot = sw / sh
+        val fill = fit == Fit.Fill || (fit == Fit.Auto && min(shape / slot, slot / shape) > 0.7f)
+        val byWidth = (shape > slot) != fill
+        val w = if (byWidth) sw else sh * shape
+        val part = if (byWidth) sw / shape else sh
+        val h = if (half) part * 2 else part
+        val shift = if (fit == Fit.Top) part / 2 else if (fit == Fit.Bottom) -part / 2 else 0f
+        val density = LocalDensity.current
+        // De una mitad solo se ve su parte: el resto del hueco queda en negro, sin asomar la otra mitad.
+        val frame = with(density) { if (half) Modifier.requiredSize(w.toDp(), part.toDp()).clipToBounds() else Modifier }
+        Box(frame, contentAlignment = Alignment.Center) {
+        AndroidView(
+            modifier = with(density) { Modifier.offset(y = shift.toDp()).requiredSize(w.toDp(), h.toDp()) },
+            factory = { context ->
+                val player = android.media.MediaPlayer()
+                android.view.TextureView(context).apply {
+                    tag = player
+                    this.alpha = 0f
+                    surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                            runCatching {
+                                player.setSurface(android.view.Surface(texture))
+                                player.setDataSource(file.path)
+                                player.isLooping = true
+                                if (quiet) player.setVolume(0f, 0f)
+                                player.setOnPreparedListener {
+                                    if (it.videoWidth > 0 && it.videoHeight > 0) aspect = it.videoWidth.toFloat() / it.videoHeight
+                                    waiting += it
+                                    if (waiting.size >= together) {
+                                        waiting.forEach { ready -> runCatching { ready.start() } }
+                                        waiting.clear()
+                                    }
+                                }
+                                player.setOnInfoListener { _, what, _ ->
+                                    if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                                        visible = true
+                                        onShown()
+                                    }
+                                    false
+                                }
+                                player.setOnErrorListener { _, _, _ -> true }
+                                player.prepareAsync()
+                            }
+                        }
+
+                        override fun onSurfaceTextureSizeChanged(texture: android.graphics.SurfaceTexture, width: Int, height: Int) = Unit
+                        override fun onSurfaceTextureUpdated(texture: android.graphics.SurfaceTexture) = Unit
+                        override fun onSurfaceTextureDestroyed(texture: android.graphics.SurfaceTexture): Boolean {
+                            waiting -= player
+                            runCatching { player.release() }
+                            return true
+                        }
+                    }
+                }
+            },
+            update = { it.alpha = alpha },
+            onRelease = {
+                (it.tag as? android.media.MediaPlayer)?.let { player ->
+                    waiting -= player
+                    runCatching { player.release() }
+                }
+            },
+        )
+        }
+    }
+}
+
+/**
+ * El vídeo del juego elegido, a los segundos elegidos en ajustes de quedarse quieta la selección: antes se ve su
+ * carátula, cartucho o disco. Null mientras no toca.
+ */
+@Composable
+internal fun clipOf(ui: UiState, game: Game, on: Boolean): Clip? {
+    val video = game.video.takeIf { on && Dual.videos && ui.viewer == null }
+    var ready by remember(game) { mutableStateOf(false) }
+    LaunchedEffect(game, video, Dual.videoDelay) {
+        ready = false
+        if (video != null) {
+            delay(Dual.videoDelay * 1000L)
+            ready = true
+        }
+    }
+    return if (ready && video != null) Clip(video, ui.music.playing) else null
+}
+
+/**
+ * Visor a pantalla completa del vídeo del juego (o de su carátula si no tiene). Con dos pantallas
+ * sale en la principal; un vídeo vertical de dos pantallas, como los de DS, se reparte: la mitad
+ * de arriba en la pantalla de arriba y la de abajo en la otra.
+ */
+@Composable
+fun Viewer(ui: UiState, display: Int) {
+    val game = ui.viewer ?: return
+    val two = Dual.second != null
+    val first = !two || display == Display.DEFAULT_DISPLAY
+    val video = game.video
+    val split = two && video != null && ui.viewerSplit
+    if (!first && !split) return
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { ui.viewer = null } }, contentAlignment = Alignment.Center) {
+        when {
+            video != null && split -> Video(video, quiet = !first || ui.music.playing, fit = if (first) Fit.Top else Fit.Bottom, together = 2)
+            video != null -> Video(video, quiet = ui.music.playing)
+            game.cover != null -> coil.compose.AsyncImage(
+                model = game.cover, imageLoader = imageLoader(androidx.compose.ui.platform.LocalContext.current), contentDescription = game.title,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/** Escaparate: el juego elegido con su cartucho o disco en grande, o el sistema si aún no se ha entrado. */
+@Composable
+fun Stage(ui: UiState) {
+    val system = ui.current
+    val accent = system?.def?.color?.let { Color(it) } ?: Muted
+    BoxWithConstraints(Modifier.fillMaxSize().then(backdrop(system?.def))) {
+        if (system == null || ui.intro) return@BoxWithConstraints
+        val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
+        val wide = constraints.maxWidth / scale
+        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) {
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val caption = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp)
+                if (ui.screen != Screen.Games) {
+                    // Lo que no enseñan ya las tarjetas: la consola, o su mando si las tarjetas son de consolas.
+                    val first = if (ui.cards == CardStyle.Console) CardStyle.Controller else CardStyle.Console
+                    val style = listOf(first, CardStyle.Console, CardStyle.Controller).firstOrNull { ui.arts[artKey(it, system.def)] != null }
+                    if (style != null) {
+                        SystemArt(ui.arts.getValue(artKey(style, system.def)), system.def, style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp))
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(8.dp))
+                    BasicText(S.GAMES_COUNT.s(system.games.size), style = text(18, color = Muted, align = TextAlign.Center))
+                    return@Column
+                }
+                val games = ui.games(system)
+                val index = ui.indexOf(system)
+                val game = games[index]
+                BasicText("${system.def.name.uppercase()}   ${index + 1} / ${games.size}", style = caption)
+                Spacer(Modifier.height(10.dp))
+                val launch = ui.launching || Dual.playing != null
+                // Su vídeo sale donde la carátula a los dos segundos de quedarse quieta la selección.
+                val side = min(390f, wide - 56f).dp
+                Cover(game, accent, side, media = system.def, launch = launch, video = clipOf(ui, game, !launch))
+                Spacer(Modifier.height(10.dp))
+                BasicText(
+                    if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title,
+                    style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

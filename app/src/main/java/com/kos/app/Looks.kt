@@ -122,7 +122,7 @@ private val LIVE get() = File(ASSETS, "live")
 private fun fraction(context: Context, def: SystemDef, frame: Frame): PointF? {
     val geometry = GEOMETRY[def.id] ?: return null
     if (frame == Frame.Stretch) return PointF(1f, 1f)
-    val screen = screenSize(context)
+    val screen = screenSize(context, def)
     val view = if (frame == Frame.Original) fit(geometry, screen) else viewport(geometry, screen)
     return PointF(view.width() / screen.x, view.height() / screen.y)
 }
@@ -185,6 +185,11 @@ fun applyLook(
         ASSETS.mkdirs()
         val lines = mutableListOf(MARK, "input_overlay_enable = \"true\"")
         lines += hotkeys(nativeExit)
+        // Del lanzador al juego sin carteles de RetroArch por medio.
+        lines += "notification_show_config_override_load = \"false\""
+        lines += "menu_show_load_content_animation = \"false\""
+        lines += "notification_show_remap_load = \"false\""
+        lines += "notification_show_autoconfig = \"false\""
         if (resume) lines += "savestate_auto_load = \"true\""
         lines += "video_shader_dir = \"${LIVE.path}\""
         var overlay = File(ASSETS, "touch.cfg")
@@ -199,7 +204,7 @@ fun applyLook(
                 lines += "video_scale_integer = \"false\""
                 lines += "aspect_ratio_index = \"$ASPECT_FULL\""
                 if (frame == Frame.Bezel) {
-                    val screen = screenSize(context)
+                    val screen = screenSize(context, def)
                     val name = "${def.id}-${filter.shader ?: "plain"}" + if (oled) "-oled" else ""
                     val image = File(ASSETS, "$name.png")
                     drawBezel(def, filter, screen, viewport(GEOMETRY.getValue(def.id), screen), image, oled)
@@ -231,10 +236,11 @@ fun applyLook(
     }.getOrElse { "No he podido escribir la configuración de imagen en RetroArch" }
 }
 
-private fun screenSize(context: Context): Point {
+private fun screenSize(context: Context, def: SystemDef): Point {
     val size = Point()
+    // Con dos pantallas, la del juego: cada una tiene su tamaño.
     @Suppress("DEPRECATION")
-    context.getSystemService(WindowManager::class.java).defaultDisplay.getRealSize(size)
+    (Dual.target(context, def) ?: context.getSystemService(WindowManager::class.java).defaultDisplay).getRealSize(size)
     return Point(max(size.x, size.y), min(size.x, size.y))
 }
 

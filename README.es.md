@@ -10,21 +10,21 @@ K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
-![Selector de sistemas](docs/sistemas-4.png)
+![Selector de sistemas](docs/sistemas-5.png)
 
 ## Capturas
 
 | Carrusel 3D | Fila |
 | --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d-3.png) | ![Vista en fila](docs/juegos-fila-4.png) |
+| ![Carrusel 3D con reflejo](docs/juegos-3d-4.png) | ![Vista en fila](docs/juegos-fila-5.png) |
 
 | Columna | Cubo |
 | --- | --- |
-| ![Vista en columna](docs/juegos-columna-4.png) | ![Vista en cubo](docs/juegos-cubo-4.png) |
+| ![Vista en columna](docs/juegos-columna-5.png) | ![Vista en cubo](docs/juegos-cubo-5.png) |
 
 | Game Boy | Game Boy Advance |
 | --- | --- |
-| ![Cartuchos de Game Boy](docs/soporte-cartucho.png) | ![Cartuchos de Game Boy Advance](docs/soporte-gba.png) |
+| ![Cartuchos de Game Boy](docs/soporte-cartucho-2.png) | ![Cartuchos de Game Boy Advance](docs/soporte-gba.png) |
 
 | Discos | Mega Drive |
 | --- | --- |
@@ -34,11 +34,19 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Opciones del sistema](docs/ajustes-sistema-4.png) | ![Ajustes generales](docs/ajustes-7.png) |
+| ![Opciones del sistema](docs/ajustes-sistema-5.png) | ![Ajustes generales](docs/ajustes-8.png) |
 
 | Reproductor de música | Ecualizador |
 | --- | --- |
 | ![Reproductor de música](docs/musica-2.png) | ![Ecualizador](docs/ecualizador.png) |
+
+### Consolas de dos pantallas
+
+| Sistemas y su consola | Juegos y su cartucho con vídeo | Vídeo de DS repartido |
+| --- | --- | --- |
+| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos.png) | ![Vídeo de Nintendo DS repartido entre las dos pantallas](docs/dual-ds.png) |
+
+![Ajustes de juego: vídeos, menú en el juego y segunda pantalla](docs/ajustes-juego.png)
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
@@ -50,9 +58,12 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   favoritos o jugados recientemente.
 - **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
 - **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, la placa de CPS-1, los cartuchos de CPS-2 y Naomi, el cartucho de CPS-3 y una bartop para Arcade, con el título del juego en la marquesina y su imagen en la pantalla. Los cartuchos apaisados (Mega Drive, 32X, CPS, Naomi, Atomiswave) se muestran de pie para que quepa la carátula entera, y los de Master System llevan el nombre del juego en su franja roja. Todos los juegos de un sistema tienen el mismo tamaño y forma. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa. Se elige en **Ajustes › Carátulas**. Cada sistema de cartucho tiene además su opción (**Y** en la lista de sistemas) para llenar la etiqueta con la carátula, recortándola, o mostrarla entera, y los cartuchos apaisados se pueden poner de pie o tumbados como el original.
+- **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Juego › Segunda pantalla**.
+- **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juego** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca. **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo.
+- **Animación al abrir un juego.** El cartucho se levanta y encaja; el disco coge velocidad y gira, y tapa el arranque del emulador.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
-- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir.
+- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y cada placa de recreativa tiene su color.
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
@@ -131,13 +142,16 @@ recuerda qué núcleo falta seguramente.
 
 | Botón | Sistemas | Juegos |
 | --- | --- | --- |
-| **A** | Abrir sistema | Jugar |
+| **A** | Abrir sistema | Jugar (mantenida, con dos pantallas: en la otra pantalla) |
 | **B** | — | Atrás |
-| **X** | Volver a buscar juegos | Descargar carátulas |
+| **X** | Volver a buscar juegos | Ver el vídeo o la carátula a pantalla completa |
 | **Y** | Emulador, filtro y encuadre de ese sistema | Cambiar de vista |
 | **L1 / R1** | Saltar 3 | Saltar 10 |
 | **SELECT** | Música | Favorito |
 | **START** | Ajustes generales | Ajustes generales |
+| **R3** | Intercambiar las dos pantallas | Intercambiar las dos pantallas |
+
+Los ajustes ocupan toda la pantalla; los generales se reparten en tres secciones (*Aspecto*, *Juego* y *K'Os*) que se cambian con **L1 / R1**, y cada opción explica al pie para qué sirve.
 
 En el reproductor de música: **A** reproducir/pausa, **← →** anterior/siguiente, **X** aleatorio,
 **Y** volver a buscar, **START** ecualizador (**L1 / R1** preajuste, **← →** banda, **↑ ↓** ganancia).
@@ -250,7 +264,7 @@ de la máquina, así que no se instala encima de una versión oficial. Para usar
 
 ## Carátulas y ScreenScraper
 
-Con **X** en la lista de juegos, K'Os busca las carátulas que falten:
+Desde **Ajustes › K'Os › Carátulas que faltan**, K'Os busca las del sistema seleccionado:
 
 1. Primero en los repositorios de miniaturas de [libretro](https://github.com/libretro-thumbnails),
    sin necesidad de cuenta.
@@ -292,6 +306,7 @@ aplicación se detiene en cuanto el servicio indica que se ha alcanzado la cuota
 | `Status.kt` | Barra de estado |
 | `Strings.kt` | Traducciones de la interfaz |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
+| `Dual.kt` | Segunda pantalla, escaparate, vídeos y visor |
 
 ## Inspiración
 

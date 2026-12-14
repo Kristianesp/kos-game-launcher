@@ -49,7 +49,8 @@ data class SystemDef(
 }
 
 /** [media]: imagen real del cartucho o disco, si el usuario la tiene. */
-data class Game(val file: File, val title: String, val cover: File?, val media: File? = null)
+/** [video]: el vídeo del juego que haya bajado ES-DE, para el escaparate de la segunda pantalla. */
+data class Game(val file: File, val title: String, val cover: File?, val media: File? = null, val video: File? = null)
 
 data class GameSystem(val def: SystemDef, val games: List<Game>)
 
@@ -88,7 +89,7 @@ private val FLYCAST_ALTERNATIVES = listOf(FLYCAST)
  * El primer emulador es el de por defecto y los demás se pueden elegir en las opciones del sistema.
  */
 val SYSTEMS = listOf(
-    SystemDef("gb", "Game Boy", "GB", 0xFF8BAC0F, ra("mgba"), cores("gambatte", "sameboy")),
+    SystemDef("gb", "Game Boy", "GB", 0xFFA51E5C, ra("mgba"), cores("gambatte", "sameboy")),
     SystemDef("gbc", "Game Boy Color", "GBC", 0xFF7B4FBF, ra("mgba"), cores("gambatte", "sameboy")),
     SystemDef("gba", "Game Boy Advance", "GBA", 0xFF4B58C8, ra("mgba"), cores("vbam")),
     SystemDef("nes", "Nintendo Entertainment System", "NES", 0xFFC8343A, ra("fceumm"), cores("nestopia", "mesen")),
@@ -159,6 +160,7 @@ fun scanLibrary(context: Context): List<GameSystem> {
         val covers = HashMap<String, File>()
         val names = HashMap<String, String>()
         val media = HashMap<String, File>()
+        val videos = HashMap<String, File>()
         scrapedCoversDir(context, def.id).listFiles()?.forEach { covers[it.nameWithoutExtension] = it }
         for (folder in folders) {
             File(folder, ".media").listFiles { f -> f.extension.lowercase() in IMAGES }
@@ -167,6 +169,7 @@ fun scanLibrary(context: Context): List<GameSystem> {
         for (es in esDirs) {
             File(es, "downloaded_media/${def.id}/covers").listFiles()?.forEach { covers[it.nameWithoutExtension] = it }
             File(es, "downloaded_media/${def.id}/physicalmedia").listFiles()?.forEach { media[it.nameWithoutExtension] = it }
+            File(es, "downloaded_media/${def.id}/videos").listFiles()?.forEach { videos[it.nameWithoutExtension] = it }
             readGamelist(File(es, "gamelists/${def.id}/gamelist.xml"), names)
         }
 
@@ -179,7 +182,7 @@ fun scanLibrary(context: Context): List<GameSystem> {
             }.map { f ->
                 val base = f.nameWithoutExtension
                 val title = names[f.name] ?: base.replace(TAGS, "").replace('_', ' ').trim().ifEmpty { base }
-                Game(f, title, covers[base], media[base])
+                Game(f, title, covers[base], media[base], videos[base])
             }
         }.sortedBy { it.title.lowercase() }
 

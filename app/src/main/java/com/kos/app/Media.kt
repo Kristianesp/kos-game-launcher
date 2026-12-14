@@ -1,7 +1,21 @@
 package com.kos.app
 
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.min
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -561,13 +575,62 @@ fun hasMedia(def: SystemDef): Boolean = def.id in CARTRIDGES || def.id in DISCS
 
 /** El juego en su cartucho o disco. Si hay una imagen real del soporte, se muestra esa en el mismo hueco. */
 @Composable
-internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader) {
-    val real = game.media
-    if (real != null) {
-        AsyncImage(model = real, imageLoader = loader, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.size(size))
+internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, launch: Boolean = false, video: Clip? = null) {
+    if (spins(def)) {
+        // El disco coge velocidad, como al cerrar la tapa de la consola, y al soltarlo termina la vuelta.
+        val angle = remember { Animatable(0f) }
+        LaunchedEffect(launch) {
+            if (!launch) {
+                if (angle.value != 0f) angle.animateTo(360f, tween(700, easing = LinearOutSlowInEasing))
+                angle.snapTo(0f)
+                return@LaunchedEffect
+            }
+            var speed = 0f
+            var last = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val dt = (now - last) / 1e9f
+                last = now
+                speed = min(speed + SPIN_UP * dt, SPIN_MAX)
+                angle.snapTo((angle.value + speed * dt) % 360f)
+            }
+        }
+        Box(Modifier.graphicsLayer { rotationZ = angle.value }) { MediaBody(def, game, accent, size, loader, video) }
         return
     }
-    DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader) }
+    // El cartucho se levanta y baja hasta hacer tope, como al encajarlo en la ranura: acaba a su altura.
+    val lift = remember { Animatable(0f) }
+    LaunchedEffect(launch) {
+        if (!launch) return@LaunchedEffect lift.snapTo(0f)
+        lift.animateTo(1f, tween(230, easing = FastOutSlowInEasing))
+        lift.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 420f))
+    }
+    Box(Modifier.graphicsLayer { translationY = -lift.value * this.size.height * 0.09f }) {
+        MediaBody(def, game, accent, size, loader, video)
+    }
+}
+
+/** Grados por segundo a los que gira el disco y lo que tarda en alcanzarlos. */
+private const val SPIN_MAX = 1080f
+private const val SPIN_UP = 520f
+
+/** El soporte del sistema es un disco suelto, que gira al abrir el juego; los demás encajan como un cartucho. */
+fun spins(def: SystemDef): Boolean = DISCS[def.id]?.shell == false
+
+/** Lo que dura la animación de abrir un juego: el disco necesita tiempo para coger velocidad. */
+fun launchMillis(def: SystemDef): Long = if (spins(def)) 3000 else 560
+
+@Composable
+private fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?) {
+    val real = game.media
+    if (real != null) {
+        // La imagen real del soporte no tiene hueco para el vídeo: le cede el sitio.
+        Swap(video, size) {
+            AsyncImage(model = real, imageLoader = loader, contentDescription = game.title, contentScale = ContentScale.Fit, modifier = Modifier.size(size))
+        }
+        return
+    }
+    DISCS[def.id]?.let { return DiscCover(it, game, accent, size, loader, video) }
     val flat = CARTRIDGES[def.id] ?: return
     val cart = if (standsUpright(def)) TURNED.getOrPut(def.id) { flat.turned() } else flat
     val box = size * 0.97f
@@ -584,7 +647,7 @@ internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loa
             well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f)
         }
         Art(
-            game, accent, loader, crop = cropsMedia(def),
+            game, accent, loader, crop = cropsMedia(def), video = video,
             modifier = Modifier
                 .offset(left + w * cart.label.left, top + h * cart.label.top)
                 .size(w * cart.label.width, h * cart.label.height)
@@ -632,7 +695,7 @@ internal fun MediaCover(def: SystemDef, game: Game, accent: Color, size: Dp, loa
 }
 
 @Composable
-private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: ImageLoader) {
+private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?) {
     val diameter = size * if (disc.shell) 0.80f else 0.93f
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -654,7 +717,7 @@ private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: I
             }
         }
         Art(
-            game, accent, loader, crop = true,
+            game, accent, loader, crop = true, video = video,
             modifier = Modifier.size(diameter).clip(
                 GenericShape { area, _ ->
                     fillType = PathFillType.EvenOdd
@@ -691,7 +754,7 @@ private fun DiscCover(disc: Disc, game: Game, accent: Color, size: Dp, loader: I
  * que una caja vertical no se recorte en una etiqueta apaisada; en los discos llena el círculo.
  */
 @Composable
-private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, modifier: Modifier) {
+private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, modifier: Modifier, video: Clip? = null) {
     Box(modifier.background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.35f), lerp(accent, Color.Black, 0.8f)))), contentAlignment = Alignment.Center) {
         val cover = game.cover
         if (cover == null) {
@@ -699,19 +762,40 @@ private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, m
                 game.title, modifier = Modifier.padding(8.dp),
                 style = text(15, FontWeight.Bold, align = TextAlign.Center), maxLines = 4, overflow = TextOverflow.Ellipsis,
             )
-            return@Box
+        } else Label(cover, game, loader, crop)
+        // El vídeo ocupa el sitio de la carátula, sobre fondo negro si no lo llena.
+        if (video != null) {
+            var shown by remember(video) { mutableStateOf(false) }
+            val dark by animateFloatAsState(if (shown) 1f else 0f, tween(450), label = "behind")
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dark)))
+            Video(video.file, video.quiet, if (crop) Fit.Fill else Fit.Auto) { shown = true }
         }
-        if (!crop) {
-            // El difuminado es de Android 12; antes queda la misma copia, solo oscurecida.
-            val soft = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier
-            AsyncImage(
-                model = cover, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Crop,
-                alpha = 0.5f, modifier = Modifier.fillMaxSize().then(soft),
-            )
-        }
+    }
+}
+
+/** La carátula se aparta, fundiéndose, cuando el vídeo ya pinta; el vídeo sale entero en su sitio. */
+@Composable
+internal fun Swap(video: Clip?, size: Dp, content: @Composable () -> Unit) {
+    var shown by remember(video) { mutableStateOf(false) }
+    val fade by animateFloatAsState(if (shown && video != null) 0f else 1f, tween(450), label = "swap")
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(Modifier.graphicsLayer { alpha = fade }) { content() }
+        if (video != null) Video(video.file, video.quiet) { shown = true }
+    }
+}
+
+@Composable
+private fun Label(cover: java.io.File, game: Game, loader: ImageLoader, crop: Boolean) {
+    if (!crop) {
+        // El difuminado es de Android 12; antes queda la misma copia, solo oscurecida.
+        val soft = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier
         AsyncImage(
-            model = cover, imageLoader = loader, contentDescription = game.title,
-            contentScale = if (crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+            model = cover, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Crop,
+            alpha = 0.5f, modifier = Modifier.fillMaxSize().then(soft),
         )
     }
+    AsyncImage(
+        model = cover, imageLoader = loader, contentDescription = game.title,
+        contentScale = if (crop) ContentScale.Crop else ContentScale.Fit, modifier = Modifier.fillMaxSize(),
+    )
 }
