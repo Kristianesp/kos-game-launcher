@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K'Os Game Launcher · Tema V2 (boceto web)</title>
+<meta name="description" content="Boceto interactivo del tema V2 de K'Os Game Launcher: brillo, flotación, destellos y leyenda con teclas, en movimiento.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050608; color: #EDEBE6; font-family: Roboto, system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+
+  /* Barra de herramientas del boceto (no es parte del lanzador) */
+  .tools { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 10px 12px 6px; font-size: 13px; color: #9A9DA6; }
+  .tools b { color: #EDEBE6; font-weight: 700; margin-right: 6px; }
+  .seg { display: inline-flex; border: 1px solid #2A2D36; border-radius: 999px; overflow: hidden; }
+  .seg button { background: transparent; color: #9A9DA6; border: 0; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .seg button.on { background: #2A2D36; color: #EDEBE6; }
+  .idle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #2A2D36; border-radius: 999px; min-width: 128px; justify-content: center; }
+  .idle i { width: 8px; height: 8px; border-radius: 50%; background: #3a3d45; display: inline-block; }
+  .idle.run i { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+
+  /* La pantalla: diseñada a 620 × 540 dp como en la app y escalada entera */
+  .stagewrap { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .bezel { padding: 14px; border-radius: 28px; background: linear-gradient(#1b1d22, #0d0e11); box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06); }
+  .viewport { position: relative; overflow: hidden; border-radius: 10px; background: #000; }
+  #screen { position: absolute; left: 0; top: 0; width: 620px; height: 540px; transform-origin: 0 0; overflow: hidden; user-select: none; }
+  #bg { position: absolute; inset: 0; width: 620px; height: 540px; }
+
+  .status { position: absolute; top: 12px; left: 24px; right: 22px; display: flex; align-items: center; z-index: 5; font-size: 14px; font-weight: 700; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 999px; border: 1px solid; }
+  .status .sp { flex: 1; }
+
+  .col { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; }
+  .sysname { height: 56px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; transform: translateY(9px); white-space: nowrap; }
+  .carousel { position: relative; width: 100%; flex: 1; overflow: hidden; }
+  .item { position: absolute; left: 50%; top: 50%; will-change: transform, opacity; }
+  .inner { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; }
+  .count { padding: 4px 14px; border-radius: 999px; font-size: 18px; transform: translateY(-16px); }
+
+  .card { position: relative; width: 270px; height: 320px; margin: -160px 0 0 -135px; display: flex; align-items: center; justify-content: center; }
+  .art { position: relative; width: 254px; height: 254px; }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .contact { position: absolute; left: 50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.42), rgba(0,0,0,0)); transform: translateX(-50%); }
+  .shine { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+  .art .shine { -webkit-mask-size: contain; mask-size: contain; -webkit-mask-position: center; mask-position: center; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+
+  .hdr { display: flex; align-items: center; justify-content: center; gap: 12px; height: 22px; font-size: 13px; }
+  .hdr .nm { font-weight: 700; letter-spacing: 3px; }
+  .hdr .pos { font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+  .hdr .so { letter-spacing: 3px; }
+  .cover { position: relative; width: 214px; height: 250px; margin: -125px 0 0 -107px; }
+  .cover .face { position: absolute; inset: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+  .cover .face img { width: 100%; height: 100%; display: block; }
+  .cover .refl { position: absolute; left: 0; top: 252px; width: 100%; height: 250px; transform: scaleY(-1); opacity: .9;
+    -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,.34), rgba(0,0,0,0) 42%); mask-image: linear-gradient(to top, rgba(0,0,0,.34), rgba(0,0,0,0) 42%); }
+  .cover .refl img { width: 100%; height: 100%; display: block; border-radius: 4px; }
+  .title { height: 64px; padding: 0 32px; font-size: 22px; font-weight: 700; text-align: center; display: flex; align-items: flex-start; justify-content: center; }
+
+  .hints { display: flex; align-items: center; justify-content: center; padding-bottom: 15px; white-space: nowrap; }
+  .hint { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; font-size: 12px; }
+  .hint:first-child { margin-left: 0; }
+  .cap { position: relative; min-width: 21px; height: 20px; padding: 2px 6px; border-radius: 8px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .cap .rim { position: absolute; inset: 0; border-radius: 8px; padding: 1px; pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .cap .fl { position: absolute; inset: 0; border-radius: 8px; opacity: 0; }
+  .cap span { position: relative; }
+
+  .veil { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; z-index: 8; }
+  .panel { width: 470px; border-radius: 22px; padding: 20px; border: 1px solid; }
+  .panel h3 { margin: 0 0 12px; font-size: 13px; letter-spacing: 4px; font-weight: 700; }
+  .row { position: relative; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 16px 0 18px; border-radius: 12px; font-size: 16px; margin-bottom: 4px; }
+  .row .bar { position: absolute; left: 4px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; }
+  .row .val { font-weight: 700; transform-origin: 100% 50%; }
+  .panel .help { font-size: 12px; margin-top: 10px; min-height: 32px; }
+
+  /* Mando en pantalla para móvil y ratón */
+  .pad { display: flex; gap: 18px; align-items: center; justify-content: center; padding: 8px 12px 14px; flex-wrap: wrap; }
+  .pad .grp { display: flex; gap: 6px; }
+  .pad button { min-width: 44px; height: 40px; border-radius: 12px; border: 1px solid #2A2D36; background: #15171c; color: #EDEBE6; font: 700 13px Roboto, system-ui, sans-serif; cursor: pointer; padding: 0 10px; }
+  .pad button:active { background: #2A2D36; }
+  .pad .round { border-radius: 50%; width: 44px; height: 44px; padding: 0; }
+  .keys { font-size: 12px; color: #6b6f78; text-align: center; padding: 0 12px 10px; }
+  @media (max-height: 560px) { .keys { display: none; } }
+</style>
+</head>
+<body>
+<div class="tools">
+  <span><b>K'Os · Tema V2</b>boceto web fiel al código de la Beta 6</span>
+  <span class="seg" id="themeSeg"><button data-t="Dark">Oscuro</button><button data-t="Oled">OLED</button><button data-t="Light">Claro</button></span>
+  <span class="seg" id="vfxSeg"><button data-v="1">Brillo y animaciones</button><button data-v="0">Apagado</button></span>
+  <span class="idle" id="idle" title="Igual que en la consola: tras unos segundos sin tocar nada no se dibuja ningún fotograma"><i></i><span>reposo · 0 fps</span></span>
+</div>
+<div class="stagewrap" id="wrap">
+  <div class="bezel"><div class="viewport" id="vp"><div id="screen">
+    <canvas id="bg"></canvas>
+    <div class="status" id="status"></div>
+    <div class="col" id="view"></div>
+  </div></div></div>
+</div>
+<div class="pad" id="pad">
+  <div class="grp"><button data-k="L1">L1</button><button data-k="R1">R1</button></div>
+  <div class="grp"><button data-k="up">↑</button><button data-k="down">↓</button><button data-k="left">←</button><button data-k="right">→</button></div>
+  <div class="grp"><button data-k="SELECT">SELECT</button><button data-k="START">START</button></div>
+  <div class="grp"><button class="round" data-k="Y">Y</button><button class="round" data-k="X">X</button><button class="round" data-k="B">B</button><button class="round" data-k="A">A</button></div>
+</div>
+<div class="keys">Teclado: flechas · Enter = A · Esc/Retroceso = B · Q/E = L1/R1 · Espacio = SELECT · Tab = START · X / Y</div>
+
+<script>
+'use strict';
+// ───────────────────────── Datos (Library.kt / Ui.kt) ─────────────────────────
+const THEMES = {
+  Dark:  { ink: '#0E1014', paper: '#EDEBE6', muted: '#9A9DA6', panel: '#1B1D24', track: '#2A2D36', tint: 0.42 },
+  Light: { ink: '#ECEBE7', paper: '#1A1C21', muted: '#5E626C', panel: '#E2E1DC', track: '#CBCAC4', tint: 0.34 },
+  Oled:  { ink: '#000000', paper: '#EDEBE6', muted: '#9A9DA6', panel: '#000000', track: '#1A1B1F', tint: 0 },
+};
+const SYSTEMS = [
+  { id: 'gb', name: 'Game Boy', short: 'GB', color: '#A51E5C', bd: ['#B9B8B0', '#A51E5C'], kind: 'hand', n: 86 },
+  { id: 'gbc', name: 'Game Boy Color', short: 'GBC', color: '#7B4FBF', bd: ['#7B4FBF', '#00B894'], kind: 'hand', n: 112 },
+  { id: 'gba', name: 'Game Boy Advance', short: 'GBA', color: '#4B58C8', bd: ['#4B58C8', '#8E94F2'], kind: 'hand', n: 140 },
+  { id: 'nes', name: 'Nintendo Entertainment System', short: 'NES', color: '#C8343A', bd: ['#9E9FA6', '#C8343A'], kind: 'pad', n: 203 },
+  { id: 'snes', name: 'Super Nintendo', short: 'SNES', color: '#6F62B5', bd: ['#9A96B8', '#E0485C'], kind: 'pad', n: 178 },
+  { id: 'n64', name: 'Nintendo 64', short: 'N64', color: '#2E8B57', bd: ['#3A3D45', '#2E8B57'], kind: 'pad', n: 64 },
+  { id: 'megadrive', name: 'Mega Drive', short: 'MD', color: '#2A6FD6', bd: ['#2A6FD6', '#D6384C'], kind: 'pad', n: 151 },
+  { id: 'dreamcast', name: 'Dreamcast', short: 'DC', color: '#E0762A', bd: ['#E8E4DA', '#E0762A'], kind: 'pad', n: 47 },
+  { id: 'psx', name: 'PlayStation', short: 'PSX', color: '#7D8590', bd: ['#9A9FA8', '#3A76C4'], kind: 'pad', n: 95 },
+  { id: 'psp', name: 'PSP', short: 'PSP', color: '#5B6A8A', bd: ['#4E5D7C', '#748CAB'], kind: 'hand', n: 58 },
+  { id: 'arcade', name: 'Arcade', short: 'ARC', color: '#D64B7A', bd: ['#D64B7A', '#4B58C8'], kind: 'stick', n: 320 },
+  { id: 'cps2', name: 'Capcom Play System 2', short: 'CPS2', color: '#3A76C4', bd: ['#3A76C4', '#3F9B5B'], kind: 'cabinet', n: 74 },
+  { id: 'neogeo', name: 'Neo Geo', short: 'NEO', color: '#C9A227', bd: ['#C9A227', '#2A6FD6'], kind: 'cabinet', n: 69 },
+  { id: 'pico8', name: 'PICO-8', short: 'P8', color: '#FF77A8', bd: ['#FF77A8', '#29ADFF'], kind: 'hand', n: 33 },
+];
+// Títulos inventados: el boceto no usa juegos ni carátulas reales.
+const TITLES = ['Neon Drift', 'Pixel Knights', 'Sky Lancer', 'Moonlit Quest', 'Turbo Comet', 'Crystal Caves', 'Iron Falcon',
+  'Star Garden', 'Shadow Relay', 'Volt Runner', 'Ember Saga', 'Tidal Strike', 'Paper Planets', 'Rocket Kitchen', 'Glass Dungeon', 'Lumen Rally'];
+
+// ───────────────────────── Color ─────────────────────────
+const hex = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const toHex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => v + (y[i] - v) * t)); };
+const rgba = (h, a) => { const c = hex(h); return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a))})`; };
+// tone() de Logos.kt: by<0 aclara hacia blanco, by>0 oscurece
+const tone = (h, by) => toHex(hex(h).map(c => by < 0 ? c + (255 - c) * -by : c * (1 - by)));
+
+// ───────────────────────── Arte dibujado por la app (Logos.kt) ─────────────────────────
+const glint = (x, y, rx, ry, a) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity="${a}" transform="rotate(-28 ${x} ${y})"/>`;
+function stickArt(color) {
+  const main = tone(color, 0), light = tone(color, -0.38), deep = tone(color, 0.36);
+  let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 290"><defs>' +
+    '<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eef0f5"/><stop offset="100%" stop-color="#c5c9d4"/></linearGradient>' +
+    '<linearGradient id="plate" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#23262e"/><stop offset="100%" stop-color="#15171c"/></linearGradient>' +
+    `<radialGradient id="ball" cx="35%" cy="30%" r="65%"><stop offset="0%" stop-color="${light}"/><stop offset="55%" stop-color="${main}"/><stop offset="100%" stop-color="${deep}"/></radialGradient>` +
+    `<linearGradient id="btn" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${light}"/><stop offset="35%" stop-color="${main}"/><stop offset="100%" stop-color="${deep}"/></linearGradient></defs>` +
+    '<rect x="8" y="34" width="404" height="248" rx="32" fill="#666b78"/>' +
+    '<rect x="8" y="8" width="404" height="252" rx="32" fill="url(#body)" stroke="#ffffff" stroke-width="2" stroke-opacity=".7"/>' +
+    '<rect x="24" y="22" width="372" height="222" rx="22" fill="url(#plate)" stroke="#383c47" stroke-width="2"/>' +
+    '<rect x="30" y="26" width="360" height="6" rx="3" fill="#ffffff" opacity=".08"/>';
+  for (const [sx, sy] of [[38, 36], [382, 36], [38, 230], [382, 230]]) o += `<circle cx="${sx}" cy="${sy}" r="4" fill="#454a57"/><circle cx="${sx}" cy="${sy}" r="2" fill="#181a20"/>`;
+  o += '<circle cx="112" cy="144" r="54" fill="#0f1014"/><circle cx="112" cy="144" r="42" fill="#1b1d24" stroke="#2d313b" stroke-width="2"/>' +
+    '<ellipse cx="120" cy="158" rx="32" ry="17" fill="#000" opacity=".5"/>' +
+    '<rect x="102" y="112" width="16" height="38" rx="8" fill="#b8bcc6"/><rect x="105" y="114" width="5" height="32" rx="2.5" fill="#ffffff" opacity=".65"/>' +
+    `<circle cx="106" cy="108" r="37" fill="url(#ball)" stroke="${deep}" stroke-width="3"/>` + glint(94, 94, 13, 7.5, 0.55);
+  for (const [x, y] of [[222, 102], [286, 82], [350, 88], [214, 174], [278, 154], [342, 160]]) {
+    o += `<circle cx="${x}" cy="${y + 4}" r="30" fill="#0d0e12"/><circle cx="${x}" cy="${y}" r="26" fill="#2a2e38"/><circle cx="${x}" cy="${y}" r="21" fill="url(#btn)"/>` + glint(x - 6, y - 8, 8.5, 4.5, 0.45);
+  }
+  return o + '<rect x="290" y="212" width="36" height="12" rx="6" fill="#3a3f4d"/><rect x="338" y="212" width="36" height="12" rx="6" fill="#3a3f4d"/></svg>';
+}
+const SPRITE = [[3,1],[4,1],[2,2],[3,2],[4,2],[5,2],[1,3],[2,3],[4,3],[5,3],[6,3],[1,4],[2,4],[3,4],[4,4],[5,4],[6,4],[2,5],[5,5],[1,6],[6,6]];
+function cabinetArt(color) {
+  const main = tone(color, 0), light = tone(color, -0.42), deep = tone(color, 0.38);
+  let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 430"><defs>' +
+    `<linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${main}"/><stop offset="100%" stop-color="${deep}"/></linearGradient>` +
+    '<linearGradient id="crt" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#243566"/><stop offset="100%" stop-color="#131b36"/></linearGradient></defs>' +
+    `<path d="M34 28 Q34 12 50 12 H250 Q266 12 266 28 V236 L282 262 V300 H266 V404 Q266 418 252 418 H48 Q34 418 34 404 V300 H18 V262 L34 236 Z" fill="url(#side)" stroke="${light}" stroke-width="2" stroke-opacity=".45"/>` +
+    '<rect x="48" y="12" width="204" height="406" fill="#23262e"/>' +
+    `<rect x="48" y="12" width="204" height="62" fill="${main}"/><rect x="58" y="22" width="184" height="40" rx="10" fill="${light}" stroke="#ffffff" stroke-width="1.5" stroke-opacity=".5"/>` +
+    `<rect x="82" y="36" width="136" height="12" rx="6" fill="${main}"/>` +
+    '<rect x="56" y="84" width="188" height="148" rx="12" fill="#14161b" stroke="#353945" stroke-width="2"/><rect x="70" y="96" width="160" height="124" rx="8" fill="url(#crt)"/>' +
+    '<path d="M74 100 H140 L102 216 H74 Z" fill="#ffffff" opacity=".06"/>';
+  for (const [x, y] of SPRITE) o += `<rect x="${100 + x * 10}" y="${104 + y * 10}" width="10" height="10" rx="2" fill="${light}"/>`;
+  o += '<rect x="84" y="196" width="10" height="10" rx="2" fill="#fff1e8"/><rect x="206" y="196" width="10" height="10" rx="2" fill="#fff1e8"/>' +
+    '<rect x="92" y="204" width="116" height="6" rx="3" fill="#fff1e8" opacity=".55"/>' +
+    '<path d="M34 236 H266 L282 262 V300 H18 V262 Z" fill="#3d414d"/><path d="M34 236 H266 L282 262 H18 Z" fill="#525766"/>' +
+    '<ellipse cx="92" cy="262" rx="20" ry="9" fill="#14161b"/><rect x="88" y="240" width="8" height="22" rx="4" fill="#b0b5c2"/>' +
+    `<circle cx="92" cy="236" r="14" fill="${main}" stroke="${deep}" stroke-width="2"/><circle cx="88" cy="232" r="4.5" fill="#fff" opacity=".55"/>`;
+  for (const [x, y] of [[160, 254], [190, 248], [220, 254]]) o += `<ellipse cx="${x}" cy="${y + 3}" rx="13" ry="7.5" fill="#14161b"/><ellipse cx="${x}" cy="${y}" rx="12" ry="7" fill="${main}"/><ellipse cx="${x - 3}" cy="${y - 2}" rx="5" ry="2.5" fill="#fff" opacity=".35"/>`;
+  o += '<rect x="18" y="286" width="264" height="14" fill="#2d3039"/><rect x="18" y="286" width="264" height="3" fill="#ffffff" opacity=".14"/>' +
+    '<rect x="108" y="316" width="84" height="70" rx="10" fill="#14161b" stroke="#353945" stroke-width="2"/>';
+  for (const x of [124, 156]) o += `<rect x="${x}" y="332" width="20" height="36" rx="5" fill="${main}" stroke="${deep}" stroke-width="1.5"/><rect x="${x + 7}" y="341" width="6" height="18" rx="3" fill="#14161b"/>`;
+  return o + '<rect x="48" y="404" width="204" height="14" fill="#14161b"/></svg>';
+}
+const HEART = ['........', '.rr..rr.', 'rrrrrrrw', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '...rr...', 'gggggggg'];
+const DOTS = { r: '#ff004d', w: '#fff1e8', g: '#00e436' };
+function handheldArt(color) {
+  const main = tone(color, 0), light = tone(color, -0.38), deep = tone(color, 0.34);
+  let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 270"><defs>' +
+    `<linearGradient id="hbody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${light}"/><stop offset="20%" stop-color="${main}"/><stop offset="100%" stop-color="${deep}"/></linearGradient></defs>` +
+    `<rect x="8" y="26" width="424" height="236" rx="48" fill="${deep}"/>` +
+    '<rect x="8" y="8" width="424" height="236" rx="48" fill="url(#hbody)" stroke="#ffffff" stroke-width="2" stroke-opacity=".35"/>' +
+    '<rect x="28" y="18" width="384" height="10" rx="5" fill="#ffffff" opacity=".28"/>' +
+    '<rect x="122" y="26" width="196" height="200" rx="18" fill="#16171d" stroke="#2e313d" stroke-width="2"/>' +
+    '<rect x="140" y="46" width="160" height="160" rx="6" fill="#1d2b53"/>';
+  HEART.forEach((row, y) => [...row].forEach((d, x) => { if (DOTS[d]) o += `<rect x="${140 + x * 20}" y="${46 + y * 20}" width="20" height="20" fill="${DOTS[d]}"/>`; }));
+  o += '<rect x="140" y="46" width="20" height="20" fill="#ffec27"/><rect x="280" y="66" width="20" height="20" fill="#29adff"/>' +
+    '<path d="M140 46 H210 L170 206 H140 Z" fill="#ffffff" opacity=".07"/>' +
+    '<rect x="55" y="95" width="24" height="68" rx="6" fill="#181920"/><rect x="33" y="117" width="68" height="24" rx="6" fill="#181920"/>' +
+    '<circle cx="67" cy="129" r="7" fill="#252730"/>';
+  for (const [x, y] of [[356, 150], [396, 112]]) o += `<circle cx="${x}" cy="${y + 4}" r="22" fill="${deep}"/><circle cx="${x}" cy="${y}" r="19" fill="#1a1b22" stroke="#323542" stroke-width="1.5"/>` + glint(x - 5, y - 6, 6.5, 3.8, 0.38);
+  o += `<rect x="346" y="200" width="26" height="9" rx="4.5" fill="${deep}"/><rect x="380" y="200" width="26" height="9" rx="4.5" fill="${deep}"/>`;
+  for (let s = 0; s < 4; s++) o += `<rect x="${42 + s * 12}" y="196" width="5" height="22" rx="2.5" fill="${deep}"/>`;
+  return o + '</svg>';
+}
+// Mando genérico en el mismo estilo (el boceto no usa el arte de terceros que descarga la app).
+function padArt(color) {
+  const main = tone(color, 0), light = tone(color, -0.38), deep = tone(color, 0.36);
+  let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 260"><defs>' +
+    '<linearGradient id="pb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eef0f5"/><stop offset="100%" stop-color="#c5c9d4"/></linearGradient>' +
+    `<linearGradient id="pk" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${light}"/><stop offset="35%" stop-color="${main}"/><stop offset="100%" stop-color="${deep}"/></linearGradient></defs>` +
+    '<path d="M110 36 H330 C400 36 432 90 432 150 C432 214 392 250 352 250 C322 250 304 228 288 206 H152 C136 228 118 250 88 250 C48 250 8 214 8 150 C8 90 40 36 110 36 Z" fill="#666b78" transform="translate(0 12)"/>' +
+    '<path d="M110 30 H330 C400 30 432 86 432 146 C432 210 392 246 352 246 C322 246 304 224 288 202 H152 C136 224 118 246 88 246 C48 246 8 210 8 146 C8 86 40 30 110 30 Z" fill="url(#pb)" stroke="#fff" stroke-width="2" stroke-opacity=".7"/>' +
+    '<rect x="150" y="70" width="140" height="64" rx="18" fill="#23262e"/>' +
+    `<rect x="164" y="92" width="44" height="12" rx="6" fill="#3a3f4d"/><rect x="232" y="92" width="44" height="12" rx="6" fill="#3a3f4d"/>` +
+    '<circle cx="98" cy="136" r="54" fill="#d6d9e1"/>' +
+    '<rect x="84" y="92" width="28" height="88" rx="7" fill="#1b1d24"/><rect x="54" y="122" width="88" height="28" rx="7" fill="#1b1d24"/><circle cx="98" cy="136" r="8" fill="#2a2e38"/>' +
+    '<rect x="88" y="98" width="6" height="26" rx="3" fill="#fff" opacity=".12"/>' +
+    '<circle cx="342" cy="136" r="62" fill="#d6d9e1"/>';
+  for (const [x, y] of [[342, 98], [380, 136], [304, 136], [342, 174]]) o += `<circle cx="${x}" cy="${y + 4}" r="22" fill="#0d0e12" opacity=".55"/><circle cx="${x}" cy="${y}" r="20" fill="url(#pk)"/>` + glint(x - 5, y - 7, 7.5, 4, 0.45);
+  return o + `<rect x="196" y="150" width="48" height="8" rx="4" fill="${main}" opacity=".85"/></svg>`;
+}
+const ARTMAKERS = { hand: handheldArt, stick: stickArt, cabinet: cabinetArt, pad: padArt };
+const svgUrl = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+for (const s of SYSTEMS) { s.svg = ARTMAKERS[s.kind](s.color); s.url = svgUrl(s.svg); const vb = s.svg.match(/viewBox="0 0 (\d+) (\d+)"/); s.ar = vb[1] / vb[2]; }
+
+// Carátula inventada: cuerpo del color del sistema, lomo, una forma grande y el título.
+function coverArt(sys, i) {
+  const t = TITLES[i % TITLES.length], seed = (i * 97 + sys.id.length * 31) % 360;
+  const a = mix(sys.color, '#000000', 0.15), b = mix(sys.bd[1], '#000000', 0.45), c = mix(sys.color, '#ffffff', 0.35);
+  const shape = i % 3 === 0 ? `<circle cx="128" cy="118" r="62" fill="${c}" opacity=".85"/><circle cx="150" cy="100" r="26" fill="#fff" opacity=".18"/>`
+    : i % 3 === 1 ? `<path d="M48 190 L128 48 L208 190 Z" fill="${c}" opacity=".85"/><path d="M128 48 L150 88 L106 88 Z" fill="#fff" opacity=".35"/>`
+    : `<rect x="66" y="58" width="124" height="124" rx="18" transform="rotate(${seed % 40 - 20} 128 120)" fill="${c}" opacity=".85"/>`;
+  const words = t.toUpperCase().split(' ');
+  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 214 250"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>` +
+    `<radialGradient id="r" cx="70%" cy="20%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>` +
+    `<rect width="214" height="250" fill="url(#g)"/><rect width="214" height="250" fill="url(#r)"/>` +
+    `<g transform="translate(-14 0)">${shape}</g>` +
+    `<rect x="0" y="0" width="28" height="250" fill="${mix(sys.color, '#000000', 0.5)}"/><rect x="27" y="0" width="1.5" height="250" fill="#fff" opacity=".25"/>` +
+    `<text x="14" y="125" transform="rotate(-90 14 125)" text-anchor="middle" dominant-baseline="central" font-family="Roboto,Arial,sans-serif" font-weight="900" font-size="13" letter-spacing="2" fill="#fff" opacity=".9">${sys.short}</text>` +
+    `<text x="121" y="${words.length > 1 ? 206 : 220}" text-anchor="middle" font-family="Roboto,Arial,sans-serif" font-weight="900" font-size="20" fill="#fff" letter-spacing="1">${words[0]}</text>` +
+    (words[1] ? `<text x="121" y="230" text-anchor="middle" font-family="Roboto,Arial,sans-serif" font-weight="900" font-size="20" fill="#fff" letter-spacing="1">${words[1]}</text>` : '') +
+    `<rect x="182" y="10" width="22" height="22" rx="4" fill="#fff" opacity=".9"/><text x="193" y="26" text-anchor="middle" font-family="Arial" font-weight="700" font-size="12" fill="#111">${3 + i % 4 * 4}</text></svg>`);
+}
+for (const s of SYSTEMS) s.games = Array.from({ length: 16 }, (_, i) => ({ title: TITLES[(i + s.id.length * 3) % TITLES.length], cover: coverArt(s, i + s.id.length * 3) }));
+
+// ───────────────────────── Animaciones (equivalentes a las de Compose) ─────────────────────────
+function bezier(x1, y1, x2, y2) {
+  return t => { let lo = 0, hi = 1, u = t; for (let k = 0; k < 24; k++) { u = (lo + hi) / 2; const x = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u; if (x < t) lo = u; else hi = u; } return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u; };
+}
+const FastOutSlowIn = bezier(0.4, 0, 0.2, 1);
+let now = performance.now();
+class Tween { // Animatable con tween; admite cola de tramos (rememberBreath)
+  constructor(v) { this.v = v; this.q = []; this.seg = null; }
+  snap(v) { this.v = v; this.q = []; this.seg = null; }
+  to(steps) { this.q = steps.slice(); this.seg = null; } // steps: [target, ms, ease]
+  get busy() { return !!this.seg || this.q.length > 0; }
+  step(t) {
+    while (true) {
+      if (!this.seg) { if (!this.q.length) return; const [to, ms, ease] = this.q.shift(); this.seg = { from: this.v, to, ms, ease: ease || (x => x), t0: t }; }
+      const s = this.seg, p = s.ms > 0 ? Math.min(1, (t - s.t0) / s.ms) : 1;
+      this.v = s.from + (s.to - s.from) * s.ease(p);
+      if (p < 1) return; const end = s.t0 + s.ms; this.seg = null;
+      if (this.q.length) { const [to, ms, ease] = this.q.shift(); this.seg = { from: this.v, to, ms, ease: ease || (x => x), t0: end }; } else return;
+    }
+  }
+}
+class Spring { // spring(dampingRatio, stiffness) de Compose, masa 1
+  constructor(v, ratio, k) { this.v = v; this.target = v; this.vel = 0; this.ratio = ratio; this.k = k; this.last = 0; }
+  set(target) { this.target = target; }
+  snap(v) { this.v = this.target = v; this.vel = 0; }
+  get busy() { return Math.abs(this.v - this.target) > 0.0005 || Math.abs(this.vel) > 0.0005; }
+  step(t) {
+    if (!this.last) this.last = t; let dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
+    if (!this.busy) { this.v = this.target; this.vel = 0; return; }
+    const c = 2 * this.ratio * Math.sqrt(this.k), h = 1 / 240;
+    while (dt > 0) { const d = Math.min(h, dt); this.vel += (-this.k * (this.v - this.target) - c * this.vel) * d; this.v += this.vel * d; dt -= d; }
+    if (!this.busy) { this.v = this.target; this.vel = 0; }
+  }
+}
+
+// ───────────────────────── Estado ─────────────────────────
+const st = {
+  theme: 'Dark', vfx: true, screen: 'systems', sys: 2, game: {}, fav: new Set(), settingsRow: 0, settingsFrom: 'systems',
+  pos: new Spring(2, 0.9, 1100), breath: new Tween(0.5), flare: new Tween(0), pop: new Spring(1, 0.48, 320), shine: new Tween(-1),
+  top: '#4B58C8', touch: '#8E94F2', colorT: new Tween(1), fromTop: null, fromTouch: null, toTop: null, toTouch: null,
+  flash: {}, pulse: new Tween(1), lastPress: '',
+};
+const T = () => THEMES[st.theme];
+const cur = () => SYSTEMS[st.sys];
+const gameIdx = s => st.game[s.id] || 0;
+
+// ───────────────────────── Render ─────────────────────────
+const $ = s => document.querySelector(s);
+const screen = $('#screen'), view = $('#view'), canvas = $('#bg'), ctx = canvas.getContext('2d');
+let scale = 1, items = [], selectedEl = null, carouselEl = null;
+
+function fit() {
+  const wrap = $('#wrap').getBoundingClientRect();
+  const s = Math.max(0.3, Math.min((wrap.width - 40) / 620, (wrap.height - 40) / 540));
+  scale = s; screen.style.transform = `scale(${s})`;
+  const vp = $('#vp'); vp.style.width = 620 * s + 'px'; vp.style.height = 540 * s + 'px';
+  const dpr = window.devicePixelRatio || 1; canvas.width = Math.round(620 * s * dpr); canvas.height = Math.round(540 * s * dpr);
+  wake(false); draw();
+}
+
+function statusBar() {
+  const t = T(), d = new Date(), time = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  const pill = `background:${rgba(t.panel, .65)};border-color:${rgba(t.paper, .08)};color:${t.muted}`;
+  const wifi = `<svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="${t.muted}" stroke-width="2" stroke-linecap="round"><path d="M2 6a12 12 0 0 1 16 0"/><path d="M5 9.2a7.5 7.5 0 0 1 10 0"/><path d="M8 12.2a3 3 0 0 1 4 0"/><circle cx="10" cy="14.4" r=".6" fill="${t.muted}"/></svg>`;
+  const batt = `<svg width="26" height="14" viewBox="0 0 26 14"><rect x="1" y="1" width="21" height="12" rx="3.5" fill="none" stroke="${t.muted}" stroke-width="2"/><rect x="4" y="4" width="${Math.round(15 * .37)}" height="6" rx="1.5" fill="${t.muted}"/><rect x="23" y="4.5" width="2.5" height="5" rx="1" fill="${t.muted}"/></svg>`;
+  $('#status').innerHTML = `<span class="pill" style="${pill}">${time}</span><span class="sp"></span><span class="pill" style="${pill}">${wifi}<span style="margin-left:7px">37%</span>${batt}</span>`;
+}
+
+function hintsHtml(text, accent) {
+  const t = T();
+  return '<div class="hints">' + text.split('     ').map(h => {
+    const cap = h.split('  ')[0], label = h.split('  ').slice(1).join('  ');
+    const primary = st.vfx && accent && (cap === 'A' || cap.startsWith('A '));
+    const fill = primary ? mix(t.panel, accent, 0.55) : rgba(t.paper, 0.14);
+    const rim = primary ? rgba(accent, 0.7) : rgba(t.paper, 0.24);
+    const txt = primary && st.theme !== 'Light' ? '#FFFFFF' : t.paper;
+    const halo = primary ? `,0 0 0 3px ${rgba(accent, .35)},0 0 0 7px ${rgba(accent, .14)}` : '';
+    const toks = cap.split(/[ /+]/).filter(Boolean).map(k => ({ '→': '←', '↓': '↑', L: 'L1', R: 'R1' }[k] || k));
+    return `<span class="hint"><span class="cap" data-toks="${toks.join(',')}" data-halo="${halo}" style="background:${fill};color:${txt};box-shadow:0 2px 0 rgba(0,0,0,.3)${halo}">` +
+      `<i class="fl" style="background:${accent || t.paper}"></i><i class="rim" style="background:linear-gradient(${rim},transparent)"></i><span>${cap}</span></span>` +
+      `<span style="color:${primary ? rgba(t.paper, .9) : t.muted}">${label}</span></span>`;
+  }).join('') + '</div>';
+}
+
+function build() {
+  const t = T(), s = cur();
+  statusBar();
+  items = []; selectedEl = null;
+  if (st.screen === 'systems' || (st.screen === 'settings' && st.settingsFrom === 'systems')) {
+    view.innerHTML = `<div style="height:62px"></div><div class="sysname" style="color:${t.paper}">${s.name}</div>` +
+      `<div class="carousel" id="car"></div>` +
+      `<div class="count" style="background:${rgba(s.color, .22)};color:${t.paper}">${s.n} juegos</div><div style="height:34px"></div>` +
+      hintsHtml('A  Abrir     L1 / R1  Saltar     X  Volver a buscar     Y  Filtros     SELECT  Música     START  Ajustes', s.color);
+    carouselEl = $('#car');
+    SYSTEMS.forEach((sys, i) => {
+      const el = document.createElement('div'); el.className = 'item'; el.dataset.i = i;
+      // Sombra de contacto bajo los límites reales del dibujo (contain dentro de 254 × 254)
+      const w = sys.ar >= 1 ? 254 : 254 * sys.ar, h = sys.ar >= 1 ? 254 / sys.ar : 254;
+      el.innerHTML = `<div class="inner"><div class="card"><div class="art">` +
+        `<div class="contact" style="width:${w * .78}px;height:${Math.max(14, h * .12)}px;top:${127 + h / 2 - h * .05}px"></div>` +
+        `<img src="${sys.url}" alt=""><div class="shine" style="-webkit-mask-image:url('${sys.url}');mask-image:url('${sys.url}')"></div></div></div></div>`;
+      carouselEl.appendChild(el); items.push(el);
+    });
+  } else {
+    const gi = gameIdx(s), g = s.games[gi], fav = st.fav.has(s.id + gi);
+    view.innerHTML = `<div style="height:44px"></div><div class="hdr"><span class="nm" style="color:${t.muted}">${s.name.toUpperCase()}</span>` +
+      `<span class="pos" style="background:${rgba(s.color, .25)};color:${t.paper}">${gi + 1} / ${s.games.length}</span><span class="so" style="color:${t.muted}">A–Z</span></div>` +
+      `<div class="carousel" id="car"></div><div class="title" style="color:${t.paper}">${fav ? '<span style="color:#FFCA28">★</span>&nbsp;&nbsp;' : ''}${g.title}</div><div style="height:20px"></div>` +
+      hintsHtml('A  Jugar     B  Atrás     X  Media     Y  Vista     SELECT  Favorito     START  Ajustes', s.color);
+    carouselEl = $('#car');
+    s.games.forEach((gm, i) => {
+      const el = document.createElement('div'); el.className = 'item'; el.dataset.i = i;
+      el.innerHTML = `<div class="inner"><div class="cover"><div class="face"><img src="${gm.cover}" alt=""><div class="shine"></div></div><div class="refl"><img src="${gm.cover}" alt=""></div></div></div>`;
+      carouselEl.appendChild(el); items.push(el);
+    });
+  }
+  const old = screen.querySelector('.veil'); if (old) old.remove();
+  if (st.screen === 'settings') screen.appendChild(settingsEl());
+  draw();
+}
+
+const SETTINGS = [
+  { name: 'Tema', vals: ['Oscuro', 'Claro', 'OLED'], get: () => ({ Dark: 0, Light: 1, Oled: 2 })[st.theme], set: i => { st.theme = ['Dark', 'Light', 'Oled'][i]; }, help: 'Oscuro, claro o negro puro para pantallas OLED.' },
+  { name: 'Brillo y animaciones', vals: ['Sí', 'No'], get: () => st.vfx ? 0 : 1, set: i => { st.vfx = i === 0; }, help: 'Aura, flotación, destellos y teclas que se iluminan. Apagado no corre ninguna animación extra.' },
+  { name: 'Tarjetas', vals: ['Mando', 'Logo', 'Consola', 'Texto'], v: 0, help: 'Qué enseña la tarjeta de cada sistema.' },
+  { name: 'Carátulas', vals: ['3D', 'Planas', 'Soporte'], v: 0, help: 'Cómo se ven los juegos.' },
+  { name: 'Leyenda', vals: ['Sí', 'No'], v: 0, help: 'Las teclas de abajo con lo que hace cada una.' },
+];
+function settingsEl() {
+  const t = T(), acc = cur().color, panel = t.panel;
+  const veil = document.createElement('div'); veil.className = 'veil';
+  let rows = '';
+  SETTINGS.forEach((r, i) => {
+    const on = i === st.settingsRow, val = r.vals[r.get ? r.get() : r.v];
+    let style = '';
+    if (on) {
+      style = `background:linear-gradient(90deg,${mix(panel, acc, .55)},${mix(panel, acc, .20)});`;
+      if (st.vfx) style += `box-shadow:0 0 0 3px ${rgba(acc, .14)},0 0 0 6px ${rgba(acc, .06)};`;
+    }
+    rows += `<div class="row" style="${style}color:${t.paper}">${on ? `<i class="bar" style="background:${mix(acc, '#ffffff', .25)}"></i>` : ''}<span>${r.name}</span><span class="val" ${on ? 'id="pv"' : ''}>${val}</span></div>`;
+  });
+  veil.innerHTML = `<div class="panel" style="background:linear-gradient(${mix(panel, acc, .16)},${panel});border-color:${rgba(t.paper, .10)}">` +
+    `<h3 style="color:${t.muted}">AJUSTES · PANTALLA</h3>${rows}<div class="help" style="color:${t.muted}">${SETTINGS[st.settingsRow].help}</div></div>` +
+    `<div style="position:absolute;left:0;right:0;bottom:0">${hintsHtml('↑ ↓  Elegir     ← →  Cambiar     B  Cerrar', acc)}</div>`;
+  return veil;
+}
+
+// Dibujo por fotograma: fondo + aura en el lienzo, transformaciones del carrusel y destellos.
+function draw() {
+  const t = T(), dpr = (window.devicePixelRatio || 1) * scale, W = 620, H = 540;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // backdrop(): degradado del color del sistema hacia el negro, esquina con el acento y foco/viñeta con efectos
+  const k = st.colorT.v, top = st.toTop ? mix(st.fromTop, st.toTop, k) : st.top, touchC = st.toTouch ? mix(st.fromTouch, st.toTouch, k) : st.touch;
+  ctx.fillStyle = t.ink; ctx.fillRect(0, 0, W, H);
+  let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, mix(t.ink, top, t.tint)); g.addColorStop(1, t.ink); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (t.tint > 0) {
+    const r = Math.min(W, H) * 0.85; g = ctx.createRadialGradient(W, H, 0, W, H, r);
+    g.addColorStop(0, rgba(touchC, .45 * t.tint * 1.35)); g.addColorStop(1, rgba(touchC, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (st.vfx) {
+      const cx = W * .5, cy = H * .45, sp = Math.min(W, H) * .65; g = ctx.createRadialGradient(cx, cy, 0, cx, cy, sp);
+      g.addColorStop(0, rgba(top, .24 * t.tint)); g.addColorStop(1, rgba(top, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, sp, 0, 7); ctx.fill();
+      g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .75);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${st.theme === 'Light' ? .10 : .32})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+  }
+  if (!carouselEl) return;
+  const sys = cur(), inGames = st.screen === 'games' || (st.screen === 'settings' && st.settingsFrom === 'games');
+  const cy = carouselEl.offsetTop + carouselEl.offsetHeight / 2;
+  // vfxStage(): aura de dos capas que respira y destella detrás del centro del carrusel (todos los temas)
+  if (st.vfx) {
+    const R = inGames ? 260 : 200, b = st.breath.v, f = st.flare.v, grow = 1 + .12 * f, outer = R * grow, a = .16 + .10 * b;
+    const ring = (rad, al) => { const gg = ctx.createRadialGradient(310, cy, 0, 310, cy, rad); gg.addColorStop(0, rgba(sys.color, al)); gg.addColorStop(.5, rgba(sys.color, al * .5)); gg.addColorStop(1, rgba(sys.color, 0)); ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(310, cy, rad, 0, 7); ctx.fill(); };
+    ring(outer, a); ring(R * .6 * grow, Math.min(1, .45 + .35 * b + .25 * f));
+  }
+  // Carrusel
+  const pos = st.pos.v, sel = inGames ? gameIdx(sys) : st.sys, flow = inGames, step = flow ? 150 : 250;
+  items.forEach((el, i) => {
+    const d = i - pos, near = Math.min(1, Math.abs(d));
+    if (Math.abs(i - Math.round(pos)) > 3) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.style.zIndex = 10 - Math.abs(i - Math.round(pos));
+    el.style.opacity = st.vfx ? 1 - .45 * near : 1;
+    if (flow) {
+      const c = Math.max(-1, Math.min(1, d)), sc = 1 - .18 * near;
+      el.style.transform = `perspective(${10 * 62}px) translateX(${d * step + .45 * step * c}px) rotateY(${52 * c}deg) scale(${sc})`;
+    } else {
+      el.style.transform = `translateX(${d * step}px) scale(${1 - .3 * near})`;
+    }
+    const inner = el.firstChild, chosen = i === sel;
+    if (chosen && st.vfx) {
+      const lift = (st.breath.v - .5) * 2 * 6 * (flow ? 0 : 1);
+      inner.style.transform = `translateY(${lift}px) scale(${st.pop.v})`;
+    } else inner.style.transform = '';
+    const sh = el.querySelector('.shine');
+    if (chosen && st.vfx && st.shine.v >= 0) shineAt(sh, st.shine.v); else sh.style.opacity = 0;
+  });
+  // Teclas de la leyenda: destello de ~320 ms de la última pulsada
+  screen.querySelectorAll('.cap').forEach(c => {
+    const toks = c.dataset.toks.split(','), f = st.vfx && toks.includes(st.lastPress) ? (st.flash.v || 0) : 0;
+    c.style.transform = f > 0 ? `scale(${.88 + .12 * (1 - f)})` : '';
+    c.firstChild.style.opacity = f > 0 ? .7 * f : 0;
+    const acc = sys.color;
+    c.style.boxShadow = `0 2px 0 rgba(0,0,0,.3)${c.dataset.halo}` + (f > 0 ? `,0 0 0 4px ${rgba(acc, .55 * f)},0 0 0 8px ${rgba(acc, .22 * f)}` : '');
+  });
+  const pv = document.getElementById('pv'); if (pv) pv.style.transform = st.vfx ? `scale(${st.pulse.v})` : '';
+}
+
+// vfxShine(): banda inclinada en (1, 0.6) con pico blanco 0.42, solo sobre los píxeles dibujados
+function shineAt(el, t) {
+  const w = el.offsetWidth, h = el.offsetHeight, band = w * .55, x = -1.36 * band + (w + .6 * h + 1.36 * band) * t;
+  const len = Math.hypot(1, .6), ux = 1 / len, uy = .6 / len, L = w * ux + h * uy, sx = w / 2 - ux * L / 2, sy = h / 2 - uy * L / 2;
+  const at = k => (((x + k * band) - sx) * ux + (k * .6 * band - sy) * uy) / L * 100;
+  const ang = Math.atan2(ux, -uy) * 180 / Math.PI;
+  el.style.background = `linear-gradient(${ang}deg, rgba(255,255,255,0) ${at(0)}%, rgba(255,255,255,.42) ${at(.5)}%, rgba(255,255,255,0) ${at(1)}%)`;
+  el.style.opacity = 1;
+}
+
+// ───────────────────────── Bucle: solo corre mientras algo se mueve ─────────────────────────
+let raf = 0, frames = 0, fpsT = performance.now();
+const anims = () => [st.pos, st.breath, st.flare, st.pop, st.shine, st.colorT, st.flash, st.pulse];
+function loop(t) {
+  raf = 0; now = t; frames++;
+  for (const a of anims()) if (a.step) a.step(t);
+  draw();
+  if (anims().some(a => a.busy)) raf = requestAnimationFrame(loop);
+}
+function kick() { if (!raf) { st.pos.last = 0; st.pop.last = 0; raf = requestAnimationFrame(loop); } }
+setInterval(() => {
+  const dt = (performance.now() - fpsT) / 1000, fps = Math.round(frames / dt); frames = 0; fpsT = performance.now();
+  const el = $('#idle'); el.classList.toggle('run', fps > 0); el.lastChild.textContent = fps > 0 ? `animando · ${fps} fps` : 'reposo · 0 fps';
+  statusBar();
+}, 1000);
+
+// rememberBreath(): 0.5 → 1 → 0 → 1 → 0.5 tras cada pulsación (≈7,7 s) y quieto
+function wake(breathe = true) {
+  if (breathe && st.vfx) st.breath.to([[1, 2200, FastOutSlowIn], [0, 2200, FastOutSlowIn], [1, 2200, FastOutSlowIn], [0.5, 1100, FastOutSlowIn]]);
+  kick();
+}
+function focusChanged() { // rememberFlare + pop + vfxShine
+  if (!st.vfx) return;
+  st.flare.snap(1); st.flare.to([[0, 650]]);
+  st.pop.snap(0.9); st.pop.set(1); st.pop.vel = 0;
+  st.shine.snap(-1); st.shine.to([[-1, 120], [0, 0], [1, 750, FastOutSlowIn], [-1, 0]]);
+}
+function recolor() { // animateColorAsState(tween(280))
+  const s = cur(); st.fromTop = st.toTop ? mix(st.fromTop, st.toTop, st.colorT.v) : s.bd[0]; st.fromTouch = st.toTouch ? mix(st.fromTouch, st.toTouch, st.colorT.v) : s.bd[1];
+  st.toTop = s.bd[0]; st.toTouch = s.bd[1]; st.colorT.snap(0); st.colorT.to([[1, 280]]);
+}
+
+// ───────────────────────── Mandos ─────────────────────────
+function press(k) {
+  const capOf = { up: '↑', down: '↑', left: '←', right: '←', L1: 'L1', R1: 'R1' };
+  st.lastPress = capOf[k] || k; st.flash = new Tween(1); st.flash.to([[0, 320]]);
+  const s = cur();
+  if (st.screen === 'systems') {
+    const move = { left: -1, right: 1, L1: -4, R1: 4 }[k];
+    if (move) { const n = Math.max(0, Math.min(SYSTEMS.length - 1, st.sys + move)); if (n !== st.sys) { st.sys = n; st.pos.set(n); build(); recolor(); focusChanged(); } }
+    else if (k === 'A') { st.screen = 'games'; st.pos.snap(gameIdx(s)); build(); focusChanged(); }
+    else if (k === 'START') { st.settingsFrom = 'systems'; st.screen = 'settings'; build(); }
+  } else if (st.screen === 'games') {
+    const move = { left: -1, right: 1, L1: -5, R1: 5 }[k];
+    if (move) { const n = Math.max(0, Math.min(s.games.length - 1, gameIdx(s) + move)); if (n !== gameIdx(s)) { st.game[s.id] = n; st.pos.set(n); build(); focusChanged(); } }
+    else if (k === 'B') { st.screen = 'systems'; st.pos.snap(st.sys); build(); focusChanged(); }
+    else if (k === 'SELECT') { const key = s.id + gameIdx(s); st.fav.has(key) ? st.fav.delete(key) : st.fav.add(key); build(); }
+    else if (k === 'START') { st.settingsFrom = 'games'; st.screen = 'settings'; build(); }
+  } else if (st.screen === 'settings') {
+    if (k === 'up' || k === 'down') { st.settingsRow = (st.settingsRow + (k === 'up' ? -1 : 1) + SETTINGS.length) % SETTINGS.length; build(); }
+    else if (k === 'left' || k === 'right') {
+      const r = SETTINGS[st.settingsRow], n = r.vals.length, cur0 = r.get ? r.get() : r.v, nx = (cur0 + (k === 'left' ? -1 : 1) + n) % n;
+      r.get ? r.set(nx) : (r.v = nx); syncTools(); build(); st.pulse.snap(.92); st.pulse.to([[1, 120]]);
+    } else if (k === 'B' || k === 'START') { st.screen = st.settingsFrom; build(); }
+  }
+  wake();
+}
+const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'A', a: 'A', Escape: 'B', Backspace: 'B', b: 'B',
+  q: 'L1', e: 'R1', PageUp: 'L1', PageDown: 'R1', ' ': 'SELECT', Tab: 'START', s: 'START', x: 'X', y: 'Y' };
+addEventListener('keydown', ev => { const k = KEYS[ev.key] || KEYS[ev.key.toLowerCase()]; if (!k) return; ev.preventDefault(); press(k); });
+$('#pad').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) press(b.dataset.k); });
+let sx0 = null; screen.addEventListener('pointerdown', e => { sx0 = e.clientX; });
+screen.addEventListener('pointerup', e => { if (sx0 === null) return; const dx = e.clientX - sx0; sx0 = null; if (Math.abs(dx) > 30) press(dx < 0 ? 'right' : 'left'); else if (st.screen !== 'settings') press('A'); });
+
+function syncTools() {
+  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.t === st.theme));
+  document.querySelectorAll('#vfxSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === st.vfx));
+  document.body.style.background = st.theme === 'Light' ? '#d9d8d3' : '#050608';
+}
+$('#themeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.theme = b.dataset.t; syncTools(); build(); wake(); });
+$('#vfxSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.vfx = b.dataset.v === '1';
+  if (!st.vfx) { st.breath.snap(.5); st.flare.snap(0); st.pop.snap(1); st.shine.snap(-1); } syncTools(); build(); focusChanged(); wake(); });
+
+// Arranque
+const s0 = cur(); st.fromTop = st.toTop = s0.bd[0]; st.fromTouch = st.toTouch = s0.bd[1];
+syncTools(); addEventListener('resize', fit); build(); fit(); focusChanged(); wake();
+</script>
+</body>
+</html>
