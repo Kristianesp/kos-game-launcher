@@ -450,25 +450,75 @@ private val GAME_BOY = Cartridge(
 
 /** Cartucho de Mega Drive; [stripe] añade la franja de color de los de 32X. */
 private fun megaDrive(stripe: Color?) = Cartridge(
-    // La etiqueta ocupa casi todo el frente y sube hasta el canto de arriba.
-    deep = 0.16f, aspect = 1.53f, color = Color(0xFF1C1C1E), label = Rect(0.185f, 0.022f, 0.83f, 0.895f), radius = 0.012f,
+    // Medidas del original: unos 126 × 78 mm y 20 de grueso. La etiqueta sube hasta el canto de arriba,
+    // entre dos columnas que se curvan hacia atrás; por debajo, un labio algo más estrecho: la otra mitad.
+    deep = 0.16f, aspect = 1.62f, color = Color(0xFF1C1C1E), label = Rect(0.158f, 0.012f, 0.842f, 0.834f), radius = 0.01f,
+    // Las columnas tienen sección en D: el canto del frente se redondea casi todo el grueso.
+    bevel = Rect(0.11f, 0.025f, 0.11f, 0.006f),
     outline = { b ->
-        // Hombros redondos, pie algo más estrecho y la muesca del lateral izquierdo.
-        val body = plus(
-            rounded(b.part(0f, 0f, 1f, 0.965f), b.width * 0.03f, b.width * 0.03f, b.width * 0.012f),
-            rounded(b.part(0.012f, 0.90f, 0.988f, 1f), b.width * 0.02f),
+        plus(
+            rounded(b.part(0f, 0f, 1f, 0.958f), b.width * 0.045f, b.width * 0.045f, b.width * 0.03f),
+            rounded(b.part(0.03f, 0.90f, 0.97f, 1f), b.width * 0.02f),
         )
-        minus(body, Path().apply { addRect(b.part(-0.01f, 0.548f, 0.042f, 0.615f)) })
     },
     details = { b, _ ->
-        // Los dos costados, que en el original se curvan hacia atrás.
-        drawRect(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), b.left, b.left + b.width * 0.17f), b.topLeft, Size(b.width * 0.17f, b.height))
-        drawRect(
-            Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.07f)), b.right - b.width * 0.155f, b.right),
-            Offset(b.right - b.width * 0.155f, b.top), Size(b.width * 0.155f, b.height),
-        )
-        seam(b, 0.955f)
-        if (stripe != null) drawRect(stripe, Offset(b.left, b.top + b.height * 0.925f), Size(b.width, b.height * 0.022f))
+        fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
+        // Las dos columnas, más oscuras hacia fuera porque se curvan hacia atrás.
+        val left = b.part(0f, 0f, 0.158f, 1f)
+        drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Transparent), left.left, left.right), left.topLeft, left.size)
+        val right = b.part(0.842f, 0f, 1f, 1f)
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.30f)), right.left, right.right), right.topLeft, right.size)
+        // Brillo donde cada columna empieza a curvarse.
+        for ((from, to) in listOf(0.02f to 0.12f, 0.88f to 0.98f)) {
+            val band = b.part(from, 0f, to, 0.958f)
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent), band.left, band.right),
+                band.topLeft, band.size,
+            )
+        }
+        // Canto de cada columna sobre el hueco de la etiqueta, y la banda de abajo que las une.
+        for (x in listOf(0.150f, 0.850f)) drawLine(Shine, at(x, 0f), at(x, 0.85f), b.width * 0.004f)
+        drawLine(Shine, at(0.15f, 0.858f), at(0.85f, 0.858f), b.height * 0.005f)
+        // Junta con la mitad de detrás y, entre las dos, el canto de la placa.
+        seam(b, 0.958f, 0.03f, 0.97f)
+        drawLine(Color(0xFF8A6A2E).copy(alpha = 0.55f), at(0.17f, 0.968f), at(0.83f, 0.968f), b.height * 0.006f)
+        if (stripe != null) drawRect(stripe, at(0f, 0.91f), Size(b.width, b.height * 0.022f))
+    },
+    back = { b ->
+        // El dorso se ve en espejo: se dibuja con las medidas tomadas mirándolo por detrás.
+        fun x(f: Float) = b.left + b.width * (1f - f)
+        fun y(f: Float) = b.top + b.height * f
+        fun at(fx: Float, fy: Float) = Offset(x(fx), y(fy))
+        fun box(l: Float, t: Float, r: Float, bt: Float) = Rect(x(r), y(t), x(l), y(bt))
+        // Hombros: de media altura abajo, los costados quedan rebajados (las guías de la ranura).
+        for ((l, r) in listOf(0f to 0.063f, 0.937f to 1f)) {
+            val rail = box(l, 0.45f, r, 1f)
+            drawRect(Color.Black.copy(alpha = 0.30f), rail.topLeft, rail.size)
+            drawLine(Shade, Offset(rail.left, rail.top), Offset(rail.right, rail.top), b.height * 0.008f)
+        }
+        for (f in listOf(0.063f, 0.937f)) {
+            drawLine(Shine, at(f, 0.45f), at(f, 1f), b.width * 0.004f)
+            drawLine(Shade, at(f + if (f < 0.5f) 0.004f else -0.004f, 0.45f), at(f + if (f < 0.5f) 0.004f else -0.004f, 1f), b.width * 0.003f)
+        }
+        // La acanaladura larga de arriba.
+        val groove = box(0.14f, 0.17f, 0.86f, 0.29f)
+        well(groove, groove.height / 2, depth = 0.40f)
+        // Recuadro del rótulo grabado (sin letras) con dos renglones.
+        val plate = box(0.37f, 0.38f, 0.63f, 0.57f)
+        drawRoundRect(Shade, plate.topLeft, plate.size, CornerRadius(b.width * 0.008f), style = Stroke(b.width * 0.004f))
+        drawLine(Shade, at(0.40f, 0.44f), at(0.60f, 0.44f), b.height * 0.055f)
+        drawLine(Shade, at(0.42f, 0.53f), at(0.58f, 0.53f), b.height * 0.016f)
+        // Los dos tornillos.
+        for (f in listOf(0.19f, 0.81f)) screw(at(f, 0.52f), b.width * 0.016f)
+        // Panel de avisos rebajado, con renglones en relieve en dos columnas.
+        val panel = box(0.143f, 0.60f, 0.857f, 0.935f)
+        well(panel, b.width * 0.012f, depth = 0.07f)
+        for (i in 0 until 6) {
+            val fy = 0.665f + i * 0.042f
+            drawLine(Shade, at(0.18f, fy), at(if (i == 5) 0.32f else 0.40f, fy), b.height * 0.012f)
+            drawLine(Shade, at(0.47f, fy), at(if (i == 2) 0.56f else 0.80f, fy), b.height * 0.012f)
+        }
+        drawLine(Shade, at(0.445f, 0.64f), at(0.445f, 0.90f), b.width * 0.002f)
     },
 )
 
