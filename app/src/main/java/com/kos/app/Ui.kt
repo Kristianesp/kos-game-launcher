@@ -176,7 +176,7 @@ private fun Screens(ui: UiState) {
         val chosen = system?.takeIf { ui.screen == Screen.Games }?.let { ui.games(it).getOrNull(ui.indexOf(it)) }
         // En una colección, cada juego con el soporte de su sistema.
         val home = chosen?.home ?: system?.def
-        if (home != null && chosen != null && ui.covers == Covers.Media && Dual.second == null && (chosen.media != null || hasMedia(home))) {
+        if (home != null && chosen != null && ui.shown == Covers.Media && Dual.second == null && (chosen.media != null || hasMedia(home))) {
             Insert(home, chosen, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
         } else {
             // Sin cartucho que entre aquí, la pantalla se cierra en círculo igual, para que el emulador no
@@ -1126,7 +1126,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         if (held == null) all else all.substringBefore("     SELECT") + "  ·  " + S.HOLD.s + " " + held + "     SELECT" + all.substringAfter("     SELECT")
     }
     // En una colección, cada juego con el soporte y la caja de su propio sistema.
-    fun mediaOf(g: Game) = (g.home ?: system.def).takeIf { ui.covers == Covers.Media }
+    fun mediaOf(g: Game) = (g.home ?: system.def).takeIf { ui.shown == Covers.Media }
     val media = mediaOf(game)
     // Con escaparate en la otra pantalla, el vídeo sale allí; con una sola, aquí, en la carátula elegida.
     val clip = clipOf(ui, game, Dual.second == null && !ui.launching)
@@ -1143,7 +1143,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 // El aura va detrás del centro del carrusel (no se recorta); cada carátula solo levita.
                 Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight().then(vfxStage(accent, 190.dp, !ui.launching, key = index)), zoom = zoom) {
                     // Con soporte (cartucho o disco) solo el barrido: su animación propia manda y Insert lee su posición.
-                    val lift = if (ui.covers == Covers.Media) Modifier else vfxFocus(it == index, accent, floatDp = 6f, key = index)
+                    val lift = if (ui.shown == Covers.Media) Modifier else vfxFocus(it == index, accent, floatDp = 6f, key = index)
                     Box(Modifier.then(lift).then(vfxShine(it == index, index)), contentAlignment = Alignment.Center) {
                         Cover(games[it], accent, 200.dp, media = mediaOf(games[it]), launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = games[it].home ?: system.def)
                     }
@@ -1154,7 +1154,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         }
     } else {
         val cube = ui.view == ViewMode.Cube
-        val flow = !cube && ui.covers == Covers.Flow
+        val flow = !cube && ui.shown == Covers.Flow
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(44.dp))
             GamesHeader(system.def.name.uppercase(), "${index + 1} / ${games.size}", sortLabel, accent)
@@ -1168,9 +1168,9 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 val chosen = it == index
                 val home = games[it].home ?: system.def
                 // Solo levita el elegido; en el suelo del flow (reflejo) y con soporte propio, quieto.
-                val lift = if (flow || ui.covers == Covers.Media) 0f else 6f
+                val lift = if (flow || ui.shown == Covers.Media) 0f else 6f
                 // Con soporte (cartucho o disco) o en cubo solo el barrido, sin pop: su animación propia/la bisagra manda y Insert lee su posición.
-                val pop = if (cube || ui.covers == Covers.Media) Modifier else vfxFocus(chosen, accent, floatDp = lift, key = index)
+                val pop = if (cube || ui.shown == Covers.Media) Modifier else vfxFocus(chosen, accent, floatDp = lift, key = index)
                 Box(Modifier.then(pop).then(vfxShine(chosen, index)), contentAlignment = Alignment.Center) {
                     if (cube) CubeFace(games[it], accent, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen)
                     else if (flow) Cover(games[it], accent, 250.dp, reflect = true, tilt = chosen, box = home)

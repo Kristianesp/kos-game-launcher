@@ -82,7 +82,7 @@ The screenshots show the app with a personal collection; box art and console ima
 
 - **Automatic library.** Reads the `Roms/<system>` folders on the SD card and internal storage,
   using ES-DE folder names. Nothing to configure.
-- **Three game views**: row, column and rotating cube. Favourites, and sorting by name,
+- **Four game views**, switched with **Y**: row, column, rotating cube and cartridge or disc. Favourites, and sorting by name,
   favourites or recently played.
 - **2D or 3D covers**: flat, or in a perspective carousel with reflection. Uses the covers you
   already have (ES-DE, `.media` folders) and downloads the missing ones.
@@ -93,8 +93,8 @@ The screenshots show the app with a personal collection; box art and console ima
   cabinet for Arcade, with the game title on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS, Naomi, Atomiswave) stand upright so the whole cover fits, and
   Master System carts carry the game name on their red strip. All games of a system share the same
   size and shape. If your collection has a real
-  picture of the medium (ES-DE `physicalmedia`), that one is shown instead. Choose it in
-  **Settings › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
+  picture of the medium (ES-DE `physicalmedia`), that one is shown instead. It is the fourth view on **Y**, or
+  the default for every view in **Settings › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.

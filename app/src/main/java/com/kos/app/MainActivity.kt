@@ -47,7 +47,7 @@ fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
 
 enum class Screen { Systems, Games, Music }
 
-enum class ViewMode { Row, Column, Cube }
+enum class ViewMode { Row, Column, Cube, Media }
 
 /** Cómo se enseña cada juego: su carátula plana, en perspectiva, o su cartucho o disco. */
 enum class Covers { Flat, Flow, Media }
@@ -94,6 +94,9 @@ class UiState {
     /** El recuadro tras el dibujo en las tarjetas de mandos y consolas. */
     var cardBack by mutableStateOf(true)
     var covers by mutableStateOf(Covers.Flat)
+
+    /** Carátulas que se ven: la vista de cartucho o disco (Y) pone el soporte sea cual sea el ajuste. */
+    val shown: Covers get() = if (view == ViewMode.Media) Covers.Media else covers
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
     var settingsOpen by mutableStateOf(false)
@@ -477,6 +480,8 @@ class MainActivity : ComponentActivity() {
 
     private fun nextView() {
         ui.view = ViewMode.entries[(ui.view.ordinal + 1) % ViewMode.entries.size]
+        // Con el soporte ya puesto en Ajustes, la vista de cartucho sería igual que la fila: se salta.
+        if (ui.view == ViewMode.Media && ui.covers == Covers.Media) ui.view = ViewMode.Row
         prefs.edit().putInt("view", ui.view.ordinal).apply()
     }
 
@@ -726,7 +731,7 @@ class MainActivity : ComponentActivity() {
                 delay(250)
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
-            delay(if (ui.covers == Covers.Media || Dual.second != null) launchMillis(system.def, game) else IRIS_MILLIS + 30)
+            delay(if (ui.shown == Covers.Media || Dual.second != null) launchMillis(system.def, game) else IRIS_MILLIS + 30)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
             Session.resume = false
             when (val result = launchGame(this@MainActivity, system.def, game)) {

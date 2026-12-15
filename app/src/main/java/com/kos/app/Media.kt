@@ -980,32 +980,65 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "gamegear" to Cartridge(
-        aspect = 0.95f, color = Color(0xFF27282B), label = Rect(0.135f, 0.205f, 0.865f, 0.745f), radius = 0.035f,
-        outline = { b -> rounded(b, b.width * 0.035f, b.width * 0.035f, b.width * 0.05f) },
+        aspect = 0.986f, color = Color(0xFF2A2D31), label = Rect(0.098f, 0.185f, 0.902f, 0.78f), radius = 0.035f,
+        // Cabeza algo más ancha que el cuerpo: sobresale un pelo por los lados hasta el escalón.
+        outline = { b -> plus(rounded(b.part(0f, 0f, 1f, 0.415f), b.width * 0.04f, b.width * 0.04f, 0f, 0f), rounded(b.part(0.006f, 0.40f, 0.994f, 1f), 0f, 0f, b.width * 0.03f, b.width * 0.03f)) },
         details = { b, _ ->
-            // Visera de arriba, que sobresale sobre el hueco de la etiqueta.
-            drawRect(Color.White.copy(alpha = 0.06f), b.topLeft, Size(b.width, b.height * 0.105f))
-            seam(b, 0.105f)
-            // Hueco de la etiqueta: ancho en los hombros y más estrecho hacia abajo.
-            well(b.part(0.055f, 0.14f, 0.945f, 0.37f), b.width * 0.035f, depth = 0.22f)
-            well(b.part(0.105f, 0.14f, 0.895f, 0.775f), b.width * 0.045f, depth = 0.22f)
-            // Placa ovalada del rótulo.
-            val plate = b.part(0.31f, 0.815f, 0.71f, 0.925f)
+            fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+            // Cabeza en relieve, de canto a canto, que acaba en un escalón a los lados.
+            drawPath(rounded(b.part(0f, 0f, 1f, 0.415f), b.width * 0.04f, b.width * 0.04f, 0f, 0f), Color.White.copy(alpha = 0.035f))
+            for (f in listOf(0f to 0.10f, 0.90f to 1f)) {
+                drawLine(Shade, at(f.first, 0.418f), at(f.second, 0.418f), b.height * 0.012f)
+                drawLine(Shine, at(f.first, 0.409f), at(f.second, 0.409f), b.height * 0.004f)
+            }
+            // Rejilla de puntos en el canto de arriba.
+            for (i in 0 until 12) drawCircle(Shade, b.width * 0.0035f, at(0.39f + 0.0209f * i, 0.012f))
+            // Hueco de la etiqueta.
+            well(b.part(0.082f, 0.172f, 0.918f, 0.80f), b.width * 0.05f, depth = 0.24f)
+            // Visera en U, en relieve, que abraza la parte de arriba de la etiqueta.
+            val outer = rounded(b.part(0.045f, 0.093f, 0.955f, 0.415f), b.width * 0.14f, b.width * 0.14f, 0f, 0f)
+            val inner = rounded(b.part(0.098f, 0.172f, 0.902f, 0.50f), b.width * 0.075f, b.width * 0.075f, 0f, 0f)
+            val visor = minus(outer, inner)
+            drawPath(visor, Color.White.copy(alpha = 0.045f))
+            drawPath(outer, Shine, style = Stroke(b.width * 0.006f))
+            drawPath(inner, Shade, style = Stroke(b.width * 0.012f))
+            // Dos ranuras en la visera.
+            for (fy in listOf(0.118f, 0.146f)) {
+                drawLine(Color.Black.copy(alpha = 0.5f), at(0.26f, fy), at(0.745f, fy), b.height * 0.017f, cap = StrokeCap.Round)
+                drawLine(Shine, at(0.26f, fy + 0.011f), at(0.745f, fy + 0.011f), b.height * 0.004f, cap = StrokeCap.Round)
+            }
+            // Placa ovalada del rótulo, hundida, con el rótulo en relieve (sin letras).
+            val plate = b.part(0.305f, 0.84f, 0.705f, 0.935f)
             well(plate, plate.height / 2, depth = 0.3f)
-            drawRoundRect(Shine, plate.topLeft, plate.size, CornerRadius(plate.height / 2), style = Stroke(b.width * 0.006f))
+            drawRoundRect(Shine, plate.topLeft, plate.size, CornerRadius(plate.height / 2), style = Stroke(b.width * 0.005f))
+            drawLine(Color.White.copy(alpha = 0.07f), at(0.405f, 0.888f), at(0.605f, 0.888f), b.height * 0.036f, cap = StrokeCap.Round)
+            drawLine(Shade, at(0.405f, 0.909f), at(0.605f, 0.909f), b.height * 0.006f, cap = StrokeCap.Round)
         },
     ),
     "tg16" to Cartridge(
-        deep = 0.035f, aspect = 0.64f, color = Color(0xFF18181B), label = Rect(0.06f, 0.33f, 0.94f, 0.955f), radius = 0.04f,
+        deep = 0.035f, aspect = 0.631f, color = Color(0xFFDCD9CF), label = Rect(0.04f, 0.417f, 0.96f, 0.908f), radius = 0.012f,
         outline = { b -> rounded(b, b.width * 0.035f) },
         details = { b, _ ->
-            // Tarjeta fina: banda brillante arriba con la fila de contactos dorados.
-            drawRect(Color.White.copy(alpha = 0.05f), b.topLeft, Size(b.width, b.height * 0.30f))
-            val contacts = b.part(0.08f, 0.03f, 0.92f, 0.09f)
-            val gap = contacts.width / 22
-            for (i in 0 until 22) {
-                drawRect(Color(0xFFC9A545), Offset(contacts.left + gap * i + gap * 0.2f, contacts.top), Size(gap * 0.6f, contacts.height))
+            fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+            // Tarjeta fina de metal claro: cuadro negro arriba con la fila de contactos dorados dentro.
+            val panel = b.part(0.035f, 0.019f, 0.965f, 0.398f)
+            drawRect(Color(0xFF141416), panel.topLeft, panel.size)
+            drawRect(Shade, panel.topLeft, panel.size, style = Stroke(b.width * 0.006f))
+            val contacts = b.part(0.055f, 0.026f, 0.945f, 0.072f)
+            drawRect(Color(0xFF6B5320), contacts.topLeft, contacts.size)
+            val n = 38
+            val gap = contacts.width / n
+            for (i in 0 until n) {
+                drawRect(Color(0xFFD7B455), Offset(contacts.left + gap * i + gap * 0.18f, contacts.top), Size(gap * 0.64f, contacts.height))
             }
+            // Pestaña en trapecio de abajo, en relieve, con sus rayas.
+            val tab = Path().apply {
+                moveTo(at(0.36f, 0.99f).x, at(0.36f, 0.99f).y); lineTo(at(0.41f, 0.937f).x, at(0.41f, 0.937f).y)
+                lineTo(at(0.59f, 0.937f).x, at(0.59f, 0.937f).y); lineTo(at(0.64f, 0.99f).x, at(0.64f, 0.99f).y); close()
+            }
+            drawPath(tab, Color.White.copy(alpha = 0.25f))
+            drawPath(tab, Shade, style = Stroke(b.width * 0.005f))
+            for (fy in listOf(0.955f, 0.97f)) drawLine(Shade, at(0.40f, fy), at(0.60f, fy), b.height * 0.002f)
         },
     ),
     "ngpc" to Cartridge(
@@ -1020,21 +1053,35 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "neogeo" to Cartridge(
-        deep = 0.18f, aspect = 1.36f, color = Color(0xFF151517), label = Rect(0.255f, 0.015f, 0.745f, 0.635f), radius = 0.01f,
+        deep = 0.18f, aspect = 1.41f, color = Color(0xFF1B1D22), label = Rect(0.263f, 0.004f, 0.74f, 0.373f), radius = 0.006f,
         outline = { b ->
-            // Hombros en chaflán: la etiqueta sube por el centro hasta el canto.
-            Path().apply {
-                val c = b.height * 0.10f
-                moveTo(b.left + b.width * 0.07f, b.top); lineTo(b.right - b.width * 0.07f, b.top); lineTo(b.right, b.top + c)
-                lineTo(b.right, b.bottom); lineTo(b.left, b.bottom); lineTo(b.left, b.top + c); close()
+            fun x(f: Float) = b.left + b.width * f
+            fun y(f: Float) = b.top + b.height * f
+            // Cuerpo, con la etiqueta subiendo por el centro hasta el canto en hombros suaves.
+            val hump = Path().apply {
+                moveTo(x(0.18f), y(0.06f)); lineTo(x(0.18f), y(0.02f))
+                cubicTo(x(0.225f), y(0.02f), x(0.23f), y(0f), x(0.265f), y(0f))
+                lineTo(x(0.735f), y(0f))
+                cubicTo(x(0.77f), y(0f), x(0.775f), y(0.02f), x(0.82f), y(0.02f))
+                lineTo(x(0.82f), y(0.06f)); close()
             }
+            plus(rounded(b.part(0f, 0.02f, 1f, 1f), b.width * 0.022f, b.width * 0.022f, b.width * 0.012f), hump)
         },
         details = { b, _ ->
-            ridgesH(b.part(0.03f, 0.73f, 0.97f, 0.95f), 5)
-            for (x in listOf(0.155f, 0.845f)) {
-                val at = b.left + b.width * x
-                drawLine(Shade, Offset(at, b.top + b.height * 0.10f), Offset(at, b.top + b.height * 0.69f), b.width * 0.006f)
+            fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+            // Banda estriada de abajo, en cuatro tramos.
+            val cuts = listOf(0f to 0.122f, 0.132f to 0.495f, 0.505f to 0.868f, 0.878f to 1f)
+            for ((l, r) in cuts) ridgesH(b.part(l, 0.708f, r, 0.895f), 8)
+            for (f in listOf(0.127f, 0.5f, 0.873f)) {
+                drawLine(Shade, at(f, 0.708f), at(f, 0.895f), b.width * 0.008f)
+                drawLine(Shine, at(f + 0.005f, 0.708f), at(f + 0.005f, 0.895f), b.width * 0.002f)
             }
+            drawLine(Shine, at(0f, 0.705f), at(1f, 0.705f), b.height * 0.004f)
+            // Boca del conector en el canto de abajo, con los contactos al fondo.
+            val mouth = b.part(0.10f, 0.912f, 0.905f, 1f)
+            drawRect(Color.Black.copy(alpha = 0.75f), mouth.topLeft, mouth.size)
+            drawLine(Shade, at(0.10f, 0.912f), at(0.905f, 0.912f), b.height * 0.008f)
+            drawLine(Color(0xFF8A6A2A), at(0.15f, 0.948f), at(0.855f, 0.948f), b.height * 0.008f)
         },
     ),
     "cps" to CPS2,
