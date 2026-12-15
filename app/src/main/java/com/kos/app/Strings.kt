@@ -71,6 +71,15 @@ enum class S(private vararg val t: String) {
     REFLECTION("Floor reflection", "Reflejo en el suelo", "Reflet au sol", "Bodenspiegelung", "Riflesso sul pavimento", "Reflexo no chão"),
     REFLECTION_ON("On", "Activado", "Activé", "An", "Attivo", "Ligado"),
     REFLECTION_OFF("Off", "Desactivado", "Désactivé", "Aus", "Disattivo", "Desligado"),
+    VISUAL_EFFECTS("Glow & animations", "Brillo y animaciones", "Lueur et animations", "Leuchten & Animationen", "Bagliore e animazioni", "Brilho e animações"),
+    HELP_VISUAL_EFFECTS(
+        "Glow aura, subtle floating motion and rich studio lighting. Turn it off for a static look with zero extra cost.",
+        "Aura luminosa, movimiento suave y luz ambiental de estudio. Desactívalo para un aspecto fijo sin coste adicional.",
+        "Halo lumineux, flottement subtil et éclairage d'ambiance. Désactivez-le pour un aspect fixe sans coût.",
+        "Leuchtaura, sanftes Schweben und Studiobeleuchtung. Ausschalten für eine statische Ansicht ohne Zusatzlast.",
+        "Alone luminoso, movimento lieve e luce ambientale. Disattivalo per un aspetto fisso senza costo.",
+        "Aura luminosa, movimento suave e iluminação ambiente. Desative para um aspeto fixo sem custo adicional.",
+    ),
     BUTTON_LEGEND("Button legend", "Leyenda de botones", "Légende des boutons", "Tastenlegende", "Legenda dei tasti", "Legenda dos botões"),
     SYSTEM_LABEL("Cartridge or disc image", "Imagen del cartucho o disco", "Image de la cartouche ou du disque", "Bild auf Modul oder Disc", "Immagine di cartuccia o disco", "Imagem do cartucho ou disco"),
     SYSTEM_LABEL_NONE(

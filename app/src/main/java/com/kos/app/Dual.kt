@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -428,13 +427,15 @@ fun Stage(ui: UiState) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val caption = text(13, FontWeight.Bold, Muted, TextAlign.Center).copy(letterSpacing = 3.sp)
                 if (ui.screen != Screen.Games) {
                     // Lo que no enseñan ya las tarjetas: la consola, o su mando si las tarjetas son de consolas.
                     val first = if (ui.cards == CardStyle.Console) CardStyle.Controller else CardStyle.Console
                     val style = listOf(first, CardStyle.Console, CardStyle.Controller).firstOrNull { ui.arts[artKey(it, system.def)] != null }
                     if (style != null) {
-                        SystemArt(ui.arts.getValue(artKey(style, system.def)), system.def, style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp))
+                        // Imagen quieta: aura ceñida que levita, con pop y brillo al cambiar (se para sola unos segundos tras la última pulsación).
+                        val id = system.def.id
+                        val halo = vfxFocus(true, accent, floatDp = 6f, glowScale = 0.55f, key = id).then(vfxShine(true, key = id))
+                        SystemArt(ui.arts.getValue(artKey(style, system.def)), system.def, style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp).then(halo))
                         Spacer(Modifier.height(10.dp))
                     }
                     BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -445,7 +446,7 @@ fun Stage(ui: UiState) {
                 val games = ui.games(system)
                 val index = ui.indexOf(system)
                 val game = games[index]
-                BasicText("${system.def.name.uppercase()}   ${index + 1} / ${games.size}", style = caption)
+                GamesHeader(system.def.name.uppercase(), "${index + 1} / ${games.size}", "", accent)
                 Spacer(Modifier.height(8.dp))
                 // Al pasar juegos deprisa el cartucho espera a que la selección pare: montarlo, con su etiqueta
                 // y su vaivén, en cada paso hacía ir a tirones la lista de la otra pantalla. Al abrir no espera.
@@ -458,13 +459,14 @@ fun Stage(ui: UiState) {
                     val big = min(maxWidth.value, maxHeight.value / mediaHeight(shown.home ?: system.def, shown))
                     val small = min(390f, wide - 56f)
                     val side = when (Dual.stageSize) { 0 -> small; 1 -> (small + big) / 2; else -> big }.dp
-                    Box(Modifier.wrapContentSize(unbounded = true)) {
+                    // Sin aura de fondo (teñía toda la pantalla): solo un brillo al cambiar de cartucho, sin transformar (Insert lee su posición).
+                    Box(Modifier.wrapContentSize(unbounded = true).then(vfxShine(!launch, key = shown))) {
                         Cover(shown, accent, side, media = shown.home ?: system.def, launch = launch, video = clipOf(ui, shown, !launch), chosen = true, tilt = true)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 BasicText(
-                    if (ui.isFavorite(system, game)) "★  ${game.title}" else game.title,
+                    favTitle(game.title, ui.isFavorite(system, game)),
                     style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }

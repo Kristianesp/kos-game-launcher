@@ -35,8 +35,9 @@ val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 
 fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
     if (general) when (page) {
-        0 -> listOf(23, 2, 24, 3, 21, 4, 7)
-        1 -> listOfNotNull(6, 15, 10, 13.takeIf { Dual.available }, 26.takeIf { Dual.available })
+        // Los marcos son del juego: van en «Juego» y dejan sitio en «Aspecto» a los efectos visuales.
+        0 -> listOf(23, 2, 24, 3, 21, 30, 7)
+        1 -> listOfNotNull(6, 15, 10, 4, 13.takeIf { Dual.available }, 26.takeIf { Dual.available })
         else -> listOf(27, 28, 5, 16, 9)
     }
     else listOf(8, 29, 0, 1) + listOfNotNull(25.takeIf { def != null && hasMedia(def) }, 11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) }, 14.takeIf { Dual.available })
@@ -260,6 +261,7 @@ class MainActivity : ComponentActivity() {
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
         Reflections = prefs.getBoolean("reflections", true)
+        VisualEffects = prefs.getBoolean("vfx", true)
         ui.cardBack = prefs.getBoolean("card_back", true)
         skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
@@ -507,7 +509,11 @@ class MainActivity : ComponentActivity() {
     fun key(event: KeyEvent): Boolean? {
         val code = event.keyCode
         if (code !in HANDLED) return null
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) Dual.wake++
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            Dual.wake++
+            // La tecla de la leyenda que coincide destella (Hints).
+            pressCap(code)?.let { Press.cap = it; Press.count++ }
+        }
         if (android.os.SystemClock.uptimeMillis() < ignoreKeysUntil) return true
         if (event.action == KeyEvent.ACTION_DOWN && onKey(code, event.repeatCount)) return true
         // Con dos pantallas, A abre el juego al soltarla: mantenida lo manda a la otra pantalla.
@@ -962,6 +968,10 @@ class MainActivity : ComponentActivity() {
             21 -> {
                 Reflections = !Reflections
                 prefs.edit().putBoolean("reflections", Reflections).apply()
+            }
+            30 -> {
+                VisualEffects = !VisualEffects
+                prefs.edit().putBoolean("vfx", VisualEffects).apply()
             }
             7 -> {
                 ui.legend = !ui.legend

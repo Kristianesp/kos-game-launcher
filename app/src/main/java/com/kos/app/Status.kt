@@ -10,10 +10,14 @@ import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,7 +65,7 @@ private fun readStatus(context: Context, battery: Intent?): DeviceStatus {
     )
 }
 
-/** Hora a la izquierda; bluetooth, wifi (solo si están encendidos) y batería a la derecha. */
+/** HUD de cápsulas: hora a la izquierda; bluetooth, wifi (solo si están encendidos) y batería a la derecha. */
 @Composable
 fun StatusBar(modifier: Modifier = Modifier, color: Color) {
     val context = LocalContext.current
@@ -89,21 +93,27 @@ fun StatusBar(modifier: Modifier = Modifier, color: Color) {
     }
 
     val style = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    // Cápsulas estáticas (sin animación): hora a la izquierda, estado del equipo a la derecha.
+    val shape = RoundedCornerShape(50)
+    val pill = Modifier
+        .background(Panel.copy(alpha = 0.65f), shape)
+        .border(1.dp, Paper.copy(alpha = 0.08f), shape)
+        .padding(horizontal = 12.dp, vertical = 4.dp)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        BasicText(status.time, style = style)
+        if (status.time.isNotEmpty()) Row(pill, verticalAlignment = Alignment.CenterVertically) { BasicText(status.time, style = style) }
         Spacer(Modifier.weight(1f))
-        if (status.bluetooth) {
-            BluetoothIcon(color)
-            Spacer(Modifier.width(14.dp))
-        }
-        if (status.wifi) {
-            WifiIcon(color)
-            Spacer(Modifier.width(14.dp))
-        }
-        if (status.battery >= 0) {
-            BasicText((if (status.charging) "⚡ " else "") + "${status.battery}%", style = style)
-            Spacer(Modifier.width(7.dp))
-            BatteryIcon(status.battery, color)
+        if (status.bluetooth || status.wifi || status.battery >= 0) Row(pill, verticalAlignment = Alignment.CenterVertically) {
+            if (status.bluetooth) BluetoothIcon(color)
+            if (status.wifi) {
+                if (status.bluetooth) Spacer(Modifier.width(14.dp))
+                WifiIcon(color)
+            }
+            if (status.battery >= 0) {
+                if (status.bluetooth || status.wifi) Spacer(Modifier.width(14.dp))
+                BasicText((if (status.charging) "⚡ " else "") + "${status.battery}%", style = style)
+                Spacer(Modifier.width(7.dp))
+                BatteryIcon(status.battery, color)
+            }
         }
     }
 }

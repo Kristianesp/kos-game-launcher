@@ -10,13 +10,13 @@ K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
-![Selector de sistemas](docs/sistemas-7.png)
+![Selector de sistemas](docs/sistemas-8.png)
 
 ## Capturas
 
 | Carrusel 3D | Fila |
 | --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d-4.png) | ![Vista en fila](docs/juegos-fila-5.png) |
+| ![Carrusel 3D con reflejo](docs/juegos-3d-5.png) | ![Vista en fila](docs/juegos-fila-5.png) |
 
 | Columna | Cubo |
 | --- | --- |
@@ -42,13 +42,13 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Opciones del sistema](docs/ajustes-sistema-5.png) | ![Ajustes generales](docs/ajustes-8.png) |
+| ![Opciones del sistema](docs/ajustes-sistema-5.png) | ![Ajustes generales](docs/ajustes-9.png) |
 
 | Reproductor de música | Ecualizador |
 | --- | --- |
 | ![Reproductor de música](docs/musica-2.png) | ![Ecualizador](docs/ecualizador.png) |
 
-![Temas oscuro, claro y OLED](docs/temas.png)
+![Temas oscuro, claro y OLED](docs/temas-2.png)
 
 ![Cuadro del cartucho: color, acabado y etiqueta de un juego, con el cambio a la vista](docs/cuadro-cartucho.png)
 
@@ -72,7 +72,7 @@ K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arr
 
 | Sistemas y su consola | Juegos y su cartucho con vídeo | Vídeo de DS repartido |
 | --- | --- | --- |
-| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas-2.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos-2.png) | ![Vídeo de Nintendo DS repartido entre las dos pantallas](docs/dual-ds.png) |
+| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas-3.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos-3.png) | ![Vídeo de Nintendo DS repartido entre las dos pantallas](docs/dual-ds.png) |
 
 ![Ajustes de juego: vídeos, menú en el juego y segunda pantalla](docs/ajustes-juego.png)
 
@@ -91,7 +91,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Animación al abrir un juego.** Todo lo demás se apaga, el cartucho da una vuelta en 3D y cae en la ranura que asoma abajo; el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra en círculo, tapando el arranque del emulador, y se abre igual al volver; con las carátulas o las cajas, sin cartucho que enseñar, el círculo se cierra solo, para que no se vea el salto.
 - **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES y Super Nintendo están redibujados a partir de fotos de los reales, cada uno con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
-- **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla.
+- **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla (**Ajustes › Juego › Marcos**).
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Aspecto › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y debajo, cuántos juegos tiene.
 
   ![Tarjetas de sistema sin recuadro de fondo](docs/tarjetas-sin-fondo.png)
@@ -121,6 +121,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   ![Cartuchos de Game Boy con la captura del juego como etiqueta](docs/imagen-cartucho.png)
 - **Cartucho a tu gusto.** Manteniendo **Y** en la lista de juegos se abre un cuadro con el cartucho del juego elegido y sus opciones: color de la carcasa (16 colores), acabado (liso, purpurina, translúcido o las dos cosas) y etiqueta. La etiqueta puede ser la carátula, otra imagen del juego de tu colección o cualquier imagen de la consola (**Imagen propia**), que se copia a `ES-DE/downloaded_media/<sistema>/labels/` y queda guardada; también puedes dejar ahí tus propias imágenes con el nombre de la ROM. Cada cambio se ve al momento, y **Restablecer** vuelve a lo automático.
 - **Temas.** Oscuro, claro y OLED (negro puro), en **Ajustes › Aspecto › Tema**.
+- **Brillo y animaciones.** El sistema o juego elegido lleva un aura del color de su sistema, entra con un pequeño rebote, lo cruza un barrido de luz y flota levemente unos segundos tras cada pulsación; luego se queda quieto, así que en reposo no gasta nada. Los fondos llevan luz de estudio con la paleta de cada consola, y los menús, la leyenda de botones y la barra de estado tienen un acabado más limpio. Se desactiva en **Ajustes › Aspecto › Brillo y animaciones** para un aspecto fijo; en el tema OLED el fondo sigue en negro puro y solo brilla lo elegido. Los demás elementos se atenúan para dar profundidad, la tecla **A** brilla y cada tecla de la leyenda se ilumina al pulsar su botón. El menú del juego (**SELECT + START**) comparte el mismo aspecto.
 - **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
 - **Animación de entrada** que tapa la pantalla mientras se carga la biblioteca. Al despertar la consola, la pantalla se deshace en baldosas igual, sin el logo; con dos pantallas, las dos a la vez.
 - **Atajos dentro del juego**: salir al lanzador, guardar y cargar estado, y un menú sobre los emuladores independientes.

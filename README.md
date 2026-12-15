@@ -10,13 +10,13 @@ K'Os is an Android app for handheld consoles: it sorts your games by system, dow
 covers, applies image filters and opens each game in the right emulator. It is not a home launcher:
 you install it and open it like any other app.
 
-![System selector](docs/sistemas-7.png)
+![System selector](docs/sistemas-8.png)
 
 ## Screenshots
 
 | 3D carousel | Row |
 | --- | --- |
-| ![3D carousel with reflection](docs/juegos-3d-4.png) | ![Row view](docs/juegos-fila-5.png) |
+| ![3D carousel with reflection](docs/juegos-3d-5.png) | ![Row view](docs/juegos-fila-5.png) |
 
 | Column | Cube |
 | --- | --- |
@@ -42,13 +42,13 @@ you install it and open it like any other app.
 
 | System options (Y) | General settings (START) |
 | --- | --- |
-| ![System options](docs/ajustes-sistema-5.png) | ![General settings](docs/ajustes-8.png) |
+| ![System options](docs/ajustes-sistema-5.png) | ![General settings](docs/ajustes-9.png) |
 
 | Music player | Equalizer |
 | --- | --- |
 | ![Music player](docs/musica-2.png) | ![Equalizer](docs/ecualizador.png) |
 
-![Dark, light and OLED themes](docs/temas.png)
+![Dark, light and OLED themes](docs/temas-2.png)
 
 ![Cartridge panel: shell colour, finish and label of a game, with the change in view](docs/cuadro-cartucho.png)
 
@@ -72,7 +72,7 @@ Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top
 
 | Systems and their console | Games and their cartridge with video | DS video split in two |
 | --- | --- | --- |
-| ![System list on top and the console below](docs/dual-sistemas-2.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-2.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
+| ![System list on top and the console below](docs/dual-sistemas-3.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-3.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
 
 ![Play settings: videos, in-game menu and second screen](docs/ajustes-juego.png)
 
@@ -98,7 +98,7 @@ The screenshots show the app with a personal collection; box art and console ima
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
-- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in.
+- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › Play › Bezels**).
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Look › Card background**) and show just the drawing. The logo of the selected system sits above the cards, with its game count below.
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
@@ -130,6 +130,7 @@ The screenshots show the app with a personal collection; box art and console ima
   ![Game Boy cartridges with the game's screenshot as the label](docs/imagen-cartucho.png)
 - **Your own cartridge.** Holding **Y** in the game list opens a panel with the cartridge of the chosen game and its options: shell colour (16 colours), finish (plain, glitter, translucent or both) and label. The label can be the cover, another image of the game from your collection or any image on the console (**Own image**), which is copied to `ES-DE/downloaded_media/<system>/labels/` and kept; you can also drop your own images there, named like the ROM. Every change shows at once, and **Reset** goes back to automatic.
 - **Themes.** Dark, light and OLED (pure black), in **Settings › Look › Theme**.
+- **Glow & animations.** The selected system or game gets an aura in its system's colour, bounces in, catches a sweep of light and floats gently for a few seconds after each button press, then rests, so it costs nothing while idle. The other items fade back for depth, the **A** key glows and each key of the legend lights up when you press its button. The in-game menu (**SELECT + START**) shares the same look. Backgrounds get studio lighting with each console's palette, and menus, the button legend and the status bar have a cleaner finish. Turn the effects off in **Settings › Look › Glow & animations** for a static look; on the OLED theme the background stays pure black and only the selection glows.
 - **Game boxes with depth.** In the 3D carousel, covers are boxes with the real proportions of each system: Game Boy, NES or Super Nintendo cardboard (landscape), DVD case, CD case, Mega Drive, Master System, Nintendo DS or PSP… and a box of their own for arcade boards (Arcade, CPS, Naomi, Atomiswave) and Pico-8, which never had one. The ones at the sides show their edge, tinted with the main colour of each cover, and get smaller the further away they are. When a cover does not have the shape of its system's box, the cover wins. The floor reflection, spine included, can be turned off in **Settings › Look** for smoother scrolling on modest handhelds.
 - **Start-up animation** that covers the screen while the library loads. When the console wakes from sleep, the screen dissolves into tiles the same way, without the logo; with two screens, both do it together.
 - **In-game shortcuts**: quit to the launcher, save and load state, and a menu over standalone emulators.

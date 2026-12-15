@@ -23,7 +23,10 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -37,13 +40,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -302,6 +310,7 @@ class MenuActivity : ComponentActivity() {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         if (I18n.choice == null) I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
+        VisualEffects = prefs.getBoolean("vfx", true)
         val def = Session.system
         if (def != null && Session.game != null) {
             filter = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }.takeIf { it in filtersFor(def) } ?: Filter.None
@@ -333,8 +342,23 @@ class MenuActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun Panel() {
         val accent = Session.system?.let { Color(it.color) } ?: Muted
+        val panel = Color(0xFF1B1D24)
+        // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin efectos no hay capa.
+        val enter = remember { Animatable(if (VisualEffects) 0f else 1f) }
+        if (VisualEffects) LaunchedEffect(Unit) { enter.animateTo(1f, tween(200)) }
+        val entrance = if (VisualEffects) Modifier.graphicsLayer {
+            val t = enter.value
+            alpha = t
+            scaleX = 0.94f + 0.06f * t
+            scaleY = 0.94f + 0.06f * t
+        } else Modifier
+        val shape = RoundedCornerShape(22.dp)
         Column(
-            Modifier.width(430.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF1B1D24)).padding(horizontal = 26.dp, vertical = 24.dp),
+            Modifier.then(entrance).width(430.dp).clip(shape)
+                .background(panel)
+                .background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel)))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+                .padding(horizontal = 26.dp, vertical = 24.dp),
         ) {
             BasicText(
                 (Session.game?.title ?: "K'Os").uppercase(),
@@ -351,8 +375,7 @@ class MenuActivity : ComponentActivity() {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) lerp(Color(0xFF1B1D24), accent, 0.45f) else Color.Transparent)
+                        .selectedRow(active, panel, accent, RoundedCornerShape(12.dp))
                         .padding(horizontal = 14.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -366,7 +389,11 @@ class MenuActivity : ComponentActivity() {
                         MenuRow.Exit -> S.MENU_EXIT.s
                     }
                     BasicText(name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    if (value != null) BasicText(if (active) "‹  $value  ›" else value, style = text(16, color = if (active) Paper else Muted))
+                    if (value != null) BasicText(
+                        if (active) "‹  $value  ›" else value,
+                        style = text(16, color = if (active) Paper else Muted),
+                        modifier = Modifier.valuePulse(active, value, TransformOrigin(1f, 0.5f)),
+                    )
                 }
             }
             if (changed) {
@@ -374,8 +401,8 @@ class MenuActivity : ComponentActivity() {
                 BasicText((if (live) S.MENU_LIVE else S.MENU_CHANGES).s, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
             }
             Spacer(Modifier.height(18.dp))
-            if (Session.system?.active is Launch.RetroArch) Hints(S.HINTS_STATES.s)
-            Hints(S.HINTS_MENU.s)
+            if (Session.system?.active is Launch.RetroArch) Hints(S.HINTS_STATES.s, accent = accent)
+            Hints(S.HINTS_MENU.s, accent = accent)
         }
     }
 
@@ -424,6 +451,7 @@ class MenuActivity : ComponentActivity() {
         val code = event.keyCode
         if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
         if (event.action != KeyEvent.ACTION_DOWN) return true
+        if (event.repeatCount == 0) pressCap(code)?.let { Press.cap = it; Press.count++ }
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> selected = (selected - 1).coerceAtLeast(0)
             KeyEvent.KEYCODE_DPAD_DOWN -> selected = (selected + 1).coerceAtMost(rows.lastIndex)
