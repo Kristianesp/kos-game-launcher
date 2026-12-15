@@ -130,9 +130,11 @@ private class Cartridge(
     val finish: Finish = Finish.Plain,
     /** Esquina de abajo a la izquierda de la etiqueta cortada en chaflán: tamaño, en fracción del ancho del cuerpo. */
     val cut: Float = 0f,
+    /** La cara de lo que sobresale lleva los relieves del frente (las estrías de la cabeza), no plástico liso. */
+    val liftDetails: Boolean = false,
 ) {
     /** El mismo cartucho con la carcasa de otro color. */
-    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, crop, mark, deep, raised, rise, back, bevel, finish, cut)
+    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, crop, mark, deep, raised, rise, back, bevel, finish, cut, liftDetails)
 
     /** Radio mayor de los cantos redondeados. */
     val round: Float get() = bevel?.let { maxOf(it.left, it.top, it.right, it.bottom) } ?: 0f
@@ -213,6 +215,12 @@ private fun gbaEars(b: Rect) = Path().apply {
  * en punta en cada oreja y gruesa en el centro. Es un lomo redondeado, así que a más [level] la
  * rebanada se encoge por dentro y un poco por fuera.
  */
+/** Cabeza de la Neo Geo Pocket, que abulta sobre la tarjeta: arriba se redondea según sobresale. */
+private fun ngpHead(b: Rect, level: Float): Path {
+    val drop = 0.02f * level * level
+    return rounded(b.part(0.004f * level, drop, 1f - 0.004f * level, 0.158f), b.width * 0.045f, b.width * 0.045f, 0f, 0f)
+}
+
 private fun gbaArch(b: Rect, level: Float): Path {
     fun x(f: Float) = b.left + b.width * f
     fun y(f: Float) = b.top + b.height * f
@@ -1042,14 +1050,43 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "ngpc" to Cartridge(
-        aspect = 0.90f, color = Color(0xFF4B4C53), label = Rect(0.09f, 0.215f, 0.91f, 0.755f), radius = 0.02f,
-        // Cabeza estriada, algo más ancha que el cuerpo.
-        outline = { b -> plus(rounded(b.part(0f, 0f, 1f, 0.17f), b.width * 0.03f), rounded(b.part(0.03f, 0.13f, 0.97f, 1f), b.width * 0.03f)) },
+        aspect = 1.188f, color = Color(0xFF55575C), label = Rect(0.107f, 0.194f, 0.911f, 0.697f), radius = 0.017f,
+        // Tarjeta fina: solo la cabeza estriada abulta, con el canto de arriba redondeado.
+        deep = 0.075f, raised = ::ngpHead, rise = 0.6f, liftDetails = true,
+        outline = { b -> rounded(b, b.width * 0.045f, b.width * 0.045f, b.width * 0.02f) },
         details = { b, _ ->
-            ridgesH(b.part(0.05f, 0.03f, 0.95f, 0.14f), 4)
-            well(b.part(0.09f, 0.815f, 0.38f, 0.925f), b.width * 0.015f, depth = 0.16f)
-            well(b.part(0.62f, 0.815f, 0.91f, 0.925f), b.width * 0.015f, depth = 0.16f)
-            arrow(b.part(0.455f, 0.83f, 0.545f, 0.91f))
+            fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+            // Cabeza en relieve: bloque estriado entre dos postes lisos, con su escalón sobre el cuerpo.
+            drawRect(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.10f)), b.top, b.top + b.height * 0.155f),
+                b.topLeft, Size(b.width, b.height * 0.155f),
+            )
+            ridgesH(b.part(0.085f, 0.025f, 0.915f, 0.14f), 6)
+            for (f in listOf(0.078f, 0.922f)) {
+                drawLine(Shade, at(f, 0.01f), at(f, 0.155f), b.width * 0.006f)
+                drawLine(Shine, at(f + 0.006f, 0.01f), at(f + 0.006f, 0.155f), b.width * 0.002f)
+            }
+            drawLine(Color.Black.copy(alpha = 0.45f), at(0f, 0.158f), at(1f, 0.158f), b.height * 0.012f)
+            drawLine(Shine, at(0f, 0.169f), at(1f, 0.169f), b.height * 0.003f)
+            // Hueco de la etiqueta.
+            well(b.part(0.095f, 0.18f, 0.923f, 0.712f), b.width * 0.022f, depth = 0.18f)
+            // Junta del pie.
+            drawLine(Color.Black.copy(alpha = 0.5f), at(0f, 0.748f), at(1f, 0.748f), b.height * 0.010f)
+            drawLine(Shine, at(0f, 0.759f), at(1f, 0.759f), b.height * 0.003f)
+            // Placas en relieve del pie (sin letras) y la flecha hacia abajo.
+            for (plate in listOf(b.part(0.08f, 0.84f, 0.35f, 0.955f), b.part(0.645f, 0.84f, 0.92f, 0.955f))) {
+                drawRoundRect(Color.White.copy(alpha = 0.04f), plate.topLeft, plate.size, CornerRadius(b.width * 0.008f))
+                drawRoundRect(Shade, plate.topLeft, plate.size, CornerRadius(b.width * 0.008f), style = Stroke(b.width * 0.006f))
+                drawLine(Shine, Offset(plate.left, plate.top), Offset(plate.right, plate.top), b.height * 0.003f)
+            }
+            drawLine(Color.White.copy(alpha = 0.07f), at(0.12f, 0.897f), at(0.31f, 0.897f), b.height * 0.05f, cap = StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = 0.06f), at(0.68f, 0.912f), at(0.885f, 0.912f), b.height * 0.02f, cap = StrokeCap.Round)
+            val tip = Path().apply {
+                moveTo(at(0.427f, 0.845f).x, at(0.427f, 0.845f).y); lineTo(at(0.573f, 0.845f).x, at(0.573f, 0.845f).y)
+                lineTo(at(0.5f, 0.94f).x, at(0.5f, 0.94f).y); close()
+            }
+            drawPath(tip, Color.Black.copy(alpha = 0.28f))
+            drawPath(tip, Shine, style = Stroke(b.width * 0.004f))
         },
     ),
     "neogeo" to Cartridge(
@@ -1617,7 +1654,15 @@ internal fun Solid(
         }
         // Lo que sobresale del frente: rebanadas algo menores cada vez.
         if (baked != null && cart != null) {
-            baked.lifts.forEachIndexed { n, img -> Box(Modifier.face(0.5f + cart.rise * (n + 1) / RISE) { it >= 0f }.image(img)) }
+            // Con una cabeza que abulta mucho, entre rebanada y rebanada van copias de las ya pintadas, para
+            // que de lado sea maciza y no se vean láminas; la última copia de cada tramo es la que lleva los relieves.
+            val fill = if (cart.liftDetails) LIFT_FILL else 1
+            baked.lifts.forEachIndexed { n, img ->
+                for (k in 1..fill) {
+                    val pic = if (k < fill && n == baked.lifts.lastIndex && n > 0) baked.lifts[n - 1] else img
+                    Box(Modifier.face(0.5f + cart.rise * (n + k / fill.toFloat()) / RISE) { it >= 0f }.image(pic))
+                }
+            }
         }
     }
 }
@@ -1726,6 +1771,7 @@ private fun DrawScope.lift(cart: Cartridge, step: Int) {
     val b = body(cart)
     val path = cart.raised!!(b, (step - 1f) / (RISE - 1))
     drawPath(path, Brush.verticalGradient(listOf(lerp(cart.color, Color.White, 0.24f), lerp(cart.color, Color.Black, 0.10f)), b.top, b.top + b.height * 0.10f))
+    if (cart.liftDetails && step == RISE) clipPath(path) { cart.details(this, b, cart.color) }
 }
 
 /** Rebanadas del canto redondeado del frente. */
@@ -1760,6 +1806,9 @@ private fun DrawScope.rim(cart: Cartridge, step: Int) {
 
 /** Rebanadas de lo que sobresale del frente. */
 private const val RISE = 4
+
+/** Copias por rebanada de lo que sobresale cuando abulta mucho (la cabeza de la Neo Geo Pocket). */
+private const val LIFT_FILL = 4
 
 /** Rebanadas con las que se hace el canto. */
 private const val EDGE = 8
