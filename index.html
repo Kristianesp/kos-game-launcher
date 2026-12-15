@@ -69,7 +69,7 @@
   .cap .fl { position: absolute; inset: 0; border-radius: 8px; opacity: 0; }
   .cap span { position: relative; }
 
-  .veil { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; z-index: 8; }
+  .veil { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; z-index: 50; }
   .panel { width: 470px; border-radius: 22px; padding: 20px; border: 1px solid; }
   .panel h3 { margin: 0 0 12px; font-size: 13px; letter-spacing: 4px; font-weight: 700; }
   .row { position: relative; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 16px 0 18px; border-radius: 12px; font-size: 16px; margin-bottom: 4px; }
@@ -346,7 +346,7 @@ function build() {
     view.innerHTML = `<div style="height:62px"></div><div class="sysname" style="color:${t.paper}">${s.name}</div>` +
       `<div class="carousel" id="car"></div>` +
       `<div class="count" style="background:${rgba(s.color, .22)};color:${t.paper}">${s.n} juegos</div><div style="height:34px"></div>` +
-      hintsHtml('A  Abrir     L1 / R1  Saltar     X  Volver a buscar     Y  Filtros     SELECT  Música     START  Ajustes', s.color);
+      (st.screen === "settings" ? () => "<div style=\"height:35px\"></div>" : hintsHtml)('A  Abrir     L1 / R1  Saltar     X  Volver a buscar     Y  Filtros     SELECT  Música     START  Ajustes', s.color);
     carouselEl = $('#car');
     SYSTEMS.forEach((sys, i) => {
       const el = document.createElement('div'); el.className = 'item'; el.dataset.i = i;
@@ -362,7 +362,7 @@ function build() {
     view.innerHTML = `<div style="height:44px"></div><div class="hdr"><span class="nm" style="color:${t.muted}">${s.name.toUpperCase()}</span>` +
       `<span class="pos" style="background:${rgba(s.color, .25)};color:${t.paper}">${gi + 1} / ${s.games.length}</span><span class="so" style="color:${t.muted}">A–Z</span></div>` +
       `<div class="carousel" id="car"></div><div class="title" style="color:${t.paper}">${fav ? '<span style="color:#FFCA28">★</span>&nbsp;&nbsp;' : ''}${g.title}</div><div style="height:20px"></div>` +
-      hintsHtml('A  Jugar     B  Atrás     X  Media     Y  Vista     SELECT  Favorito     START  Ajustes', s.color);
+      (st.screen === "settings" ? () => "<div style=\"height:35px\"></div>" : hintsHtml)('A  Jugar     B  Atrás     X  Media     Y  Vista     SELECT  Favorito     START  Ajustes', s.color);
     carouselEl = $('#car');
     s.games.forEach((gm, i) => {
       const el = document.createElement('div'); el.className = 'item'; el.dataset.i = i;
