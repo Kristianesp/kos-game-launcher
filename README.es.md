@@ -310,7 +310,7 @@ carpeta habitual (`RetroArch/states`); si no, el juego se reinicia desde el prin
 
 ### Actualizaciones
 
-Una vez al día, al arrancar, K'Os pregunta a GitHub si hay una versión más nueva y te avisa. Para
+Cada vez que arranca, K'Os pregunta a GitHub si hay una versión más nueva y te avisa. Para
 instalarla abre **START → Actualización**: descarga el APK y se lo pasa al instalador de Android, que
 pide confirmación (la primera vez, también permiso para instalar aplicaciones desde K'Os). Desde esa
 misma fila puedes buscar a mano. Android solo acepta la actualización si va firmada con la misma

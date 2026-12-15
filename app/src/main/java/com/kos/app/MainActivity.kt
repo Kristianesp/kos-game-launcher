@@ -815,13 +815,14 @@ class MainActivity : ComponentActivity() {
     /** Busca una versión nueva en GitHub. En silencio (al arrancar, una vez al día) solo avisa si la hay. */
     private fun checkUpdate(silent: Boolean) {
         if (ui.updating) return
-        if (silent && System.currentTimeMillis() - prefs.getLong("update_checked", 0) < DAY_MS) return
+        // Al abrir la app se mira siempre, una vez por arranque: recrear la pantalla (giro, segunda pantalla) no repite la consulta.
+        if (silent && checkedThisRun) return
+        if (silent) checkedThisRun = true
         ui.updating = true
         if (!silent) ui.updateStatus = S.UPDATE_CHECKING.s
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { latestRelease() } }
             ui.updating = false
-            if (result.isSuccess) prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply()
             ui.update = result.getOrNull()?.takeIf { isNewer(it.version, ui.version) }
             ui.updateStatus = when {
                 ui.update != null -> ""
@@ -1269,7 +1270,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val QUICK_EXIT_MS = 10_000L
         const val REPLACE_MS = 600L
-        const val DAY_MS = 24 * 60 * 60 * 1000L
+        /** Ya se buscó actualización en este arranque de la app. */
+        private var checkedThisRun = false
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

@@ -318,7 +318,7 @@ usual folder (`RetroArch/states`); otherwise the game restarts from the beginnin
 
 ### Updates
 
-Once a day, on start-up, K'Os asks GitHub whether there is a newer release and tells you if so. To
+Every time it starts, K'Os asks GitHub whether there is a newer release and tells you if so. To
 install it open **START → Update**: the APK is downloaded and handed to the Android installer, which
 asks for confirmation (the first time, also for permission to install apps from K'Os). You can
 check by hand from that same row. Android only accepts the update if it is signed with the same key
