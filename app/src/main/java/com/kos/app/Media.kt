@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
@@ -448,18 +449,26 @@ private val GAME_BOY = Cartridge(
     },
 )
 
-/** Cartucho de Mega Drive; [stripe] añade la franja de color de los de 32X. */
-private fun megaDrive(stripe: Color?) = Cartridge(
+/**
+ * Cartucho de Mega Drive. Los de 32X ([x32]) tienen la misma carcasa con otro frente: la etiqueta
+ * no llega arriba sino que va en un hueco con el fondo en U, y debajo lleva seis ranuras.
+ */
+private fun megaDrive(x32: Boolean) = Cartridge(
     // Medidas del original: unos 126 × 78 mm y 20 de grueso. La etiqueta sube hasta el canto de arriba,
     // entre dos columnas que se curvan hacia atrás; por debajo, un labio algo más estrecho: la otra mitad.
-    deep = 0.16f, aspect = 1.62f, color = Color(0xFF1C1C1E), label = Rect(0.158f, 0.012f, 0.842f, 0.834f), radius = 0.01f,
+    deep = 0.16f, aspect = 1.62f, color = Color(0xFF1C1C1E),
+    label = if (x32) Rect(0.163f, 0.085f, 0.855f, 0.70f) else Rect(0.158f, 0.012f, 0.842f, 0.834f), radius = if (x32) 0.016f else 0.01f,
     // Las columnas tienen sección en D: el canto del frente se redondea casi todo el grueso.
     bevel = Rect(0.11f, 0.025f, 0.11f, 0.006f),
     outline = { b ->
-        plus(
-            rounded(b.part(0f, 0f, 1f, 0.958f), b.width * 0.045f, b.width * 0.045f, b.width * 0.03f),
-            rounded(b.part(0.03f, 0.90f, 0.97f, 1f), b.width * 0.02f),
-        )
+        val lip = rounded(b.part(0.03f, 0.90f, 0.97f, 1f), b.width * 0.02f)
+        if (x32) {
+            // La parte de abajo es algo más ancha y la separa de las columnas una hendidura en cada costado.
+            val top = rounded(b.part(0.006f, 0f, 0.994f, 0.885f), b.width * 0.045f, b.width * 0.045f, b.width * 0.006f)
+            val foot = rounded(b.part(0f, 0.893f, 1f, 0.958f), b.width * 0.008f, b.width * 0.008f, b.width * 0.03f)
+            val neck = Path().apply { addRect(b.part(0.016f, 0.87f, 0.984f, 0.91f)) }
+            plus(plus(plus(top, foot), neck), lip)
+        } else plus(rounded(b.part(0f, 0f, 1f, 0.958f), b.width * 0.045f, b.width * 0.045f, b.width * 0.03f), lip)
     },
     details = { b, _ ->
         fun at(x: Float, y: Float) = Offset(b.left + b.width * x, b.top + b.height * y)
@@ -476,13 +485,48 @@ private fun megaDrive(stripe: Color?) = Cartridge(
                 band.topLeft, band.size,
             )
         }
-        // Canto de cada columna sobre el hueco de la etiqueta, y la banda de abajo que las une.
-        for (x in listOf(0.150f, 0.850f)) drawLine(Shine, at(x, 0f), at(x, 0.85f), b.width * 0.004f)
-        drawLine(Shine, at(0.15f, 0.858f), at(0.85f, 0.858f), b.height * 0.005f)
+        if (x32) {
+            // En cada costado, la junta de la columna.
+            for (x in listOf(0.092f, 0.908f)) {
+                drawLine(Shade, at(x, 0.015f), at(x, 0.885f), b.width * 0.004f)
+                drawLine(Shine, at(x + 0.004f, 0.015f), at(x + 0.004f, 0.885f), b.width * 0.0025f)
+            }
+            // La hendidura entre las columnas y la parte de abajo.
+            for ((l, r) in listOf(0f to 0.092f, 0.908f to 1f)) {
+                drawLine(Shade, at(l, 0.889f), at(r, 0.889f), b.height * 0.008f)
+                drawLine(Shine, at(l, 0.897f), at(r, 0.897f), b.height * 0.004f)
+            }
+            // El hueco de la etiqueta con el fondo en U, y las seis ranuras.
+            val pocket = Path().apply {
+                val r = b.width * 0.02f
+                moveTo(at(0.14f, 0.06f).x + r, at(0f, 0.06f).y)
+                lineTo(at(0.877f, 0f).x - r, at(0f, 0.06f).y)
+                quadraticTo(at(0.877f, 0f).x, at(0f, 0.06f).y, at(0.877f, 0f).x, at(0f, 0.06f).y + r)
+                // El fondo es un arco suave que baja hacia el centro, con las esquinas redondas.
+                lineTo(at(0.877f, 0.70f).x, at(0f, 0.70f).y)
+                quadraticTo(at(0.877f, 0.73f).x, at(0f, 0.73f).y, at(0.84f, 0.735f).x, at(0f, 0.735f).y)
+                cubicTo(at(0.66f, 0.842f).x, at(0f, 0.842f).y, at(0.357f, 0.842f).x, at(0f, 0.842f).y, at(0.177f, 0.735f).x, at(0f, 0.735f).y)
+                quadraticTo(at(0.14f, 0.73f).x, at(0f, 0.73f).y, at(0.14f, 0.70f).x, at(0f, 0.70f).y)
+                lineTo(at(0.14f, 0f).x, at(0f, 0.06f).y + r)
+                quadraticTo(at(0.14f, 0f).x, at(0f, 0.06f).y, at(0.14f, 0f).x + r, at(0f, 0.06f).y)
+                close()
+            }
+            drawPath(pocket, Color.Black.copy(alpha = 0.22f))
+            // El borde del hueco es un escalón: sombra y, justo fuera, la arista con luz.
+            drawPath(pocket, Shade, style = Stroke(b.width * 0.007f))
+            translate(0f, b.height * 0.008f) { drawPath(pocket, Shine, style = Stroke(b.width * 0.004f)) }
+            for (x in listOf(0.257f, 0.358f, 0.459f, 0.560f, 0.661f, 0.760f)) {
+                drawLine(Color.Black.copy(alpha = 0.75f), at(x, 0.905f), at(x, 0.938f), b.width * 0.006f)
+                drawLine(Shine, at(x + 0.004f, 0.905f), at(x + 0.004f, 0.938f), b.width * 0.002f)
+            }
+        } else {
+            // Canto de cada columna sobre el hueco de la etiqueta, y la banda de abajo que las une.
+            for (x in listOf(0.150f, 0.850f)) drawLine(Shine, at(x, 0f), at(x, 0.85f), b.width * 0.004f)
+            drawLine(Shine, at(0.15f, 0.858f), at(0.85f, 0.858f), b.height * 0.005f)
+        }
         // Junta con la mitad de detrás y, entre las dos, el canto de la placa.
         seam(b, 0.958f, 0.03f, 0.97f)
         drawLine(Color(0xFF8A6A2E).copy(alpha = 0.55f), at(0.17f, 0.968f), at(0.83f, 0.968f), b.height * 0.006f)
-        if (stripe != null) drawRect(stripe, at(0f, 0.91f), Size(b.width, b.height * 0.022f))
     },
     back = { b ->
         // El dorso se ve en espejo: se dibuja con las medidas tomadas mirándolo por detrás.
@@ -873,8 +917,8 @@ private val CARTRIDGES = mapOf(
             )
         },
     ),
-    "megadrive" to megaDrive(null),
-    "sega32x" to megaDrive(Color(0xFFE2B93B)),
+    "megadrive" to megaDrive(false),
+    "sega32x" to megaDrive(true),
     "mastersystem" to Cartridge(
         aspect = 1.45f, color = Color(0xFF18181A), label = Rect(0.085f, 0.36f, 0.915f, 0.93f), radius = 0.012f,
         title = Rect(0.07f, 0.115f, 0.93f, 0.285f), crop = true,
