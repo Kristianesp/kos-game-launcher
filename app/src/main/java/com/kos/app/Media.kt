@@ -574,31 +574,94 @@ private fun megaDrive(x32: Boolean) = Cartridge(
     },
 )
 
-private fun naomi(color: Color) = Cartridge(
-    aspect = 1.25f, color = color, label = Rect(0.17f, 0.09f, 0.83f, 0.67f), radius = 0.012f,
-    outline = { b -> rounded(b, b.width * 0.03f) },
+private val NAOMI = Cartridge(
+    // Cartucho de Naomi: placa apaisada con un disco en relieve que asoma por arriba y por abajo.
+    // La etiqueta es el doble de alta que la original, para que quepan la carátula o el vídeo.
+    deep = 0.09f, aspect = 2.1f, color = Color(0xFFDCD5C3), label = Rect(0.18f, 0.205f, 0.82f, 0.795f), radius = 0.008f,
+    outline = { b ->
+        val r = b.height * 0.53f
+        plus(
+            rounded(b.part(0f, 0.035f, 1f, 0.985f), b.width * 0.018f),
+            Path().apply { addOval(Rect(Offset(b.center.x, b.top + b.height * 0.525f), r)) },
+        )
+    },
     details = { b, _ ->
-        ridgesH(b.part(0.08f, 0.755f, 0.92f, 0.925f), 5)
-        for (x in listOf(0.065f, 0.935f)) for (y in listOf(0.075f, 0.68f)) screw(Offset(b.left + b.width * x, b.top + b.height * y), b.width * 0.018f)
+        fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+        // Marco interior, el disco en relieve y la cuña clara del costado izquierdo.
+        val frame = b.part(0.02f, 0.055f, 0.98f, 0.965f)
+        drawRoundRect(Shade, frame.topLeft, frame.size, CornerRadius(b.width * 0.012f), style = Stroke(b.width * 0.003f))
+        val disc = Rect(Offset(b.center.x, b.top + b.height * 0.525f), b.height * 0.53f)
+        drawOval(Color.White.copy(alpha = 0.05f), disc.topLeft, disc.size)
+        drawOval(Shade.copy(alpha = 0.18f), disc.topLeft, disc.size, style = Stroke(b.width * 0.002f))
+        val key = Path().apply {
+            moveTo(at(0f, 0.395f).x, at(0f, 0.395f).y); lineTo(at(0.06f, 0.51f).x, at(0.06f, 0.51f).y)
+            lineTo(at(0f, 0.625f).x, at(0f, 0.625f).y); close()
+        }
+        drawPath(key, Color.White.copy(alpha = 0.18f))
+        // Tetones cuadrados arriba y abajo.
+        for (fx in listOf(0.255f, 0.38f, 0.505f, 0.633f, 0.757f)) for (fy in listOf(0.122f, 0.81f)) {
+            val tab = b.part(fx - 0.0165f, fy, fx + 0.0165f, fy + 0.068f)
+            drawRect(Color.White.copy(alpha = 0.06f), tab.topLeft, tab.size)
+            drawRect(Shade.copy(alpha = 0.2f), tab.topLeft, tab.size, style = Stroke(b.width * 0.0015f))
+        }
+        // Rejillas de agujeros a los lados de la etiqueta.
+        for (fx in listOf(0.145f, 0.161f, 0.839f, 0.855f)) for (i in 0 until 9) {
+            drawCircle(Color.Black.copy(alpha = 0.85f), b.width * 0.0055f, at(fx, 0.26f + i * 0.06f))
+        }
+        for (fx in listOf(0.06f, 0.94f)) for (fy in listOf(0.105f, 0.915f)) screw(at(fx, fy), b.width * 0.014f)
     },
 )
 
-/** Cartucho azul de CPS-2; también el de la carpeta «cps», que los trae todos mezclados. */
-private val CPS2 = Cartridge(
-    aspect = 1.30f, color = Color(0xFF2B57A6), label = Rect(0.065f, 0.085f, 0.845f, 0.675f), radius = 0.012f,
-    outline = { b -> rounded(b, b.width * 0.035f) },
+/** Caja de la placa B de CPS-2 (la azul) y, con la misma forma, la de CPS-1 en verde. */
+private fun cpsBox(color: Color) = Cartridge(
+    // Caja de la placa B, de pie: arriba la pegatina del juego y la del número de serie;
+    // abajo las rejillas en los costados inclinados y el escalón con el rótulo grabado.
+    deep = 0.16f, aspect = 0.68f, color = color, label = Rect(0.15f, 0.12f, 0.545f, 0.50f), radius = 0.008f, crop = true,
+    outline = { b -> rounded(b, b.width * 0.09f, b.width * 0.11f, b.width * 0.035f) },
     details = { b, _ ->
-        // Rejilla de ventilación a la derecha y el zócalo con sus tornillos.
-        ridgesH(b.part(0.885f, 0.10f, 0.95f, 0.66f), 9)
-        drawRect(Color.Black.copy(alpha = 0.16f), Offset(b.left, b.top + b.height * 0.76f), Size(b.width, b.height * 0.24f))
-        seam(b, 0.76f)
-        well(b.part(0.36f, 0.83f, 0.64f, 0.92f), b.height * 0.04f, depth = 0.22f)
-        for (x in listOf(0.07f, 0.93f)) screw(Offset(b.left + b.width * x, b.top + b.height * 0.875f), b.width * 0.018f)
+        fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+        // Agujero del tornillo y las muescas del canto de arriba.
+        drawCircle(Color.Black.copy(alpha = 0.55f), b.width * 0.018f, at(0.19f, 0.03f))
+        drawCircle(Shine, b.width * 0.018f, at(0.19f, 0.03f), style = Stroke(b.width * 0.004f))
+        for ((l, r) in listOf(0.03f to 0.10f, 0.90f to 0.97f)) drawLine(Shade, at(l, 0.075f), at(r, 0.075f), b.height * 0.004f)
+        // Pegatina del número de serie, con su chapita encima.
+        val serial = b.part(0.605f, 0.39f, 0.855f, 0.495f)
+        drawRect(Color(0xFFEDEDEA), serial.topLeft, serial.size)
+        val ink = Color(0xFF3A3A40)
+        drawLine(ink, at(0.68f, 0.405f), at(0.78f, 0.405f), b.height * 0.006f)
+        drawLine(ink, at(0.63f, 0.425f), at(0.80f, 0.425f), b.height * 0.008f)
+        drawLine(ink.copy(alpha = 0.6f), at(0.63f, 0.443f), at(0.84f, 0.443f), b.height * 0.005f)
+        drawLine(ink.copy(alpha = 0.4f), at(0.70f, 0.459f), at(0.80f, 0.459f), b.height * 0.004f)
+        drawLine(ink, at(0.76f, 0.478f), at(0.84f, 0.478f), b.height * 0.008f)
+        val badge = b.part(0.63f, 0.362f, 0.73f, 0.382f)
+        drawRoundRect(Color(0xFF8C95B8), badge.topLeft, badge.size, CornerRadius(badge.height / 2))
+        // Abajo: costados inclinados con las rejillas, la meseta del centro y el escalón.
+        for (left in listOf(true, false)) {
+            fun x(f: Float) = if (left) f else 1f - f
+            val side = Path().apply {
+                moveTo(at(x(0f), 0.595f).x, at(0f, 0.595f).y); lineTo(at(x(0.215f), 0.595f).x, at(0f, 0.595f).y)
+                lineTo(at(x(0.05f), 0.80f).x, at(0f, 0.80f).y); lineTo(at(x(0f), 0.80f).x, at(0f, 0.80f).y); close()
+            }
+            drawPath(side, Color.Black.copy(alpha = 0.16f))
+            drawLine(Shine, at(x(0.215f), 0.595f), at(x(0.05f), 0.80f), b.width * 0.004f)
+            for (i in 0 until 8) {
+                val fy = 0.612f + i * 0.0145f
+                val inner = 0.215f - (fy - 0.595f) / 0.205f * 0.165f - 0.012f
+                drawLine(Color.Black.copy(alpha = 0.5f), at(x(0.02f), fy), at(x(inner), fy), b.height * 0.006f)
+            }
+        }
+        drawLine(Color.Black.copy(alpha = 0.4f), at(0f, 0.802f), at(1f, 0.802f), b.height * 0.008f)
+        drawLine(Shine, at(0f, 0.812f), at(1f, 0.812f), b.height * 0.003f)
+        // Rótulo grabado en el plástico (sin letras).
+        drawLine(Color.White.copy(alpha = 0.07f), at(0.33f, 0.885f), at(0.67f, 0.885f), b.height * 0.035f, cap = StrokeCap.Round)
+        drawLine(Shade, at(0.33f, 0.903f), at(0.67f, 0.903f), b.height * 0.005f, cap = StrokeCap.Round)
     },
 )
+
+private val CPS2 = cpsBox(Color(0xFF2638A8))
 
 /** Cartuchos apaisados que, si no se elige otra cosa, se muestran de pie para que la carátula quepa entera. */
-private val UPRIGHT = setOf("megadrive", "sega32x", "cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
+private val UPRIGHT = setOf("megadrive", "sega32x", "cps3", "naomi", "naomi2")
 
 private val CARTRIDGES = mapOf(
     "gb" to GAME_BOY,
@@ -1123,54 +1186,71 @@ private val CARTRIDGES = mapOf(
     ),
     "cps" to CPS2,
     "cps2" to CPS2,
-    "cps1" to Cartridge(
-        // CPS-1 no tenía cartucho: es la placa, con la pegatina del juego y el conector de abajo.
-        aspect = 1.34f, color = Color(0xFF1E6B3C), label = Rect(0.165f, 0.07f, 0.835f, 0.70f), radius = 0.012f,
-        outline = { b -> plus(rounded(b.part(0f, 0f, 1f, 0.875f), b.width * 0.012f), Path().apply { addRect(b.part(0.13f, 0.85f, 0.87f, 1f)) }) },
-        details = { b, _ ->
-            // Pistas del circuito.
-            val trace = Color(0xFF7BD08F).copy(alpha = 0.22f)
-            for (i in 0 until 9) {
-                val y = b.top + b.height * (0.74f + 0.012f * i)
-                drawLine(trace, Offset(b.left + b.width * 0.05f, y), Offset(b.right - b.width * 0.05f, y), b.height * 0.004f)
-            }
-            // Integrados, con sus patillas, a los dos lados de la pegatina.
-            for (x in listOf(0.045f, 0.865f)) for (y in listOf(0.10f, 0.31f, 0.52f)) {
-                val chip = b.part(x, y, x + 0.085f, y + 0.16f)
-                for (k in 0 until 6) {
-                    val py = chip.top + chip.height * (0.1f + 0.16f * k)
-                    drawLine(Color(0xFFC9CCD1), Offset(chip.left - b.width * 0.008f, py), Offset(chip.right + b.width * 0.008f, py), b.height * 0.006f)
-                }
-                drawRect(Color(0xFF16171A), chip.topLeft, chip.size)
-                drawCircle(Color.White.copy(alpha = 0.18f), b.width * 0.006f, Offset(chip.left + chip.width * 0.5f, chip.top + chip.height * 0.1f))
-            }
-            // Peine dorado del conector.
-            val edge = b.part(0.15f, 0.89f, 0.85f, 1f)
-            val gap = edge.width / 28
-            for (i in 0 until 28) drawRect(Color(0xFFD1A83F), Offset(edge.left + gap * i + gap * 0.2f, edge.top), Size(gap * 0.6f, edge.height))
-            for (x in listOf(0.03f, 0.97f)) for (y in listOf(0.05f, 0.80f)) {
-                drawCircle(Color(0xFFD1A83F), b.width * 0.016f, Offset(b.left + b.width * x, b.top + b.height * y))
-                drawCircle(Color.Black.copy(alpha = 0.7f), b.width * 0.009f, Offset(b.left + b.width * x, b.top + b.height * y))
-            }
-        },
-    ),
+    "cps1" to cpsBox(Color(0xFF14B877)),
     "cps3" to Cartridge(
-        // Cartucho de seguridad gris.
-        aspect = 1.22f, color = Color(0xFF8B9097), label = Rect(0.075f, 0.09f, 0.925f, 0.70f), radius = 0.012f,
-        outline = { b -> rounded(b, b.width * 0.025f) },
+        // Cartucho negro de CPS-3: la pegatina casi de lado a lado, estrías de agarre en los costados
+        // y, abajo, la lengüeta del conector algo más estrecha.
+        deep = 0.12f, aspect = 2.04f, color = Color(0xFF1E1F22), label = Rect(0.095f, 0.14f, 0.92f, 0.88f), radius = 0.008f, crop = true,
+        outline = { b -> plus(rounded(b.part(0f, 0f, 1f, 0.968f), b.width * 0.028f, b.width * 0.028f, b.width * 0.012f), Path().apply { addRect(b.part(0.163f, 0.95f, 0.86f, 1f)) }) },
         details = { b, _ ->
-            ridgesH(b.part(0.08f, 0.79f, 0.92f, 0.93f), 4)
-            for (x in listOf(0.035f, 0.965f)) for (y in listOf(0.05f, 0.95f)) screw(Offset(b.left + b.width * x, b.top + b.height * y), b.width * 0.014f)
+            fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+            for (l in listOf(0.012f, 0.958f)) ridgesH(b.part(l, 0.19f, l + 0.03f, 0.40f), 4)
+            // Franja de abajo y la lengüeta del conector, en sombra.
+            drawLine(Shade, at(0.02f, 0.935f), at(0.98f, 0.935f), b.height * 0.006f)
+            drawRect(Color.Black.copy(alpha = 0.35f), b.part(0.163f, 0.968f, 0.86f, 1f).topLeft, b.part(0.163f, 0.968f, 0.86f, 1f).size)
+        },
+        back = { b ->
+            // El dorso se ve en espejo: lo que en el original queda a la derecha se dibuja a la izquierda.
+            fun at(x: Float, y: Float) = Offset(b.left + b.width * (1f - x), b.top + b.height * y)
+            fun box(l: Float, t: Float, r: Float, bottom: Float) = b.part(1f - r, t, 1f - l, bottom)
+            // Asa redondeada arriba, en relieve.
+            val grip = box(0.11f, 0.04f, 0.89f, 0.35f)
+            drawRoundRect(Color.White.copy(alpha = 0.05f), grip.topLeft, grip.size, CornerRadius(grip.height / 2))
+            drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.25f)), grip.top, grip.bottom), grip.topLeft, grip.size, CornerRadius(grip.height / 2))
+            drawRoundRect(Shade, grip.topLeft, grip.size, CornerRadius(grip.height / 2), style = Stroke(b.width * 0.004f))
+            for (l in listOf(0.012f, 0.958f)) ridgesH(box(l, 0.10f, l + 0.03f, 0.28f), 4)
+            // Pegatina de aviso: franja de cabecera más intensa y renglones.
+            val sticker = box(0.10f, 0.40f, 0.93f, 0.72f)
+            drawRect(Color(0xFFF3E27A), sticker.topLeft, sticker.size)
+            val head = box(0.10f, 0.40f, 0.93f, 0.475f)
+            drawRect(Color(0xFFE9B92C), head.topLeft, head.size)
+            drawLine(Color.White.copy(alpha = 0.85f), at(0.12f, 0.437f), at(0.24f, 0.437f), b.height * 0.03f)
+            val ink = Color(0xFFB58A1C)
+            for ((fy, end) in listOf(0.52f to 0.60f, 0.56f to 0.74f, 0.60f to 0.52f, 0.64f to 0.80f, 0.68f to 0.78f)) {
+                drawCircle(ink, b.height * 0.008f, at(0.125f, fy))
+                drawLine(ink, at(0.14f, fy), at(end, fy), b.height * 0.012f)
+            }
+            // Riel de abajo y los dos tornillos.
+            val rail = box(0.09f, 0.77f, 0.93f, 0.92f)
+            drawRect(Color.Black.copy(alpha = 0.3f), rail.topLeft, rail.size)
+            drawLine(Shine, Offset(rail.left, rail.top), Offset(rail.right, rail.top), b.height * 0.004f)
+            for (x in listOf(0.04f, 0.955f)) screw(at(x, 0.86f), b.width * 0.014f)
         },
     ),
-    "naomi" to naomi(Color(0xFFB8B5AD)),
-    "naomi2" to naomi(Color(0xFF6E7076)),
+    // Naomi 2 usa el mismo cartucho.
+    "naomi" to NAOMI,
+    "naomi2" to NAOMI,
     "atomiswave" to Cartridge(
-        aspect = 1.08f, color = Color(0xFFE4E4E7), label = Rect(0.11f, 0.11f, 0.89f, 0.68f), radius = 0.03f,
-        outline = { b -> rounded(b, b.width * 0.06f, b.width * 0.06f, b.width * 0.025f) },
-        details = { b, accent ->
-            drawRect(accent, Offset(b.left, b.top + b.height * 0.755f), Size(b.width, b.height * 0.03f))
-            well(b.part(0.32f, 0.84f, 0.68f, 0.93f), b.height * 0.04f, depth = 0.14f)
+        // Caja roja casi cuadrada: la pegatina ocupa casi todo el frente dentro de un marco, con una
+        // muesca en el canto de arriba y otra abajo, donde asoma la lengüeta de la tapa.
+        deep = 0.12f, aspect = 1.077f, color = Color(0xFFD8262C), label = Rect(0.075f, 0.065f, 0.93f, 0.93f), radius = 0.01f, crop = true,
+        outline = { b ->
+            val body = rounded(b, b.width * 0.022f)
+            val notch = Path().apply { addRect(b.part(0.60f, -0.01f, 0.80f, 0.022f)) }
+            val foot = Path().apply { addRect(b.part(0.60f, 0.975f, 0.80f, 1.01f)) }
+            minus(minus(body, notch), foot)
+        },
+        details = { b, _ ->
+            fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
+            // Marco de la pegatina, un pelo por fuera de ella.
+            val frame = b.part(0.052f, 0.045f, 0.952f, 0.952f)
+            drawRoundRect(Shade, frame.topLeft, frame.size, CornerRadius(b.width * 0.016f), style = Stroke(b.width * 0.006f))
+            drawRoundRect(Shine, Offset(frame.left - b.width * 0.004f, frame.top - b.width * 0.004f), frame.size, CornerRadius(b.width * 0.016f), style = Stroke(b.width * 0.003f))
+            // Escalones de las muescas.
+            for (fy in listOf(0.022f, 0.975f)) {
+                drawLine(Shade, at(0.60f, fy), at(0.80f, fy), b.height * 0.006f)
+                for (fx in listOf(0.60f, 0.80f)) drawLine(Shade, at(fx, if (fy < 0.5f) 0f else 0.975f), at(fx, if (fy < 0.5f) 0.022f else 1f), b.width * 0.004f)
+            }
         },
     ),
     "arcade" to Cartridge(
@@ -1194,6 +1274,14 @@ private val CARTRIDGES = mapOf(
                 marquee.topLeft, marquee.size, CornerRadius(b.width * 0.018f),
             )
             drawRoundRect(Color.Black.copy(alpha = 0.5f), marquee.topLeft, marquee.size, CornerRadius(b.width * 0.018f), style = Stroke(b.width * 0.006f))
+            // Rejilla del altavoz entre la marquesina y la pantalla.
+            for (i in 0 until 14) {
+                drawCircle(Color.Black.copy(alpha = 0.55f), b.width * 0.0065f, Offset(b.left + b.width * (0.305f + i * 0.03f), b.top + b.height * 0.236f))
+            }
+            // Bisel de la pantalla, más oscuro que el mueble.
+            val bezel = b.part(0.105f, 0.243f, 0.895f, 0.79f)
+            drawRoundRect(Color.Black.copy(alpha = 0.45f), bezel.topLeft, bezel.size, CornerRadius(b.width * 0.03f))
+            drawRoundRect(Shine, bezel.topLeft, bezel.size, CornerRadius(b.width * 0.03f), style = Stroke(b.width * 0.004f))
             // Perfiles de color en los cantos del mueble.
             drawRect(accent, Offset(b.left + b.width * 0.06f, b.top + b.height * 0.225f), Size(b.width * 0.02f, b.height * 0.575f))
             drawRect(accent, Offset(b.right - b.width * 0.08f, b.top + b.height * 0.225f), Size(b.width * 0.02f, b.height * 0.575f))
@@ -1211,6 +1299,20 @@ private val CARTRIDGES = mapOf(
                 val at = Offset(b.left + b.width * (0.54f + 0.11f * i), panelY - ball * 0.2f)
                 drawOval(Color.Black.copy(alpha = 0.5f), Offset(at.x - ball * 1.05f, at.y - ball * 0.5f), Size(ball * 2.1f, ball * 1.25f))
                 drawOval(color, Offset(at.x - ball * 0.85f, at.y - ball * 0.6f), Size(ball * 1.7f, ball * 0.95f))
+                drawOval(Color.White.copy(alpha = 0.3f), Offset(at.x - ball * 0.5f, at.y - ball * 0.5f), Size(ball * 0.7f, ball * 0.3f))
+            }
+            // Botones de empezar (1P y 2P).
+            for (fx in listOf(0.855f, 0.905f)) {
+                val at = Offset(b.left + b.width * fx, b.top + b.height * 0.842f)
+                drawOval(Color.Black.copy(alpha = 0.5f), Offset(at.x - ball * 0.5f, at.y - ball * 0.25f), Size(ball * 1.0f, ball * 0.6f))
+                drawOval(Color(0xFFEDEDED), Offset(at.x - ball * 0.4f, at.y - ball * 0.3f), Size(ball * 0.8f, ball * 0.45f))
+            }
+            // Ranuras de las monedas, con su luz roja, en el frontal de abajo.
+            for (fx in listOf(0.40f, 0.54f)) {
+                val slot = b.part(fx, 0.925f, fx + 0.06f, 0.975f)
+                drawRoundRect(Color(0xFF3A3C42), slot.topLeft, slot.size, CornerRadius(b.width * 0.006f))
+                drawRect(Color(0xFFE0322F), Offset(slot.left + slot.width * 0.2f, slot.top + slot.height * 0.25f), Size(slot.width * 0.6f, slot.height * 0.18f))
+                drawLine(Color.Black, Offset(slot.center.x, slot.top + slot.height * 0.55f), Offset(slot.center.x, slot.bottom - slot.height * 0.12f), b.width * 0.004f)
             }
         },
     ),
@@ -1458,6 +1560,14 @@ private fun Cartridge.turned(): Cartridge {
         },
         crop = flat.crop, deep = flat.deep,
         bevel = flat.bevel?.let { Rect(it.bottom, it.left, it.top, it.right) },
+        // El dorso ya viene en espejo de izquierda a derecha; de pie el espejo va de arriba abajo, así que se gira al revés.
+        back = flat.back?.let { back ->
+            { b ->
+                withTransform({ translate(b.left, b.bottom); rotate(-90f, Offset.Zero) }) {
+                    back(this, Rect(0f, 0f, b.height, b.width))
+                }
+            }
+        },
     )
 }
 
@@ -1939,8 +2049,17 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
         }
         cart.title?.let { t ->
             val line = (h * t.height).value
+            // La imagen de marquesina de ES-DE, si la hay; si no, el nombre del juego.
+            val context = LocalContext.current
+            val marquee by produceState(knownMarquee(game)?.orElse(null), game.file.path) {
+                if (knownMarquee(game) == null) value = withContext(Dispatchers.IO) { marqueeOf(context, def, game) }
+            }
             Box(Modifier.offset(left + w * t.left, top + h * t.top).size(w * t.width, h * t.height), contentAlignment = Alignment.Center) {
-                BasicText(
+                val image = marquee
+                if (image != null) AsyncImage(
+                    model = image, imageLoader = loader, contentDescription = game.title, contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                ) else BasicText(
                     game.title.uppercase(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = text(15, FontWeight.Black, Color.White, TextAlign.Center).copy(
                         fontSize = (line * 0.33f).sp, lineHeight = (line * 0.40f).sp,

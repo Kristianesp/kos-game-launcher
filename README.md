@@ -89,8 +89,8 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
   NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
-  Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 board, CPS-2 and Naomi cartridges, the CPS-3 cartridge and a bartop
-  cabinet for Arcade, with the game title on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS, Naomi, Atomiswave) stand upright so the whole cover fits, and
+  Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 and CPS-2 B-board cases, the CPS-3, Naomi and Atomiswave cartridges and a bartop
+  cabinet for Arcade, with the game's ES-DE marquee image (or its title) on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS-3, Naomi) stand upright so the whole cover fits, and
   Master System carts carry the game name on their red strip. All games of a system share the same
   size and shape. If your collection has a real
   picture of the medium (ES-DE `physicalmedia`), that one is shown instead. It is the fourth view on **Y**, or
@@ -105,9 +105,11 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Its size is set in **Settings › Game › Showcase size** (small, medium or large, which fills the screen). Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
-- **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X and Master System are redrawn from photos of the real ones, each with its own back; the Super Nintendo one has its front edges rounded and a flat back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
+- **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 
   ![Cartridges redrawn from photos: Nintendo 64, DS, Mega Drive, 32X, Master System and the back of the Mega Drive](docs/cartuchos-fotos.png)
+
+  ![More cartridges redrawn from photos: Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-2, CPS-1, CPS-3, Naomi, Atomiswave and the Arcade bartop with its marquee](docs/cartuchos-fotos-2.png)
 
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.

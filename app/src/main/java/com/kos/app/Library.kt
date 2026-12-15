@@ -256,6 +256,20 @@ fun loadLabels(context: Context, def: SystemDef) {
     if (Labels.chosen[def.id] == folder) Labels.images[def.id] = found
 }
 
+/** Marquesinas ya buscadas en disco, por ruta del juego (vacía si no tiene). */
+private val MARQUEES = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<File>>()
+
+/** Marquesina del juego si ya se buscó; null si aún no se ha mirado el disco. */
+fun knownMarquee(game: Game): java.util.Optional<File>? = MARQUEES[game.file.path]
+
+/** Imagen de marquesina de ES-DE del juego, o null. La primera vez mira el disco: llamar fuera del hilo de la interfaz. */
+fun marqueeOf(context: Context, def: SystemDef, game: Game): File? = MARQUEES.getOrPut(game.file.path) {
+    val base = game.file.nameWithoutExtension
+    java.util.Optional.ofNullable(
+        mediaDirs(context, def, game).firstNotNullOfOrNull { dir -> IMAGES.firstNotNullOfOrNull { ext -> File(dir, "marquees/$base.$ext").takeIf { it.isFile } } },
+    )
+}.orElse(null)
+
 /** Carpetas de medios del sistema de ese juego: primero la de su carátula, luego las de cada ES-DE. */
 private fun mediaDirs(context: Context, def: SystemDef, game: Game): List<File> =
     (listOfNotNull(game.cover?.parentFile?.parentFile) +
