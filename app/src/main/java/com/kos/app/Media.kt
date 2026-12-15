@@ -920,24 +920,63 @@ private val CARTRIDGES = mapOf(
     "megadrive" to megaDrive(false),
     "sega32x" to megaDrive(true),
     "mastersystem" to Cartridge(
-        aspect = 1.45f, color = Color(0xFF18181A), label = Rect(0.085f, 0.36f, 0.915f, 0.93f), radius = 0.012f,
-        title = Rect(0.07f, 0.115f, 0.93f, 0.285f), crop = true,
-        outline = { b -> rounded(b, b.width * 0.02f) },
+        // Medidas del original: unos 133 × 86 mm. Arriba, la franja roja cuadriculada con el título;
+        // debajo, tres estrías de lado a lado y la mitad de abajo, algo más estrecha, con la etiqueta.
+        aspect = 1.557f, color = Color(0xFF16181B), label = Rect(0.06f, 0.37f, 0.94f, 0.93f), radius = 0.012f,
+        title = Rect(0.07f, 0.03f, 0.93f, 0.205f), crop = true,
+        outline = { b ->
+            plus(
+                rounded(b.part(0f, 0f, 1f, 0.34f), b.width * 0.008f, b.width * 0.008f, 0f),
+                rounded(b.part(0.007f, 0.32f, 0.993f, 1f), 0f, 0f, b.width * 0.014f),
+            )
+        },
         details = { b, _ ->
             // Franja roja cuadriculada, donde va escrito el título.
-            val strip = b.part(0.035f, 0.10f, 0.965f, 0.30f)
+            val strip = b.part(0.022f, 0.017f, 0.978f, 0.218f)
             drawRect(Color(0xFFC4161C), strip.topLeft, strip.size)
-            val line = Color.Black.copy(alpha = 0.16f)
-            for (i in 1 until 26) {
-                val x = strip.left + strip.width * i / 26
-                drawLine(line, Offset(x, strip.top), Offset(x, strip.bottom), b.width * 0.002f)
+            val line = Color.Black.copy(alpha = 0.55f)
+            for (i in 1 until 36) {
+                val x = strip.left + strip.width * i / 36
+                drawLine(line, Offset(x, strip.top), Offset(x, strip.bottom), b.width * 0.0018f)
             }
-            for (i in 1 until 4) {
-                val y = strip.top + strip.height * i / 4
-                drawLine(line, Offset(strip.left, y), Offset(strip.right, y), b.width * 0.002f)
+            for (i in 1 until 5) {
+                val y = strip.top + strip.height * i / 5
+                drawLine(line, Offset(strip.left, y), Offset(strip.right, y), b.width * 0.0018f)
             }
-            seam(b, 0.085f)
-            seam(b, 0.31f)
+            drawRect(Color.Black.copy(alpha = 0.5f), strip.topLeft, strip.size, style = Stroke(b.width * 0.003f))
+            // Tres estrías de lado a lado y la junta con la mitad de abajo.
+            for (y in listOf(0.256f, 0.281f, 0.306f)) seam(b, y)
+            seam(b, 0.335f, 0.007f, 0.993f)
+        },
+        back = { b ->
+            // El dorso se ve en espejo: se dibuja con las medidas tomadas mirándolo por detrás.
+            fun x(f: Float) = b.left + b.width * (1f - f)
+            fun y(f: Float) = b.top + b.height * f
+            fun at(fx: Float, fy: Float) = Offset(x(fx), y(fy))
+            fun box(l: Float, t: Float, r: Float, bt: Float) = Rect(x(r), y(t), x(l), y(bt))
+            // La tapa de detrás, más estrecha: a los lados quedan las guías, con las estrías.
+            for ((l, r) in listOf(0f to 0.072f, 0.94f to 1f)) {
+                val rail = box(l, 0.12f, r, 1f)
+                drawRect(Color.Black.copy(alpha = 0.30f), rail.topLeft, rail.size)
+                for (fy in listOf(0.26f, 0.285f, 0.31f)) drawLine(Shade, at(l, fy), at(r, fy), b.height * 0.008f)
+            }
+            for (f in listOf(0.072f, 0.94f)) drawLine(Shine, at(f, 0.12f), at(f, 1f), b.width * 0.004f)
+            drawLine(Shade, at(0f, 0.12f), at(1f, 0.12f), b.height * 0.008f)
+            // Rótulos grabados (sin letras) y la pegatina oscura con renglones.
+            drawLine(Shade, at(0.42f, 0.235f), at(0.58f, 0.235f), b.height * 0.05f)
+            drawLine(Shade, at(0.69f, 0.235f), at(0.90f, 0.235f), b.height * 0.022f)
+            val sticker = box(0.18f, 0.32f, 0.82f, 0.68f)
+            drawRect(Color(0xFF2A2E31), sticker.topLeft, sticker.size)
+            drawRect(Color.White.copy(alpha = 0.10f), sticker.topLeft, sticker.size, style = Stroke(b.width * 0.003f))
+            val ink = Color.White.copy(alpha = 0.55f)
+            drawLine(ink, at(0.39f, 0.38f), at(0.61f, 0.38f), b.height * 0.03f)
+            drawLine(ink, at(0.31f, 0.44f), at(0.69f, 0.44f), b.height * 0.026f)
+            drawLine(ink, at(0.29f, 0.465f), at(0.71f, 0.465f), b.height * 0.004f)
+            drawLine(ink, at(0.45f, 0.50f), at(0.55f, 0.50f), b.height * 0.018f)
+            for ((fy, end) in listOf(0.54f to 0.74f, 0.575f to 0.72f, 0.61f to 0.75f, 0.645f to 0.60f)) {
+                drawLine(Color.White.copy(alpha = 0.40f), at(0.26f, fy), at(end, fy), b.height * 0.014f)
+            }
+            for (f in listOf(0.13f, 0.87f)) screw(at(f, 0.50f), b.width * 0.018f)
         },
     ),
     "gamegear" to Cartridge(
