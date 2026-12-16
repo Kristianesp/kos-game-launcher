@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -1597,6 +1598,19 @@ fun standsUpright(def: SystemDef): Boolean = canTurn(def) && (MediaUpright[def.i
 
 fun hasMedia(def: SystemDef): Boolean = def.id in CARTRIDGES || def.id in DISCS
 
+/** Cartuchos alargados que se agrandan un poco para que ocupen más o menos lo mismo que los cuadrados. */
+private val GROWS = setOf("snes", "mastersystem", "megadrive", "sega32x", "tg16", "neogeo", "cps3", "naomi", "naomi2")
+
+/**
+ * Cuánto se agranda el soporte del juego sobre su hueco cuadrado: los cartuchos de [GROWS], según lo
+ * alargados que son, hasta igualar la superficie de uno casi cuadrado (como mucho un 25 %).
+ */
+internal fun mediaGrow(def: SystemDef, game: Game): Float {
+    if (game.media != null || def.id !in GROWS) return 1f
+    val aspect = cartridge(def, game)?.aspect ?: return 1f
+    return kotlin.math.sqrt(0.80f / min(aspect, 1f / aspect)).coerceIn(1f, 1.25f)
+}
+
 /** Giro del soporte elegido, en grados: se muestra de frente, y el canto asoma al mecerse. */
 internal const val TILT = 0f
 
@@ -1634,7 +1648,9 @@ internal fun MediaCover(
     // No se ladea ni coge grosor hasta que la selección se para: al pasar juegos deprisa no se prepara nada.
     var held by remember { mutableStateOf(false) }
     val density = LocalDensity.current
-    val px = with(density) { size.roundToPx() }
+    // Los cartuchos alargados se dibujan algo mayores que su hueco, centrados en él.
+    val drawn = size * mediaGrow(def, game)
+    val px = with(density) { drawn.roundToPx() }
     LaunchedEffect(tilt, game) {
         held = false
         if (tilt) {
@@ -1679,6 +1695,7 @@ internal fun MediaCover(
     }
     Box(
         Modifier
+            .size(size)
             .onGloballyPositioned { at[0] = it; if (chosen) spot?.at = it }
             .pointerInput(tilt) {
                 if (!tilt) return@pointerInput
@@ -1688,9 +1705,12 @@ internal fun MediaCover(
                 }
             }
             .graphicsLayer { alpha = if (launch) 0f else 1f },
+        contentAlignment = Alignment.Center,
     ) {
         // El reflejo del disco no gira con él, y se desplaza un poco al mecerse.
-        Solid(def, game, accent, size, loader, video, thick = lean != 0f && !disc, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean }, pitch = pitch, glow = { lean }, turn = yaw)
+        Box(Modifier.requiredSize(drawn)) {
+            Solid(def, game, accent, drawn, loader, video, thick = lean != 0f && !disc, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean }, pitch = pitch, glow = { lean }, turn = yaw)
+        }
     }
 }
 

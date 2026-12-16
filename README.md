@@ -92,7 +92,7 @@ The screenshots show the app with a personal collection; box art and console ima
   Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 and CPS-2 B-board cases, the CPS-3, Naomi and Atomiswave cartridges and a bartop
   cabinet for Arcade, with the game's ES-DE marquee image (or its title) on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS-3, Naomi) stand upright so the whole cover fits, and
   Master System carts carry the game name on their red strip. All games of a system share the same
-  size and shape. If your collection has a real
+  size and shape, and elongated carts are drawn a bit larger so every system looks about the same size. If your collection has a real
   picture of the medium (ES-DE `physicalmedia`), that one is shown instead. It is the fourth view on **Y**, or
   the default for every view in **Settings › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be

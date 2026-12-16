@@ -136,6 +136,7 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
         val tall = constraints.maxHeight.toFloat()
         val density = LocalDensity.current
         val side = min(tall * 0.66f, wide * 0.62f)
+        val grow = mediaGrow(def, game)
         val bar = with(density) { 44.dp.toPx() }
         val gap = with(density) { 12.dp.toPx() }
         // Por debajo de la boca de la ranura el cartucho ya no se ve: está dentro.
@@ -157,7 +158,9 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
                     Modifier.size(with(density) { side.toDp() }).graphicsLayer {
                         val go = move.value
                         val start = from?.let { Rect(it.topLeft - here[0], it.size) } ?: Rect(Offset(wide / 2, tall * 0.44f), side / 2)
-                        val scale = start.width / side + (1f - start.width / side) * go
+                        // Sale del tamaño con que se veía en la lista (los cartuchos alargados, algo mayores que su hueco).
+                        val first = start.width * grow / side
+                        val scale = first + (1f - first) * go
                         val top = tall * 0.44f - side / 2
                         scaleX = scale
                         scaleY = scale
