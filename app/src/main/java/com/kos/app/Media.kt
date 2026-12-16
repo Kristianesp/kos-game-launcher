@@ -934,6 +934,60 @@ private val CARTRIDGES = mapOf(
             }
         },
     ),
+    "switch" to Cartridge(
+        // Medidas del original: 21 × 31 mm y 3,3 de grueso. Etiqueta en un hueco rebajado: franja
+        // roja arriba con el emblema y el nombre del juego, la carátula en la parte blanca y una banda negra debajo.
+        deep = 0.106f, aspect = 0.68f, color = Color(0xFF2B2C30), label = Rect(0.07f, 0.28f, 0.946f, 0.77f), radius = 0.0f, crop = true,
+        title = Rect(0.29f, 0.10f, 0.93f, 0.266f),
+        outline = { b -> rounded(b, b.width * 0.085f) },
+        details = { b, _ ->
+            well(b.part(0.04f, 0.055f, 0.96f, 0.885f), b.width * 0.035f, depth = 0.22f)
+            // La ranura de arriba, a la derecha del centro.
+            val slot = b.part(0.36f, 0.026f, 0.70f, 0.052f)
+            drawRoundRect(Color.Black.copy(alpha = 0.40f), slot.topLeft, slot.size, CornerRadius(slot.height / 2))
+            drawLine(Shine, Offset(slot.left, slot.bottom), Offset(slot.right, slot.bottom), b.height * 0.004f)
+            // Franja roja de la etiqueta con el emblema de los dos mandos; el nombre del juego va al lado.
+            val red = b.part(0.07f, 0.084f, 0.946f, 0.282f)
+            drawRoundRect(Color(0xFFE60012), red.topLeft, red.size, CornerRadius(b.width * 0.012f))
+            val icon = b.part(0.15f, 0.135f, 0.255f, 0.232f)
+            val half = Size(icon.width * 0.46f, icon.height)
+            drawRoundRect(Color.White, icon.topLeft, half, CornerRadius(half.width * 0.6f), style = Stroke(icon.width * 0.09f))
+            drawRoundRect(Color.White, Offset(icon.right - half.width, icon.top), half, CornerRadius(half.width * 0.6f))
+            drawCircle(Color.White, icon.width * 0.07f, Offset(icon.left + half.width * 0.5f, icon.top + icon.height * 0.32f))
+            drawCircle(Color(0xFFE60012), icon.width * 0.07f, Offset(icon.right - half.width * 0.5f, icon.top + icon.height * 0.62f))
+            // La banda negra bajo la etiqueta.
+            val band = b.part(0.07f, 0.77f, 0.946f, 0.872f)
+            drawRect(Color(0xFF121214), band.topLeft, band.size)
+            arrow(b.part(0.505f, 0.915f, 0.555f, 0.955f))
+        },
+        back = { b ->
+            // El dorso se ve en espejo: se dibuja con las medidas tomadas mirándolo por detrás.
+            fun x(f: Float) = b.left + b.width * (1f - f)
+            fun y(f: Float) = b.top + b.height * f
+            // Número de serie (una raya, sin letras) y el emblema grabado, casi invisible.
+            drawLine(Color.White.copy(alpha = 0.35f), Offset(x(0.13f), y(0.37f)), Offset(x(0.55f), y(0.37f)), b.height * 0.022f)
+            drawCircle(Color.White.copy(alpha = 0.05f), b.width * 0.16f, Offset(x(0.72f), y(0.30f)), style = Stroke(b.width * 0.008f))
+            // Ventana de los contactos: cinco calles con su pastilla verde y las pistas de cobre, separadas por costillas.
+            val win = Rect(x(0.88f), y(0.44f), x(0.06f), y(0.93f))
+            drawRect(Color.Black.copy(alpha = 0.55f), win.topLeft, win.size)
+            val lanes = 5
+            val step = win.width / lanes
+            for (i in 0 until lanes) {
+                val l = win.left + step * i + step * 0.16f
+                val r = win.left + step * (i + 1) - step * 0.16f
+                drawRect(Color(0xFF8A5A2B), Offset(l, win.top + win.height * 0.14f), Size(r - l, win.height * 0.80f))
+                drawLine(Color(0xFFD9A35A), Offset(l + (r - l) * 0.3f, win.top + win.height * 0.2f), Offset(l + (r - l) * 0.3f, win.bottom - win.height * 0.08f), (r - l) * 0.12f)
+                drawLine(Color(0xFFD9A35A), Offset(l + (r - l) * 0.7f, win.top + win.height * 0.2f), Offset(l + (r - l) * 0.7f, win.bottom - win.height * 0.08f), (r - l) * 0.12f)
+                drawRect(Color(0xFF5FCF6E), Offset(l, win.top + win.height * 0.02f), Size(r - l, win.height * 0.17f))
+                drawRect(Color.White.copy(alpha = 0.25f), Offset(l, win.top + win.height * 0.02f), Size(r - l, win.height * 0.04f))
+            }
+            for (i in 0..lanes) {
+                val at = win.left + step * i
+                drawLine(lerp(Color(0xFF2B2C30), Color.Black, 0.2f), Offset(at, win.top), Offset(at, win.bottom), step * 0.30f)
+                drawLine(Shine, Offset(at - step * 0.15f, win.top), Offset(at - step * 0.15f, win.bottom), step * 0.05f)
+            }
+        },
+    ),
     "nds" to Cartridge(
         // Medidas del original: 33 × 35 mm y 3,8 de grueso. Etiqueta centrada en un
         // marco rebajado; cantos rectos y la esquina de abajo a la izquierda redonda. La muesca, solo detrás.
@@ -1334,7 +1388,7 @@ private val CARTRIDGES = mapOf(
             }
         },
     ),
-)
+).let { it + ("n3ds" to it.getValue("nds").dyed(Color(0xFFC6C8CB), Finish.Plain)) } // La 3DS: el mismo cartucho de DS, en gris claro.
 
 /** Los mismos cartuchos ya girados, según se van pidiendo. */
 private val TURNED = HashMap<String, Cartridge>()

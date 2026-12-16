@@ -88,7 +88,7 @@ The screenshots show the app with a personal collection; box art and console ima
   already have (ES-DE, `.media` folders) and downloads the missing ones.
 - **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
-  NES, SNES, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
+  NES, SNES, Nintendo 64, DS, 3DS, Switch, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
   Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 and CPS-2 B-board cases, the CPS-3, Naomi and Atomiswave cartridges and a bartop
   cabinet for Arcade, with the game's ES-DE marquee image (or its title) on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS-3, Naomi) stand upright so the whole cover fits, and
   Master System carts carry the game name on their red strip. All games of a system share the same
@@ -171,7 +171,7 @@ K'Os marks the files it writes and **never touches a configuration you made your
 
 | Maker | Systems |
 | --- | --- |
-| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, GameCube, Wii |
+| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, Nintendo 3DS, GameCube, Wii, Nintendo Switch |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
 | Sony | PlayStation, PlayStation 2, PSP |
 | Others | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS (mixed, or split into CPS-1, CPS-2 and CPS-3), PICO-8 |
@@ -190,6 +190,8 @@ emulator and, where it makes sense, alternatives: press **Y** on a system and ch
 | Super Nintendo | RetroArch · Snes9x | Snes9x 2010, bsnes |
 | Nintendo 64 | RetroArch · Mupen64Plus-Next | ParaLLEl N64, Mupen64Plus FZ |
 | Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app) |
+| Nintendo 3DS | Azahar | — |
+| Nintendo Switch | Eden | Eden Nightly |
 | GameCube / Wii | Dolphin | RetroArch · Dolphin |
 | Master System / Mega Drive | RetroArch · Genesis Plus GX | PicoDrive |
 | Game Gear | RetroArch · Genesis Plus GX | — |

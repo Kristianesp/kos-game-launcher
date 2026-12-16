@@ -26,6 +26,7 @@ private val LIBRETRO_NAMES = mapOf(
     "nes" to "Nintendo - Nintendo Entertainment System",
     "snes" to "Nintendo - Super Nintendo Entertainment System",
     "nds" to "Nintendo - Nintendo DS",
+    "n3ds" to "Nintendo - Nintendo 3DS",
     "n64" to "Nintendo - Nintendo 64",
     "psp" to "Sony - PlayStation Portable",
     "gc" to "Nintendo - GameCube",

@@ -91,6 +91,9 @@ private val PPSSPP_GOLD = Launch.App("PPSSPP Gold", "org.ppsspp.ppssppgold", "or
 private val FLYCAST = Launch.App("Flycast", "com.flycast.emulator", ".MainActivity")
 private val REDREAM = Launch.App("Redream", "io.recompiled.redream", ".MainActivity")
 private val MELONDS = Launch.App("melonDS", "me.magnum.melonds", ".ui.emulator.EmulatorActivity", "uri", "me.magnum.melonds.LAUNCH_ROM")
+private val AZAHAR = Launch.App("Azahar", "org.azahar_emu.azahar", "org.citra.citra_emu.activities.EmulationActivity")
+private val EDEN = Launch.App("Eden", "dev.eden.eden_emulator", "org.yuzu.yuzu_emu.activities.EmulationActivity")
+private val EDEN_NIGHTLY = Launch.App("Eden Nightly", "dev.eden.eden_emulator.nightly", "org.yuzu.yuzu_emu.activities.EmulationActivity")
 private val M64PLUS = Launch.App("M64Plus FZ", "org.mupen64plusae.v3.fzurita", "paulscode.android.mupen64plusae.SplashActivity")
 
 /** Paquetes de los emuladores independientes; el manifiesto debe declararlos en <queries>. */
@@ -108,8 +111,10 @@ val SYSTEMS = listOf(
     SystemDef("snes", "Super Nintendo", "SNES", 0xFF6F62B5, ra("snes9x"), cores("snes9x2010", "bsnes")),
     SystemDef("n64", "Nintendo 64", "N64", 0xFF2E8B57, ra("mupen64plus_next_gles3"), cores("parallel_n64") + M64PLUS),
     SystemDef("nds", "Nintendo DS", "NDS", 0xFF8C9199, ra("melondsds"), cores("melonds", "desmume") + MELONDS),
+    SystemDef("n3ds", "Nintendo 3DS", "3DS", 0xFFB9BCC2, AZAHAR),
     SystemDef("gc", "GameCube", "GC", 0xFF6A5ACD, DOLPHIN, cores("dolphin")),
     SystemDef("wii", "Wii", "Wii", 0xFF3AA0D8, DOLPHIN, cores("dolphin")),
+    SystemDef("switch", "Nintendo Switch", "NSW", 0xFFE60012, EDEN, listOf(EDEN_NIGHTLY)),
     SystemDef("mastersystem", "Master System", "SMS", 0xFFD0392B, ra("genesis_plus_gx"), cores("picodrive")),
     SystemDef("megadrive", "Mega Drive", "MD", 0xFF2A6FD6, ra("genesis_plus_gx"), cores("picodrive")),
     SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, ra("genesis_plus_gx")),
@@ -146,6 +151,16 @@ private val DISC_INDEX = setOf("cue", "gdi", "m3u")
 internal val IMAGES = setOf("png", "jpg", "jpeg", "webp")
 
 private val TAGS = Regex("""\s*[(\[][^)\]]*[)\]]""")
+
+/** Sistemas cuyos juegos traen aparte la actualización y los DLC, cada uno con su identificador. */
+private val SWITCH_SYSTEMS = setOf("switch")
+private val SWITCH_FORMATS = setOf("nsp", "xci", "nsz", "xcz")
+private val SWITCH_ID = Regex("""\[([0-9A-Fa-f]{16})]""")
+private val SWITCH_EXTRA = Regex("""[\[(](UPD|UPDATE|DLC)\b""", RegexOption.IGNORE_CASE)
+
+/** El juego base: su identificador acaba en 000 (las actualizaciones, en 800; los DLC, en otro número). */
+private fun isSwitchBase(f: File): Boolean =
+    SWITCH_ID.find(f.name)?.groupValues?.get(1)?.endsWith("000") ?: !SWITCH_EXTRA.containsMatchIn(f.name)
 
 /** Raíces de almacenamiento: memoria interna y tarjetas SD. */
 fun storageRoots(context: Context): List<File> =
@@ -185,17 +200,27 @@ fun scanLibrary(context: Context): List<GameSystem> {
             readGamelist(File(es, "gamelists/${def.id}/gamelist.xml"), names)
         }
 
+        val switch = def.id in SWITCH_SYSTEMS
         val games = folders.flatMap { folder ->
             val files = folder.listFiles { f -> f.isFile && !f.name.startsWith(".") }.orEmpty()
             val hasIndex = files.any { it.extension.lowercase() in DISC_INDEX }
-            files.filter { f ->
+            val loose = files.filter { f ->
                 val ext = f.extension.lowercase()
-                ext.isNotEmpty() && ext !in NOT_GAMES && !(hasIndex && ext in DISC_TRACKS)
+                ext.isNotEmpty() && ext !in NOT_GAMES && !(hasIndex && ext in DISC_TRACKS) && (!switch || isSwitchBase(f))
             }.map { f ->
                 val base = f.nameWithoutExtension
                 val title = names[f.name] ?: base.replace(TAGS, "").replace('_', ' ').trim().ifEmpty { base }
                 Game(f, title, covers[base], media[base], videos[base])
             }
+            // Switch: cada juego puede ir en su carpeta con la actualización y los DLC; se abre el juego base.
+            val nested = if (!switch) emptyList() else folder.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().mapNotNull { dir ->
+                val f = dir.listFiles { f -> f.isFile && f.extension.lowercase() in SWITCH_FORMATS && isSwitchBase(f) }
+                    .orEmpty().minByOrNull { it.name } ?: return@mapNotNull null
+                val base = f.nameWithoutExtension
+                val title = names[f.name] ?: dir.name.replace(TAGS, "").replace('_', ' ').trim().ifEmpty { dir.name }
+                Game(f, title, covers[base] ?: covers[dir.name], media[base] ?: media[dir.name], videos[base] ?: videos[dir.name])
+            }
+            loose + nested
         }.sortedBy { it.title.lowercase() }
 
         if (games.isEmpty()) null else GameSystem(def, games)

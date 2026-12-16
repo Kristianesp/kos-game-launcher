@@ -31,7 +31,7 @@ enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, v
 }
 
 /** Portátiles: no tienen mando aparte, así que su «mando» es la propia consola. */
-private val HANDHELDS = setOf("gb", "gbc", "gba", "nds", "gamegear", "psp", "ngpc", "pico8")
+private val HANDHELDS = setOf("gb", "gbc", "gba", "nds", "n3ds", "switch", "gamegear", "psp", "ngpc", "pico8")
 
 /** Placas de recreativa: comparten la palanca y los botones de «arcade». */
 private val BOARDS = setOf("cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
@@ -52,7 +52,8 @@ private const val RECALBOX_V9 = "https://gitlab.com/recalbox/recalbox-themes/-/r
 /** Sistemas que cada tema de Recalbox guarda con otro nombre de carpeta. */
 private val FOLDER_NAMES = mapOf(
     RECALBOX to mapOf("tg16" to "pcengine", "arcade" to "mame"),
-    RECALBOX_V9 to mapOf("tg16" to "pcengine", "cps" to "auto-arcade-capcom"),
+    RECALBOX_V9 to mapOf("tg16" to "pcengine", "cps" to "auto-arcade-capcom", "n3ds" to "3ds"),
+    BATOCERA to mapOf("n3ds" to "3ds"),
 )
 
 private const val MAX_BYTES = 3 * 1024 * 1024

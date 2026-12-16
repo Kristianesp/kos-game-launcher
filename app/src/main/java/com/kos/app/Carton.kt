@@ -81,8 +81,9 @@ private val CARTONS = mapOf(
     "nes" to carton(127f, 178f, 22f),
     // Super Nintendo y Nintendo 64: cartón apaisado.
     "snes" to carton(178f, 127f, 25f), "n64" to carton(178f, 127f, 30f),
-    "nds" to carton(137f, 125f, 15f),
+    "nds" to carton(137f, 125f, 15f), "n3ds" to carton(137f, 125f, 15f),
     "gc" to DVD_BOX, "wii" to DVD_BOX, "ps2" to DVD_BOX,
+    "switch" to carton(105f, 170f, 11f),
     // Estuches de plástico de Sega.
     "mastersystem" to carton(125f, 180f, 24f), "megadrive" to carton(130f, 180f, 28f),
     "gamegear" to carton(125f, 180f, 22f), "sega32x" to carton(130f, 180f, 25f),

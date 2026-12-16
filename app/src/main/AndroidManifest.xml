@@ -21,6 +21,9 @@
         <package android:name="com.flycast.emulator" />
         <package android:name="io.recompiled.redream" />
         <package android:name="me.magnum.melonds" />
+        <package android:name="org.azahar_emu.azahar" />
+        <package android:name="dev.eden.eden_emulator" />
+        <package android:name="dev.eden.eden_emulator.nightly" />
         <package android:name="org.mupen64plusae.v3.fzurita" />
         <!-- Apps con icono, para los sistemas propios (ports, apps…) y para elegir emulador a mano. -->
         <intent>
