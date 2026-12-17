@@ -18,9 +18,13 @@ android {
         versionName = "Beta 10"
 
         // ID de programa de ScreenScraper (devid y devpassword): vive fuera del repositorio, en
-        // screenscraper.properties (ignorado por git) o en la variable KOS_SCREENSCRAPER_PROPERTIES.
+        // screenscraper.properties (ignorado por git), en la variable KOS_SCREENSCRAPER_PROPERTIES o en
+        // ~/.kos-signing/screenscraper.properties.
         // Sin ella, cada usuario tendría que poner también la suya.
-        val ss = listOfNotNull(System.getenv("KOS_SCREENSCRAPER_PROPERTIES")?.let(::File), rootProject.file("screenscraper.properties"))
+        val ss = listOfNotNull(
+            System.getenv("KOS_SCREENSCRAPER_PROPERTIES")?.let(::File), rootProject.file("screenscraper.properties"),
+            File(System.getProperty("user.home"), ".kos-signing/screenscraper.properties"),
+        )
             .firstOrNull { it.isFile }
             ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
         fun quoted(key: String) = "\"" + (ss?.getProperty(key)?.trim().orEmpty()).replace("\\", "\\\\").replace("\"", "\\\"") + "\""

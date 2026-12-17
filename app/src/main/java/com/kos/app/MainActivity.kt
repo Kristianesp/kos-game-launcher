@@ -36,7 +36,7 @@ val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
     if (general) when (page) {
         // Los marcos son del juego: van en «Juego» y dejan sitio en «Aspecto» a los efectos visuales.
-        0 -> listOf(23, 2, 24, 3, 21, 30, 7)
+        0 -> listOf(23, 2, 24, 3, 21, 30, 33, 7)
         1 -> listOfNotNull(6, 15, 10, 4, 13.takeIf { Dual.available }, 31.takeIf { Dual.available }, 26.takeIf { Dual.available }, 32.takeIf { Dual.available })
         else -> listOf(27, 28, 5, 16, 9)
     }
@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity() {
         ui.legend = prefs.getBoolean("legend", true)
         Reflections = prefs.getBoolean("reflections", true)
         VisualEffects = prefs.getBoolean("vfx", true)
+        CartSounds.enabled = prefs.getBoolean("cart_sounds", true)
         ui.cardBack = prefs.getBoolean("card_back", true)
         skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
@@ -665,8 +666,8 @@ class MainActivity : ComponentActivity() {
             Screen.Games -> when (code) {
                 prev -> moveGame(system, -1)
                 next -> moveGame(system, 1)
-                KeyEvent.KEYCODE_BUTTON_L1 -> moveGame(system, -10)
-                KeyEvent.KEYCODE_BUTTON_R1 -> moveGame(system, 10)
+                KeyEvent.KEYCODE_BUTTON_L1 -> jumpGame(system, -1)
+                KeyEvent.KEYCODE_BUTTON_R1 -> jumpGame(system, 1)
                 in CONFIRM -> when {
                     !Dual.available -> if (repeat == 0) play(system, ui.games(system)[ui.indexOf(system)], other = false)
                     repeat == 0 -> armed = true
@@ -919,6 +920,10 @@ class MainActivity : ComponentActivity() {
             26 -> {
                 Dual.stageSize = (Dual.stageSize + delta + 3) % 3
                 prefs.edit().putInt("stage_size", Dual.stageSize).apply()
+            }
+            33 -> {
+                CartSounds.enabled = !CartSounds.enabled
+                prefs.edit().putBoolean("cart_sounds", CartSounds.enabled).apply()
             }
             31 -> {
                 Dual.stageCovers = step(Covers.entries, Dual.stageCovers, delta)
@@ -1306,6 +1311,30 @@ class MainActivity : ComponentActivity() {
 
     private fun moveGame(system: GameSystem, delta: Int) {
         ui.gameIndex[system.def.id] = (ui.indexOf(system) + delta).coerceIn(0, system.games.lastIndex)
+    }
+
+    /**
+     * L1/R1: en orden alfabético, al primer juego de la letra anterior o siguiente (los números y
+     * signos cuentan como uno); en los demás órdenes, diez juegos.
+     */
+    private fun jumpGame(system: GameSystem, direction: Int) {
+        if (ui.sort != Sort.Name) return moveGame(system, 10 * direction)
+        val games = ui.games(system)
+        if (games.isEmpty()) return
+        fun initial(i: Int) = games[i].title.trimStart().firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#'
+        val at = ui.indexOf(system)
+        val here = initial(at)
+        val target = if (direction > 0) {
+            (at + 1..games.lastIndex).firstOrNull { initial(it) != here } ?: games.lastIndex
+        } else {
+            // Primero al principio de la letra actual; si ya se está ahí, al de la anterior.
+            val start = (at downTo 0).takeWhile { initial(it) == here }.last()
+            if (start < at) start else {
+                val prev = start - 1
+                if (prev < 0) 0 else (prev downTo 0).takeWhile { initial(it) == initial(prev) }.last()
+            }
+        }
+        ui.gameIndex[system.def.id] = target
     }
 
     private companion object {

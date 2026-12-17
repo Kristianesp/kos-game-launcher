@@ -104,7 +104,7 @@ The screenshots show the app with a personal collection; box art and console ima
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Game › Showcase image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set in **Showcase size** (small, medium or large, which fills the screen), and **List size on the second screen** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
-- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
+- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Look › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 
   ![Cartridges redrawn from photos: Nintendo 64, DS, Mega Drive, 32X, Master System and the back of the Mega Drive](docs/cartuchos-fotos.png)
@@ -223,7 +223,7 @@ probably missing.
 | **B** | — | Back |
 | **X** | Rescan games | Show the video or cover full screen |
 | **Y** | Emulator, filter and framing for that system | Change view |
-| **L1 / R1** | Jump 3 | Jump 10 |
+| **L1 / R1** | Jump 3 | Previous / next letter (in A–Z; otherwise jump 10) |
 | **SELECT** | Music | Favourite |
 | **START** | General settings | General settings |
 | **R3** | Swap the two screens | Swap the two screens |
@@ -359,7 +359,8 @@ sspassword=...
 ```
 
 K'Os carries its own program ID (`devid` and `devpassword`), added at build time from a
-`screenscraper.properties` file outside git (or the `KOS_SCREENSCRAPER_PROPERTIES` variable). If you
+`screenscraper.properties` file outside git (the `KOS_SCREENSCRAPER_PROPERTIES` variable or
+`~/.kos-signing/screenscraper.properties`). If you
 build K'Os yourself without it, add your own `devid=` and `devpassword=` lines to the file on the
 device. **This repository contains no credentials.** Requests are made one at a time, and the app
 stops as soon as the service reports that the quota has been reached.

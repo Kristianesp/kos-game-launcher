@@ -1,7 +1,8 @@
 package com.kos.app
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -45,8 +46,21 @@ import kotlin.math.min
 private const val SPIN_MAX = 1080f
 private const val SPIN_UP = 900f
 
-/** Coge impulso hacia arriba antes de caer. */
-private val Plunge = CubicBezierEasing(0.5f, -0.3f, 0.9f, 0.6f)
+/**
+ * Caída a la ranura: coge impulso hacia arriba, baja deprisa, encuentra el tope de los contactos
+ * (avanza despacio) y encaja de golpe, con el chasquido.
+ */
+private val Plunge = keyframes<Float> {
+    durationMillis = 360
+    0f at 0
+    -0.04f at 70 using FastOutSlowInEasing
+    0.42f at 160 using LinearEasing
+    0.62f at 290 using LinearEasing
+    1f at 360
+}
+
+/** Desde que empieza a caer hasta que encaja: ahí suena el chasquido (el roce va antes). */
+private const val SEAT_SOUND_MILLIS = 210L
 
 /** Lo que tarda la pantalla en cerrarse en círculo al abrir un juego. */
 internal const val IRIS_MILLIS = 300L
@@ -98,7 +112,11 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
     val disc = spins(def)
     LaunchedEffect(launch) {
         if (!launch) {
-            if (iris.value < 1f) iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            // Se vuelve del juego: el cartucho sale de la ranura.
+            if (iris.value < 1f) {
+                CartSounds.play(CartSounds.Kind.Eject)
+                iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            }
             return@LaunchedEffect
         }
         veil.snapTo(0f); move.snapTo(0f); turn.snapTo(if (tilted && !disc) spot.yaw else 0f); pitch.snapTo(if (tilted) spot.pitch else 0f); slot.snapTo(0f); drop.snapTo(0f); iris.snapTo(1f)
@@ -112,7 +130,8 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
             launch { pitch.animateTo(0f, tween(520, easing = FastOutSlowInEasing)) }
             if (!disc) {
                 turn.animateTo(360f, tween(640, easing = FastOutSlowInEasing))
-                drop.animateTo(1f, tween(360, easing = Plunge))
+                launch { delay(SEAT_SOUND_MILLIS); CartSounds.play(CartSounds.Kind.Insert) }
+                drop.animateTo(1f, Plunge)
                 return@coroutineScope
             }
             val spin = launch {
@@ -126,7 +145,8 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
                 }
             }
             delay(1300)
-            drop.animateTo(1f, tween(360, easing = Plunge))
+            launch { delay(SEAT_SOUND_MILLIS); CartSounds.play(CartSounds.Kind.Insert) }
+            drop.animateTo(1f, Plunge)
             spin.cancel()
         }
         iris.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))

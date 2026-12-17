@@ -963,13 +963,14 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.VISUAL_EFFECTS.s to if (VisualEffects) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
         S.STAGE_COVERS.s to when (Dual.stageCovers) { Covers.Flat -> "2D"; Covers.Flow -> "3D"; Covers.Media -> S.COVERS_MEDIA.s },
         S.LIST_SIZE.s to when (Dual.listSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
+        S.CART_SOUNDS.s to if (CartSounds.enabled) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
     )
     val help = listOf(
         S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
         S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
         S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
         S.HELP_CARD_BACK, S.HELP_SYSTEM_LABEL, S.HELP_STAGE_SIZE, S.HELP_SHELF_NEW, S.HELP_SHELF_NEW_APPS, S.HELP_EMU_APP, S.HELP_VISUAL_EFFECTS,
-        S.HELP_STAGE_COVERS, S.HELP_LIST_SIZE,
+        S.HELP_STAGE_COVERS, S.HELP_LIST_SIZE, S.HELP_CART_SOUNDS,
     )
     val panel = Panel
     // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.

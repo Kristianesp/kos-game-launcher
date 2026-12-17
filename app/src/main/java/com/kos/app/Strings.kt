@@ -189,6 +189,15 @@ enum class S(private vararg val t: String) {
         "A  Scrivi     X  Cancella     Y  Spazio     START  OK     B  Annulla",
         "A  Escrever     X  Apagar     Y  Espaço     START  OK     B  Cancelar",
     ),
+    CART_SOUNDS("Cartridge sounds", "Sonido del cartucho", "Son de la cartouche", "Modul-Geräusche", "Suono della cartuccia", "Som do cartucho"),
+    HELP_CART_SOUNDS(
+        "Click when the cartridge or disc goes in on opening a game, and when it comes out on returning.",
+        "Chasquido al entrar el cartucho o disco al abrir un juego, y al salir al volver.",
+        "Clic quand la cartouche ou le disque entre à l'ouverture d'un jeu, et quand il sort au retour.",
+        "Klicken, wenn Modul oder Disc beim Starten eines Spiels einrastet und beim Zurückkehren herauskommt.",
+        "Scatto quando la cartuccia o il disco entra all'avvio di un gioco, e quando esce al ritorno.",
+        "Clique quando o cartucho ou disco entra ao abrir um jogo, e quando sai ao voltar.",
+    ),
     STAGE_COVERS("Showcase image", "Imagen del escaparate", "Image de la vitrine", "Bild in der Vitrine", "Immagine della vetrina", "Imagem da montra"),
     HELP_STAGE_COVERS(
         "What the showcase screen shows, apart from the list: flat cover, 3D box, or cartridge or disc.",
