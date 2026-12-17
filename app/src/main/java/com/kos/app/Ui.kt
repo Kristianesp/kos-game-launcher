@@ -19,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,6 +85,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.IntOffset
 import android.content.Context
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -688,41 +690,147 @@ private fun Carousel(
     }
 }
 
+/** Cuántos juegos (o apps) tiene un sistema, en singular si es uno. */
+internal fun countOf(system: GameSystem): String {
+    val apps = Shelves.of(system.def.id)?.apps == true
+    val n = system.games.size
+    return if (n == 1) (if (apps) S.APPS_ONE else S.GAMES_ONE).s else (if (apps) S.APPS_COUNT else S.GAMES_COUNT).s(n)
+}
+
 @Composable
 private fun SystemsScreen(ui: UiState) {
     val system = ui.current ?: return
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(44.dp))
-        // Franja reservada para la barra de estado: batería, hora, wifi y bluetooth.
+        // Franja de la barra de estado (hora a un lado, batería al otro): en medio, la cuenta de juegos,
+        // como texto discreto y espaciado, igual que la cabecera de la lista de juegos.
+        val count = countOf(system)
+        Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
+            BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
+        }
         Spacer(Modifier.height(18.dp))
-        // El nombre arriba, pegado a las tarjetas, y la cuenta de juegos abajo. El nombre es el logo del
-        // sistema cuando lo hay y la tarjeta no lo enseña ya; si no, el texto.
+        // El nombre arriba, pegado a las tarjetas. Es el logo del sistema cuando lo hay y la tarjeta
+        // no lo enseña ya; si no, el texto.
         val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo && !system.def.own }
         // Sin recuadro, el dibujo deja aire en su hueco: el nombre baja a buscarlo.
         val loose = ui.cards.dark && !ui.cardBack
-        Box(Modifier.height(56.dp).offset(y = if (loose) 9.dp else 3.dp), contentAlignment = Alignment.Center) {
+        // El carrusel encoge las tarjetas hacia su centro: el nombre se acerca lo mismo.
+        val closer = if (ui.systemsLayout == SystemsLayout.Carousel) 160.dp * (1f - SYSTEM_SCALES[ui.systemsSize.coerceIn(0, 2)]) else 0.dp
+        Box(Modifier.height(56.dp).offset(y = (if (loose) 9.dp else 3.dp) + closer), contentAlignment = Alignment.Center) {
             if (logo != null) SystemLogo(logo, system.def.name)
             else BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
         }
-        Carousel(
+        val k = SYSTEM_SCALES[ui.systemsSize.coerceIn(0, 2)]
+        // El logo grande sobresale de su franja: la cuadrícula empieza algo más abajo para no pisarlo.
+        if (ui.systemsLayout == SystemsLayout.Grid) SystemsGrid(ui, Modifier.fillMaxWidth().weight(1f).padding(top = 30.dp, bottom = 4.dp))
+        else Carousel(
             count = ui.systems.size,
             selected = ui.systemIndex,
             vertical = false,
-            spacing = 250.dp,
+            spacing = 250.dp * k,
             // El aura va detrás del centro del carrusel, antes de su recorte: nunca se corta.
-            modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(Color(system.def.color), 200.dp, key = ui.systemIndex)),
-        ) { index -> SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack, index == ui.systemIndex) }
-        val count = if (Shelves.of(system.def.id)?.apps == true) S.APPS_COUNT.s(system.games.size) else S.GAMES_COUNT.s(system.games.size)
-        // La cuenta va en una cápsula con el color del sistema.
-        BasicText(
-            count,
-            modifier = Modifier.offset(y = if (loose) (-16).dp else 0.dp)
-                .clip(RoundedCornerShape(50)).background(Color(system.def.color).copy(alpha = 0.22f))
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            style = text(18, color = Paper),
-        )
+            modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(Color(system.def.color), 200.dp * k, key = ui.systemIndex)),
+        ) { index ->
+            // Más pequeños: la misma tarjeta a escala, sin rehacer su dibujo.
+            Box(Modifier.graphicsLayer { scaleX = k; scaleY = k }) {
+                SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack, index == ui.systemIndex)
+            }
+        }
         Spacer(Modifier.height(34.dp))
         Hints(if (system.def.own) S.HINTS_SHELF.s else S.HINTS_SYSTEMS.s, visible = ui.legend, accent = Color(system.def.color))
+    }
+}
+
+/**
+ * Los sistemas en cuadrícula de baldosas, por columnas de arriba abajo, que se desplaza de lado hasta la
+ * columna elegida. Las filas dependen del tamaño elegido (de 2 a 4) y las baldosas llenan el alto.
+ * Solo se componen las columnas que se ven.
+ */
+@Composable
+private fun SystemsGrid(ui: UiState, modifier: Modifier) {
+    val rows = systemGridRows(ui.systemsSize)
+    val count = ui.systems.size
+    val columns = (count + rows - 1) / rows
+    // Sin recorte: la elegida crece y echa sombra; a los lados la pantalla ya corta lo que sobra.
+    BoxWithConstraints(modifier) {
+        val gap = 14.dp
+        // Sitio de sobra arriba y abajo para que la elegida crezca sin pisar el nombre ni la cuenta;
+        // sin mínimo, para que quepan siempre las filas elegidas.
+        val tile = ((maxHeight - gap * (rows + 1)) / (rows + 0.16f)).coerceAtMost(210.dp)
+        val pitch = tile + gap
+        val total = pitch * columns + gap
+        val top = (maxHeight - (pitch * rows + gap)) / 2
+        // La columna elegida queda centrada mientras se pueda; en los extremos la cuadrícula se apoya en el borde.
+        val chosen = ui.systemIndex / rows
+        val wanted = (gap + pitch * chosen + tile / 2 - maxWidth / 2).coerceIn(0.dp, (total - maxWidth).coerceAtLeast(0.dp))
+        val centered = if (total < maxWidth) (maxWidth - total) / 2 else 0.dp
+        // El desplazamiento solo se lee al colocar: deslizarse no recompone las baldosas en cada fotograma.
+        val scroll = animateDpAsState(wanted, spring(dampingRatio = 0.9f, stiffness = 900f), label = "grid")
+        val first by remember(pitch, gap) { derivedStateOf { ((scroll.value - gap) / pitch).toInt().coerceAtLeast(0) } }
+        val shown = (maxWidth / pitch).toInt() + 2
+        for (column in first..minOf(columns - 1, first + shown)) for (row in 0 until rows) {
+            val index = column * rows + row
+            if (index >= count) break
+            key(index) {
+                val x = centered + gap + pitch * column
+                val y = top + gap + pitch * row
+                Box(
+                    Modifier
+                        // La elegida, encima de sus vecinas: su marco y su sombra no quedan debajo.
+                        .zIndex(if (index == ui.systemIndex) 1f else 0f)
+                        .offset { IntOffset((x - scroll.value).roundToPx(), y.roundToPx()) }
+                        .size(tile),
+                ) {
+                    SystemTile(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.arts[artKey(CardStyle.Logo, ui.systems[index].def)], tile, index == ui.systemIndex)
+                }
+            }
+        }
+    }
+}
+
+/** Una baldosa: panel claro redondeado con el dibujo del sistema; la elegida crece un poco y se enmarca en su color. */
+@Composable
+private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?, logo: java.io.File?, size: Dp, chosen: Boolean) {
+    val color = Color(system.def.color)
+    val shape = RoundedCornerShape(size * 0.16f)
+    val grow by animateFloatAsState(if (chosen) 1.08f else 1f, spring(dampingRatio = 0.6f, stiffness = 600f), label = "tile")
+    val shine = vfxShine(chosen)
+    // El dibujo de las tarjetas elegido en Ajustes; si no lo hay, el logo; si tampoco, el nombre corto.
+    // Con tarjetas de texto, texto: el nombre corto sobre el color del sistema, como en el carrusel.
+    val picture = if (style == CardStyle.Text) null else art ?: logo
+    val pictureStyle = if (art != null) style else CardStyle.Logo
+    // La baldosa sigue al tema: antracita teñida del sistema en el oscuro, casi negra en OLED, blanca en el
+    // claro. Los logos, pensados para fondo claro, conservan una placa clara en todos (como en el carrusel).
+    val lightFace = skin == Theme.Light || (picture != null && !pictureStyle.dark)
+    val face = when {
+        picture == null -> Brush.linearGradient(listOf(lerp(color, Color.White, 0.18f), lerp(color, Color.Black, 0.48f)))
+        lightFace -> Brush.verticalGradient(listOf(Color(0xFFFBFBFA), Color(0xFFE6E7EA)))
+        skin == Theme.Oled -> Brush.verticalGradient(listOf(lerp(Color(0xFF111215), color, 0.08f), Color(0xFF050506)))
+        else -> Brush.verticalGradient(listOf(lerp(Color(0xFF3A3E49), color, 0.18f), lerp(Color(0xFF1E2027), color, 0.08f)))
+    }
+    val rim = when {
+        chosen -> color
+        lightFace -> Color.Black.copy(alpha = 0.10f)
+        else -> Color.White.copy(alpha = if (skin == Theme.Oled) 0.14f else 0.10f)
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { scaleX = grow; scaleY = grow }
+            .shadow(if (chosen) 18.dp else 6.dp, shape)
+            .clip(shape)
+            .background(face)
+            .border(if (chosen) 4.dp else 1.dp, rim, shape)
+            // El barrido de luz, sobre la baldosa ya medida: no la agranda.
+            .then(shine),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (picture != null) SystemArt(picture, system.def, pictureStyle, Modifier.padding(size * 0.12f).fillMaxSize())
+        else BasicText(
+            system.def.short,
+            style = text(10, FontWeight.Black, Color.White, TextAlign.Center)
+                .copy(fontSize = (size.value * if (system.def.short.length > 3) 0.22f else 0.30f).sp),
+            maxLines = 1,
+        )
     }
 }
 
@@ -924,6 +1032,9 @@ internal fun imageLoader(context: Context): ImageLoader =
         .build()
         .also { loader = it }
 
+/** Filas de ajustes que caben a la vez. */
+private const val SETTINGS_VISIBLE = 7
+
 /** Panel de ajustes: los dos primeros son del sistema seleccionado y el resto son generales. */
 @Composable
 private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
@@ -931,6 +1042,9 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     val context = LocalContext.current
     val active = def.active
     val ready = remember(active) { installed(context, active) }
+    val ssAccount = remember { screenScraperAccount(context) != null }
+    val worker = (context as? MainActivity)?.scrapeWorker
+    val scrapeStatus = worker?.takeIf { it.total > 0 }?.let { S.SCRAPE_RUNNING.s(it.done, it.total) }
     val rows = listOf(
         S.FILTER.s to (ui.filters[def.id] ?: Filter.None).label,
         S.FRAMING.s to (ui.frames[def.id] ?: Frame.Original).label,
@@ -964,6 +1078,15 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.STAGE_COVERS.s to when (Dual.stageCovers) { Covers.Flat -> "2D"; Covers.Flow -> "3D"; Covers.Media -> S.COVERS_MEDIA.s },
         S.LIST_SIZE.s to when (Dual.listSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
         S.CART_SOUNDS.s to if (CartSounds.enabled) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
+        // De la 34 a la 47, el scraper; la 48 y la 49, el menú de sistemas (van al final de la lista).
+        S.SCRAPE_ACCOUNT.s to if (ssAccount) S.SCRAPE_ACCOUNT_OK.s else S.SCRAPE_NO_ACCOUNT.s,
+        S.SCRAPE_WHEN.s to if (ScrapeSettings.auto) S.SCRAPE_WHEN_AUTO.s else S.SCRAPE_WHEN_MANUAL.s,
+        S.SCRAPE_REGION.s to ScrapeSettings.region.label.s,
+    ) + MediaKind.entries.map { kind -> kind.label.s to if (kind in ScrapeSettings.kinds) S.REFLECTION_ON.s else S.REFLECTION_OFF.s } + listOf(
+        S.SCRAPE_NOW.s to (scrapeStatus ?: S.SCRAPE_NOW_SYSTEM.s(def.name)),
+        S.SCRAPE_NOW_ALL.s to (scrapeStatus ?: S.SCRAPE_GO.s),
+        S.SYSTEMS_LAYOUT.s to if (ui.systemsLayout == SystemsLayout.Grid) S.LAYOUT_GRID.s else S.LAYOUT_CAROUSEL.s,
+        S.SYSTEMS_SIZE.s to when (ui.systemsSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
     )
     val help = listOf(
         S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
@@ -971,7 +1094,8 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
         S.HELP_CARD_BACK, S.HELP_SYSTEM_LABEL, S.HELP_STAGE_SIZE, S.HELP_SHELF_NEW, S.HELP_SHELF_NEW_APPS, S.HELP_EMU_APP, S.HELP_VISUAL_EFFECTS,
         S.HELP_STAGE_COVERS, S.HELP_LIST_SIZE, S.HELP_CART_SOUNDS,
-    )
+        S.HELP_SCRAPE_ACCOUNT, S.HELP_SCRAPE_WHEN, S.HELP_SCRAPE_REGION,
+    ) + MediaKind.entries.map { S.HELP_SCRAPE_KIND } + listOf(S.HELP_SCRAPE_NOW, S.HELP_SCRAPE_ALL, S.HELP_SYSTEMS_LAYOUT, S.HELP_SYSTEMS_SIZE)
     val panel = Panel
     // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.
     Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
@@ -987,7 +1111,7 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
                 BasicText("L1", style = text(10, FontWeight.Bold, Muted))
                 Spacer(Modifier.width(10.dp))
                 Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(4.dp)) {
-                    listOf(S.TAB_LOOK, S.TAB_PLAY, S.TAB_APP).forEachIndexed { page, name ->
+                    listOf(S.TAB_LOOK, S.TAB_PLAY, S.TAB_APP, S.TAB_SCRAPER).forEachIndexed { page, name ->
                         val on = page == ui.settingsPage
                         BasicText(
                             name.s.uppercase(),
@@ -1006,7 +1130,11 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
             Spacer(Modifier.height(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            for (index in settingsRows(ui.settingsGeneral, def, ui.settingsPage)) key(index) {
+            // Caben siete filas: con más, se ve la ventana de siete que lleva la elegida.
+            val all = settingsRows(ui.settingsGeneral, def, ui.settingsPage)
+            val at = all.indexOf(ui.settingsRow).coerceAtLeast(0)
+            val first = if (all.size <= SETTINGS_VISIBLE) 0 else (at - SETTINGS_VISIBLE / 2).coerceIn(0, all.size - SETTINGS_VISIBLE)
+            for (index in all.drop(first).take(SETTINGS_VISIBLE)) key(index) {
                 val (name, value) = rows[index]
                 val selected = index == ui.settingsRow
                 Row(
@@ -1130,7 +1258,9 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
         // Con cartucho que retocar, la leyenda dice que Y mantenida abre su cuadro.
         // Con cartucho que retocar, o una app a la que poner imagen, la leyenda dice qué abre Y mantenida.
         val held = if (game.app != null) S.APP_IMAGE.s else if (ui.cartGame() != null) S.TAB_CART.s else null
-        if (held == null) all else all.substringBefore("     SELECT") + "  ·  " + S.HOLD.s + " " + held + "     SELECT" + all.substringAfter("     SELECT")
+        // X mantenida busca el juego en ScreenScraper.
+        val withSearch = if (game.app != null) all else all.replaceFirst("     Y  ", "  ·  ${S.HOLD.s} ${S.SCRAPE_HOLD.s}     Y  ")
+        if (held == null) withSearch else withSearch.substringBefore("     SELECT") + "  ·  " + S.HOLD.s + " " + held + "     SELECT" + withSearch.substringAfter("     SELECT")
     }
     // En una colección, cada juego con el soporte y la caja de su propio sistema.
     fun mediaOf(g: Game) = (g.home ?: system.def).takeIf { ui.shown == Covers.Media }

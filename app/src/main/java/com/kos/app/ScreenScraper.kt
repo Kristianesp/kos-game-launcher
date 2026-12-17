@@ -79,36 +79,108 @@ fun screenScraperMedia(
     return if (save(image, ext)) ScrapeResult.Found else ScrapeResult.Missing
 }
 
-/** Ficha del juego en ScreenScraper, o el motivo de no tenerla. Usa la red: fuera del hilo de la interfaz. */
-fun screenScraperGame(account: ScreenScraperAccount, def: SystemDef, game: Game, crc: String?): Pair<ScrapeResult, JSONObject?> {
-    val system = SYSTEM_IDS[def.id] ?: return ScrapeResult.Missing to null
-    val query = Uri.parse("https://api.screenscraper.fr/api2/jeuInfos.php").buildUpon()
+/** Pregunta a la API [endpoint] con la cuenta y [params]; devuelve el objeto «response» o el motivo de no tenerlo. */
+private fun ssQuery(account: ScreenScraperAccount, endpoint: String, params: List<Pair<String, String>>): Pair<ScrapeResult, JSONObject?> {
+    val query = Uri.parse("https://api.screenscraper.fr/api2/$endpoint").buildUpon()
         .appendQueryParameter("devid", account.devId)
         .appendQueryParameter("devpassword", account.devPassword)
         .appendQueryParameter("softname", "KOsGameLauncher")
         .appendQueryParameter("output", "json")
         .appendQueryParameter("ssid", account.user)
         .appendQueryParameter("sspassword", account.password)
-        .appendQueryParameter("systemeid", system.toString())
-        .appendQueryParameter("romtype", "rom")
-        .apply { if (crc != null) appendQueryParameter("crc", crc) }
-        .appendQueryParameter("romnom", game.file.name)
-        .appendQueryParameter("romtaille", game.file.length().toString())
+        .apply { for ((k, v) in params) appendQueryParameter(k, v) }
         .build().toString()
-
     val (code, body) = runCatching { get(query) }.getOrElse { return ScrapeResult.Offline to null }
     return when (code) {
-        200 -> runCatching { JSONObject(String(body)) }.getOrNull()?.let { ScrapeResult.Found to it } ?: (ScrapeResult.Missing to null)
+        200 -> runCatching { JSONObject(String(body)).getJSONObject("response") }.getOrNull()?.let { ScrapeResult.Found to it } ?: (ScrapeResult.Missing to null)
         401, 403 -> ScrapeResult.Stop(S.SS_REJECTED.s) to null
         423, 426, 429, 430, 431 -> ScrapeResult.Stop(S.SS_QUOTA.s) to null
         else -> ScrapeResult.Missing to null
     }
 }
 
+/**
+ * Ficha del juego («jeu») en ScreenScraper, o el motivo de no tenerla: por [gameId] si se eligió a
+ * mano; si no, por su CRC32 si se sabe y por nombre y tamaño del archivo. Usa la red: fuera del hilo de la interfaz.
+ */
+fun screenScraperGame(account: ScreenScraperAccount, def: SystemDef, game: Game, crc: String?, gameId: String? = null): Pair<ScrapeResult, JSONObject?> {
+    val system = SYSTEM_IDS[def.id] ?: return ScrapeResult.Missing to null
+    val params = if (gameId != null) listOf("gameid" to gameId, "systemeid" to system.toString())
+    else listOfNotNull(
+        "systemeid" to system.toString(), "romtype" to "rom", crc?.let { "crc" to it },
+        "romnom" to game.file.name, "romtaille" to game.file.length().toString(),
+    )
+    val (result, response) = ssQuery(account, "jeuInfos.php", params)
+    val jeu = response?.optJSONObject("jeu")?.takeIf { it.optString("id").isNotEmpty() } ?: return (if (response != null) ScrapeResult.Missing else result) to null
+    return ScrapeResult.Found to jeu
+}
+
+/** Un juego de los resultados de buscar por título. */
+class SsGame(val id: String, val name: String, val detail: String)
+
+/** Busca por título en el sistema de [def]: hasta 30 juegos, o el motivo de no tenerlos. Usa la red. */
+fun screenScraperSearch(account: ScreenScraperAccount, def: SystemDef, text: String): Pair<ScrapeResult, List<SsGame>> {
+    val system = SYSTEM_IDS[def.id] ?: return ScrapeResult.Missing to emptyList()
+    val (result, response) = ssQuery(account, "jeuRecherche.php", listOf("systemeid" to system.toString(), "recherche" to text))
+    val list = response?.optJSONArray("jeux") ?: return result to emptyList()
+    val games = (0 until list.length()).mapNotNull { list.optJSONObject(it) }.mapNotNull { jeu ->
+        val id = jeu.optString("id").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        val name = regional(jeu.optJSONArray("noms")) ?: return@mapNotNull null
+        val year = regional(jeu.optJSONArray("dates"))?.take(4)
+        val publisher = jeu.optJSONObject("editeur")?.optString("text")?.takeIf { it.isNotEmpty() }
+        SsGame(id, name, listOfNotNull(year, publisher).joinToString("  ·  "))
+    }
+    return (if (games.isEmpty()) ScrapeResult.Missing else ScrapeResult.Found) to games
+}
+
+/** Texto de la región preferida de una lista [{region, text}]. */
+private fun regional(items: org.json.JSONArray?): String? {
+    if (items == null) return null
+    val all = (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+    return all.minByOrNull { regionRank(it.optString("region")) }?.optString("text")?.takeIf { it.isNotEmpty() }
+}
+
 /** Baja una imagen de ScreenScraper: sus bytes y su extensión (null si no es imagen), o null sin red. */
 fun screenScraperImage(url: String): Pair<ByteArray, String?>? {
     val (code, image) = runCatching { get(url) }.getOrElse { return null }
     return image to imageType(image).takeIf { code == 200 }
+}
+
+/**
+ * Baja [url] (imagen o vídeo) a [dir]/[base].<extensión real> por un .part, sin pasar de [maxBytes].
+ * Devuelve el archivo, null si no vale, o lanza IOException sin red. No pisa nada: [dir] no debe tenerlo ya.
+ */
+fun screenScraperFile(url: String, dir: File, base: String, maxBytes: Long): File? {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 10000
+    connection.readTimeout = 30000
+    try {
+        if (connection.responseCode != 200 || connection.contentLengthLong > maxBytes) return null
+        dir.mkdirs()
+        val part = File(dir, "$base.part")
+        var head = ByteArray(0)
+        var total = 0L
+        connection.inputStream.use { input ->
+            part.outputStream().use { out ->
+                val buffer = ByteArray(32 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    if (head.size < 16) head += buffer.copyOf(minOf(n, 16 - head.size))
+                    total += n
+                    if (total > maxBytes) break
+                    out.write(buffer, 0, n)
+                }
+            }
+        }
+        val ext = imageType(head + ByteArray(8)) ?: if (head.size >= 8 && String(head, 4, 4, Charsets.ISO_8859_1) == "ftyp") "mp4" else null
+        if (total !in 1..maxBytes || ext == null) { part.delete(); return null }
+        val target = File(dir, "$base.$ext")
+        if (target.exists() || !part.renameTo(target)) { part.delete(); return null }
+        return target
+    } finally {
+        connection.disconnect()
+    }
 }
 
 /** «png» o «jpg» según los primeros bytes, o null si no es una imagen. */
@@ -118,13 +190,19 @@ internal fun imageType(bytes: ByteArray): String? = when {
     else -> null
 }
 
-/** Dirección de la mejor imagen: el primer tipo de [types] que haya y, de ese tipo, la región preferida. */
-internal fun mediaUrl(json: JSONObject, types: List<String>): String? {
-    val medias = json.getJSONObject("response").getJSONObject("jeu").optJSONArray("medias") ?: return null
+/** Región preferida en ajustes primero; después el orden de siempre. */
+private fun regionRank(region: String): Int {
+    val order = (listOfNotNull(ScrapeSettings.region.ss) + REGION_ORDER).distinct()
+    return order.indexOf(region).let { if (it < 0) order.size else it }
+}
+
+/** Dirección del mejor medio de la ficha [jeu]: el primer tipo de [types] que haya y, de ese tipo, la región preferida. */
+internal fun mediaUrl(jeu: JSONObject, types: List<String>): String? {
+    val medias = jeu.optJSONArray("medias") ?: return null
     val all = (0 until medias.length()).map { medias.getJSONObject(it) }
     for (type in types) {
         val best = all.filter { it.optString("type") == type }
-            .minByOrNull { REGION_ORDER.indexOf(it.optString("region")).let { at -> if (at < 0) REGION_ORDER.size else at } }
+            .minByOrNull { regionRank(it.optString("region")) }
             ?.optString("url")?.takeIf { it.startsWith("https://") }
         if (best != null) return best
     }

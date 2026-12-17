@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 /** [def]: el sistema abierto; si usa cartucho se ofrece recortar su carátula y, si es apaisado, ponerlo de pie. */
 /** Los generales van en tres secciones ([page]), que se cambian con L1 y R1: aspecto, juego y K'Os. */
 /** El cartucho de un juego (17 a 20) va aparte, en su propio cuadro: se abre manteniendo Y en la lista de juegos. */
-const val SETTINGS_PAGES = 3
+const val SETTINGS_PAGES = 4
 val CART_ROWS = listOf(17, 18, 19, 22, 20)
 
 /** Segundos de espera que se pueden elegir para el vídeo de un juego. */
@@ -36,9 +36,11 @@ val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<Int> =
     if (general) when (page) {
         // Los marcos son del juego: van en «Juego» y dejan sitio en «Aspecto» a los efectos visuales.
-        0 -> listOf(23, 2, 24, 3, 21, 30, 33, 7)
+        0 -> listOf(23, 2, 48, 49, 24, 3, 21, 30, 33, 7)
         1 -> listOfNotNull(6, 15, 10, 4, 13.takeIf { Dual.available }, 31.takeIf { Dual.available }, 26.takeIf { Dual.available }, 32.takeIf { Dual.available })
-        else -> listOf(27, 28, 5, 16, 9)
+        2 -> listOf(27, 28, 5, 9)
+        // Scraper: cuenta, cuándo, región, un interruptor por recurso y los dos botones de buscar.
+        else -> listOf(34, 35, 36) + MediaKind.entries.map { 37 + it.ordinal } + listOf(46, 47)
     }
     else listOf(8, 29, 0, 1) + listOfNotNull(25.takeIf { def != null && hasMedia(def) }, 11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) }, 14.takeIf { Dual.available })
 
@@ -48,6 +50,13 @@ fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
 enum class Screen { Systems, Games, Music }
 
 enum class ViewMode { Row, Column, Cube, Media }
+
+/** Cómo se ven los sistemas: en carrusel o en cuadrícula de baldosas, como el menú de una consola. */
+enum class SystemsLayout { Carousel, Grid }
+
+/** Tamaño de los sistemas, de 0 (pequeño) a 2 (grande): escala del carrusel y filas de la cuadrícula. */
+val SYSTEM_SCALES = floatArrayOf(0.72f, 0.86f, 1f)
+fun systemGridRows(size: Int): Int = when (size) { 0 -> 4; 1 -> 3; else -> 2 }
 
 /** Cómo se enseña cada juego: su carátula plana, en perspectiva, o su cartucho o disco. */
 enum class Covers { Flat, Flow, Media }
@@ -91,6 +100,8 @@ class UiState {
     val filters = mutableStateMapOf<String, Filter>()
     val frames = mutableStateMapOf<String, Frame>()
     var cards by mutableStateOf(CardStyle.Logo)
+    var systemsLayout by mutableStateOf(SystemsLayout.Carousel)
+    var systemsSize by mutableStateOf(2)
     /** El recuadro tras el dibujo en las tarjetas de mandos y consolas. */
     var cardBack by mutableStateOf(true)
     var covers by mutableStateOf(Covers.Flat)
@@ -186,8 +197,15 @@ class MainActivity : ComponentActivity() {
 
     /** Juego que esperaba a que el usuario diera acceso a su carpeta. */
     private var pending: Pair<SystemDef, Game>? = null
+    /** Hay una búsqueda de un juego concreto en marcha. */
     private var scraping = false
-    private val labelWorker by lazy { LabelWorker(applicationContext) }
+    internal val scrapeWorker by lazy { ScrapeWorker(applicationContext) }
+
+    /** Juego del que se está buscando el título a mano. */
+    private var scrapeTarget: Pair<SystemDef, Game>? = null
+
+    /** X está pulsada en la lista de juegos: al soltar abre la vista; mantenida busca el juego. */
+    private var mediaArmed = false
 
     /** Núcleo y momento del último juego abierto en RetroArch, para avisar si se cierra al instante. */
     private var launchedCore: String? = null
@@ -261,12 +279,15 @@ class MainActivity : ComponentActivity() {
         ui.view = ViewMode.entries.getOrElse(prefs.getInt("view", 0)) { ViewMode.Row }
         ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", CardStyle.Logo.ordinal)) { CardStyle.Logo }
+        ui.systemsLayout = SystemsLayout.entries.getOrElse(prefs.getInt("systems_layout", 0)) { SystemsLayout.Carousel }
+        ui.systemsSize = prefs.getInt("systems_size", 2).coerceIn(0, 2)
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
         Reflections = prefs.getBoolean("reflections", true)
         VisualEffects = prefs.getBoolean("vfx", true)
         CartSounds.enabled = prefs.getBoolean("cart_sounds", true)
+        ScrapeSettings.load(prefs)
         ui.cardBack = prefs.getBoolean("card_back", true)
         skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
@@ -441,7 +462,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         covered(displayId)
-        labelWorker.stop()
+        scrapeWorker.stop()
         super.onPause()
     }
 
@@ -505,7 +526,7 @@ class MainActivity : ComponentActivity() {
             fetchArt()
             ui.loading = false
             refreshShelves(keep)
-            labelWorker.stop()
+            scrapeWorker.stop()
             val (labels, logos) = withContext(Dispatchers.IO) { CartLabels.read(applicationContext, found) }
             CartLabels.images.clear(); CartLabels.images.putAll(labels)
             CartLabels.logos.clear(); CartLabels.logos.putAll(logos)
@@ -514,11 +535,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Busca las etiquetas reales que faltan, con K'Os delante: primero las del sistema que se ve, desde
-     * el juego elegido hacia fuera, y luego las demás. Se para sola al terminar o al tapar K'Os.
+     * Busca lo que falta (etiquetas, carátulas…), con K'Os delante: primero el sistema que se ve, desde
+     * el juego elegido hacia fuera, y luego los demás. Se para sola al terminar o al tapar K'Os.
      */
     private fun findLabels(force: Boolean) {
-        if (Session.inGame || ui.library.isEmpty() || scraping || !labelWorker.due(force)) return
+        if (Session.inGame || ui.library.isEmpty() || scraping || !scrapeWorker.due(force)) return
+        scrapeWorker.start(lifecycleScope, scrapeOrder(all = true), manual = false, finished = ::scraped)
+    }
+
+    /** Juegos por buscar: el sistema que se ve, desde el elegido hacia fuera; con [all], después el resto. */
+    private fun scrapeOrder(all: Boolean): List<Pair<SystemDef, Game>> {
         val order = LinkedHashMap<String, Pair<SystemDef, Game>>()
         ui.current?.let { system ->
             val games = ui.games(system)
@@ -526,10 +552,104 @@ class MainActivity : ComponentActivity() {
             val near = games.indices.sortedBy { kotlin.math.abs(it - at) }
             for (i in near) games[i].let { game -> (game.home ?: system.def).let { def -> order.putIfAbsent(CartLabels.key(def.id, game), def to game) } }
         }
-        for (system in ui.library) for (game in system.games) order.putIfAbsent(CartLabels.key(system.def.id, game), system.def to game)
-        labelWorker.start(lifecycleScope, order.values.filter { it.second.app == null }, force) { found ->
-            if (found > 0) ui.message = S.LABELS_FOUND.s(found)
+        if (all) for (system in ui.library) for (game in system.games) order.putIfAbsent(CartLabels.key(system.def.id, game), system.def to game)
+        return order.values.filter { it.second.app == null }
+    }
+
+    /** Fin de una búsqueda: aviso y, si llegó algo que lee la biblioteca, se vuelve a leer sin perder el juego elegido. */
+    private fun scraped(found: Int, library: Boolean) {
+        if (found > 0) ui.message = S.SCRAPE_FOUND.s(found)
+        if (library) reloadLibrary()
+    }
+
+    private fun reloadLibrary() {
+        val system = ui.current ?: return
+        val selected = ui.games(system).getOrNull(ui.indexOf(system))?.let { ui.key(system, it) }
+        lifecycleScope.launch {
+            ui.library = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+            assemble()
+            ui.systems.firstOrNull { it.def.id == system.def.id }?.let { fresh ->
+                if (selected != null) ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
+            }
         }
+    }
+
+    /** Busca a mano el juego elegido; si ScreenScraper no lo reconoce, se escribe el título. */
+    private fun scrapeGame(system: GameSystem, game: Game) {
+        if (scraping || game.app != null) return
+        val def = game.home ?: system.def
+        if (screenScraperAccount(applicationContext) == null) { ui.message = S.SCRAPE_NO_ACCOUNT.s; return }
+        scraping = true
+        scrapeWorker.stop()
+        ui.message = S.SCRAPE_ONE.s(game.title)
+        lifecycleScope.launch {
+            val result = runCatching { scrapeWorker.one(def, game, null) }
+            scraping = false
+            result.fold(
+                onSuccess = { found ->
+                    if (found == null) {
+                        ui.message = null
+                        scrapeTarget = def to game
+                        ui.picker = Picker(Pick.ScrapeTitle, def.id, S.SCRAPE_TYPE_TITLE.s, emptyList(), emptySet(), game.title)
+                    } else {
+                        ui.message = if (found.first > 0) S.SCRAPE_ONE_DONE.s(game.title, found.first) else S.SCRAPE_ONE_NONE.s(game.title)
+                        if (found.second) reloadLibrary()
+                    }
+                },
+                onFailure = { ui.message = S.SCRAPE_OFFLINE.s },
+            )
+        }
+    }
+
+    /** Busca por el título escrito y enseña los resultados para elegir. */
+    private fun searchTitle(text: String) {
+        val (def, game) = scrapeTarget ?: return
+        if (text.isBlank()) return
+        scraping = true
+        ui.message = S.SCRAPE_ONE.s(text)
+        lifecycleScope.launch {
+            val (result, games) = withContext(Dispatchers.IO) { scrapeWorker.search(def, text) }
+            scraping = false
+            when {
+                result is ScrapeResult.Stop -> ui.message = result.reason
+                result is ScrapeResult.Offline -> ui.message = S.SCRAPE_OFFLINE.s
+                games.isEmpty() -> {
+                    ui.message = S.SCRAPE_NO_RESULTS.s(text)
+                    ui.picker = Picker(Pick.ScrapeTitle, def.id, S.SCRAPE_TYPE_TITLE.s, emptyList(), emptySet(), text)
+                }
+                else -> {
+                    ui.message = null
+                    ui.picker = Picker(Pick.ScrapeResult, def.id, S.SCRAPE_PICK.s(game.title), games.map { PickItem(it.id, it.name, it.detail) }, emptySet()).apply { inList = true }
+                }
+            }
+        }
+    }
+
+    /** Baja los recursos del juego elegido en la lista y recuerda la elección. */
+    private fun scrapePicked(id: String) {
+        val (def, game) = scrapeTarget ?: return
+        scrapeTarget = null
+        scraping = true
+        ui.message = S.SCRAPE_ONE.s(game.title)
+        lifecycleScope.launch {
+            val result = runCatching { scrapeWorker.one(def, game, id) }
+            scraping = false
+            val found = result.getOrNull()
+            ui.message = when {
+                result.isFailure -> S.SCRAPE_OFFLINE.s
+                found == null -> S.SCRAPE_ONE_NONE.s(game.title)
+                found.first > 0 -> S.SCRAPE_ONE_DONE.s(game.title, found.first)
+                else -> S.SCRAPE_ONE_NONE.s(game.title)
+            }
+            if (found?.second == true) reloadLibrary()
+        }
+    }
+
+    /** «Buscar ahora»: el sistema elegido o todos, con cualquier red y sin esperar a los fallos recientes. */
+    private fun scrapeNow(all: Boolean) {
+        if (scraping || ui.library.isEmpty()) return
+        if (screenScraperAccount(applicationContext) == null) ui.message = S.SCRAPE_NO_ACCOUNT.s
+        scrapeWorker.start(lifecycleScope, scrapeOrder(all), manual = true, finished = ::scraped)
     }
 
     private fun askAccess() {
@@ -555,6 +675,11 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_UP && code in CONFIRM && armed) {
             armed = false
             if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { play(it, ui.games(it)[ui.indexOf(it)], other = false) }
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_X && mediaArmed) {
+            mediaArmed = false
+            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { view(ui.games(it)[ui.indexOf(it)]) }
             return true
         }
         if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_Y && viewArmed) {
@@ -646,7 +771,7 @@ class MainActivity : ComponentActivity() {
 
         when (ui.screen) {
             Screen.Music -> Unit
-            Screen.Systems -> when (code) {
+            Screen.Systems -> if (ui.systemsLayout == SystemsLayout.Grid && moveInGrid(code)) Unit else when (code) {
                 prev -> moveSystem(-1)
                 next -> moveSystem(1)
                 KeyEvent.KEYCODE_BUTTON_L1 -> moveSystem(-3)
@@ -676,7 +801,14 @@ class MainActivity : ComponentActivity() {
                         play(system, ui.games(system)[ui.indexOf(system)], other = true)
                     }
                 }
-                KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) view(ui.games(system)[ui.indexOf(system)])
+                // X al soltarla abre la vista; mantenida busca el juego en ScreenScraper.
+                KeyEvent.KEYCODE_BUTTON_X -> when {
+                    repeat == 0 -> mediaArmed = true
+                    mediaArmed -> {
+                        mediaArmed = false
+                        scrapeGame(system, ui.games(system)[ui.indexOf(system)])
+                    }
+                }
                 // Con cartucho que retocar, Y cambia la vista al soltarla: mantenida abre el cuadro del cartucho.
                 // En un sistema de apps, Y mantenida elige la imagen propia de la app.
                 KeyEvent.KEYCODE_BUTTON_Y -> when {
@@ -900,7 +1032,6 @@ class MainActivity : ComponentActivity() {
         val def = system.def
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
-            16 -> scrape(system)
             27, 28 -> {
                 ui.settingsOpen = false
                 val apps = ui.settingsRow == 28
@@ -921,6 +1052,22 @@ class MainActivity : ComponentActivity() {
                 Dual.stageSize = (Dual.stageSize + delta + 3) % 3
                 prefs.edit().putInt("stage_size", Dual.stageSize).apply()
             }
+            35 -> {
+                ScrapeSettings.auto = !ScrapeSettings.auto
+                ScrapeSettings.save(prefs)
+                if (!ScrapeSettings.auto) scrapeWorker.stop()
+            }
+            36 -> {
+                ScrapeSettings.region = step(ScrapeRegion.entries, ScrapeSettings.region, delta)
+                ScrapeSettings.save(prefs)
+            }
+            in 37 until 37 + MediaKind.entries.size -> {
+                val kind = MediaKind.entries[ui.settingsRow - 37]
+                ScrapeSettings.kinds = if (kind in ScrapeSettings.kinds) ScrapeSettings.kinds - kind else ScrapeSettings.kinds + kind
+                ScrapeSettings.save(prefs)
+            }
+            46 -> scrapeNow(all = false)
+            47 -> scrapeNow(all = true)
             33 -> {
                 CartSounds.enabled = !CartSounds.enabled
                 prefs.edit().putBoolean("cart_sounds", CartSounds.enabled).apply()
@@ -932,6 +1079,14 @@ class MainActivity : ComponentActivity() {
             32 -> {
                 Dual.listSize = (Dual.listSize + delta + 3) % 3
                 prefs.edit().putInt("list_size", Dual.listSize).apply()
+            }
+            48 -> {
+                ui.systemsLayout = step(SystemsLayout.entries, ui.systemsLayout, delta)
+                prefs.edit().putInt("systems_layout", ui.systemsLayout.ordinal).apply()
+            }
+            49 -> {
+                ui.systemsSize = (ui.systemsSize + delta + 3) % 3
+                prefs.edit().putInt("systems_size", ui.systemsSize).apply()
             }
             15 -> {
                 // Apagados y, después, cada espera.
@@ -1091,35 +1246,6 @@ class MainActivity : ComponentActivity() {
             }
         }.getOrDefault(false)
         ui.viewer = game
-    }
-
-    private fun scrape(system: GameSystem) {
-        if (scraping) return
-        val missing = system.games.filter { it.cover == null }
-        when {
-            missing.isEmpty() -> { ui.message = S.NO_MISSING_COVERS.s(system.def.name); return }
-            !canScrape(system.def) -> { ui.message = S.NO_ONLINE_COVERS.s(system.def.name); return }
-        }
-        scraping = true
-        // Una sola búsqueda a la vez contra ScreenScraper: la de etiquetas espera a que acabe esta.
-        labelWorker.stop()
-        ui.message = S.SEARCHING_COVERS.s(0, missing.size)
-        lifecycleScope.launch {
-            val (found, stopped) = scrapeCovers(applicationContext, system.def, missing) { done ->
-                ui.message = S.SEARCHING_COVERS.s(done, missing.size)
-            }
-            if (found > 0) {
-                val selected = ui.key(system, ui.games(system)[ui.indexOf(system)])
-                ui.library = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
-                assemble()
-                ui.systems.firstOrNull { it.def.id == system.def.id }?.let { fresh ->
-                    ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
-                }
-            }
-            ui.message = S.COVERS_RESULT.s(found, missing.size - found) + (stopped?.let { ". $it" } ?: "")
-            scraping = false
-            findLabels(force = true)
-        }
     }
 
     /** La app elegida en la lista de juegos, si es un sistema de apps. */
@@ -1294,6 +1420,8 @@ class MainActivity : ComponentActivity() {
                 Shelves.save(prefs)
                 refreshShelves()
             }
+            Pick.ScrapeTitle -> searchTitle(name)
+            Pick.ScrapeResult -> picker.chosen.firstOrNull()?.let { scrapePicked(it) }
             Pick.Emulator -> {
                 val pkg = picker.chosen.firstOrNull() ?: return
                 val id = target ?: return
@@ -1307,6 +1435,27 @@ class MainActivity : ComponentActivity() {
 
     private fun moveSystem(delta: Int) {
         ui.systemIndex = (ui.systemIndex + delta).coerceIn(0, ui.systems.lastIndex)
+    }
+
+    /**
+     * En la cuadrícula los sistemas van por columnas, de arriba abajo: arriba y abajo se mueven dentro de la
+     * columna, los lados saltan de columna (a la última baldosa si la de al lado es más corta) y L1/R1, tres columnas.
+     */
+    private fun moveInGrid(code: Int): Boolean {
+        val rows = systemGridRows(ui.systemsSize)
+        val at = ui.systemIndex
+        val last = ui.systems.lastIndex
+        val to = when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> if (at % rows > 0) at - 1 else at
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (at % rows < rows - 1 && at < last) at + 1 else at
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (at - rows >= 0) at - rows else at
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (at / rows < last / rows) minOf(at + rows, last) else at
+            KeyEvent.KEYCODE_BUTTON_L1 -> (at - rows * 3).coerceAtLeast(at % rows)
+            KeyEvent.KEYCODE_BUTTON_R1 -> minOf(at + rows * 3, last)
+            else -> return false
+        }
+        ui.systemIndex = to
+        return true
     }
 
     private fun moveGame(system: GameSystem, delta: Int) {

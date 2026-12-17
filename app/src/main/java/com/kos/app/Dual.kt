@@ -453,7 +453,7 @@ fun Stage(ui: UiState) {
                     }
                     BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(8.dp))
-                    BasicText((if (Shelves.of(system.def.id)?.apps == true) S.APPS_COUNT else S.GAMES_COUNT).s(system.games.size), style = text(18, color = Muted, align = TextAlign.Center))
+                    BasicText(countOf(system), style = text(18, color = Muted, align = TextAlign.Center))
                     return@Column
                 }
                 val games = ui.games(system)

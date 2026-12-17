@@ -58,60 +58,6 @@ private val FORBIDDEN = Regex("""[&*/:`<>?\\|"]""")
 fun scrapedCoversDir(context: Context, systemId: String): File =
     File(context.getExternalFilesDir("covers"), systemId)
 
-fun canScrape(system: SystemDef): Boolean = system.id in LIBRETRO_NAMES || screenScraperCovers(system)
-
-/**
- * Descarga de libretro las carátulas de [games]. Prueba el nombre del archivo tal cual y,
- * si no existe, el título limpio con las regiones más comunes. Las que sigan faltando se piden
- * a ScreenScraper, de una en una, si hay una cuenta configurada. Devuelve cuántas ha encontrado
- * y, si ScreenScraper ha cortado, el motivo.
- */
-suspend fun scrapeCovers(context: Context, system: SystemDef, games: List<Game>, onProgress: (Int) -> Unit): Pair<Int, String?> {
-    val remote = LIBRETRO_NAMES[system.id]
-    val account = screenScraperAccount(context)?.takeIf { screenScraperCovers(system) }
-    val pending = java.util.concurrent.ConcurrentLinkedQueue<Game>()
-    val dir = scrapedCoversDir(context, system.id).apply { mkdirs() }
-    val done = AtomicInteger()
-    val found = AtomicInteger()
-    val limit = Semaphore(4)
-
-    coroutineScope {
-        games.map { game ->
-            async(Dispatchers.IO) {
-                limit.withPermit {
-                    val base = game.file.nameWithoutExtension
-                    val names = (listOf(base, game.title) + REGIONS.map { "${game.title} ($it)" }).distinct()
-                    val target = File(dir, "$base.png")
-                    when {
-                        remote != null && names.any { download(remote, it, target) } -> found.incrementAndGet()
-                        account != null -> pending += game
-                    }
-                }
-                if (account == null || game !in pending) {
-                    val count = done.incrementAndGet()
-                    withContext(Dispatchers.Main) { onProgress(count) }
-                }
-            }
-        }.awaitAll()
-    }
-    var stopped: String? = null
-    if (account != null) {
-        withContext(Dispatchers.IO) {
-            for (game in pending) {
-                val target = File(dir, "${game.file.nameWithoutExtension}.png")
-                when (val result = screenScraperCover(account, system, game, target)) {
-                    ScrapeResult.Found -> found.incrementAndGet()
-                    ScrapeResult.Missing, ScrapeResult.Offline -> Unit
-                    is ScrapeResult.Stop -> { stopped = result.reason; break }
-                }
-                val count = done.incrementAndGet()
-                withContext(Dispatchers.Main) { onProgress(count) }
-            }
-        }
-    }
-    return found.get() to stopped
-}
-
 /** Nombre del sistema en los repositorios de imágenes de libretro, si lo tiene. */
 internal fun libretroName(systemId: String): String? = LIBRETRO_NAMES[systemId]
 

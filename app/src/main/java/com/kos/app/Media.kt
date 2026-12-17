@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -85,6 +86,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,6 +115,12 @@ private class Cartridge(
     val details: DrawScope.(Rect, Color) -> Unit,
     /** Hueco donde va escrito el título del juego (la marquesina de la recreativa). */
     val title: Rect? = null,
+    /**
+     * Dónde va la pegatina real cuando en el original no está en [label] (la franja roja entera de
+     * Master System): con la etiqueta real bajada y nada elegido a mano, va ahí, tapando la franja
+     * dibujada, y el hueco grande queda apagado.
+     */
+    val realOnTitle: Rect? = null,
     /** La carátula llena la etiqueta, aunque se recorte. */
     val crop: Boolean = false,
     /** Hueco donde va grabado en el plástico el nombre de la consola. */
@@ -136,7 +145,7 @@ private class Cartridge(
     val liftDetails: Boolean = false,
 ) {
     /** El mismo cartucho con la carcasa de otro color. */
-    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, crop, mark, deep, raised, rise, back, bevel, finish, cut, liftDetails)
+    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, realOnTitle, crop, mark, deep, raised, rise, back, bevel, finish, cut, liftDetails)
 
     /** Radio mayor de los cantos redondeados. */
     val round: Float get() = bevel?.let { maxOf(it.left, it.top, it.right, it.bottom) } ?: 0f
@@ -1067,7 +1076,7 @@ private val CARTRIDGES = mapOf(
         // Medidas del original: unos 133 × 86 mm. Arriba, la franja roja cuadriculada con el título;
         // debajo, tres estrías de lado a lado y la mitad de abajo, algo más estrecha, con la etiqueta.
         aspect = 1.557f, color = Color(0xFF16181B), label = Rect(0.06f, 0.37f, 0.94f, 0.93f), radius = 0.012f,
-        title = Rect(0.07f, 0.03f, 0.93f, 0.205f), crop = true,
+        title = Rect(0.07f, 0.03f, 0.93f, 0.205f), crop = true, realOnTitle = Rect(0.022f, 0.017f, 0.978f, 0.218f),
         outline = { b ->
             plus(
                 rounded(b.part(0f, 0f, 1f, 0.34f), b.width * 0.008f, b.width * 0.008f, 0f),
@@ -1832,7 +1841,7 @@ internal fun Solid(
     // que están, el cartucho sigue plano.
     val baked = produceState(if (thick && cart != null) bakedAlready(cart, px) else null, cart, px, thick) {
         value = if (!thick || cart == null) null else bakedAlready(cart, px) ?: withContext(Dispatchers.Default) { baked(cart, px, density) }
-    }.value
+    }.value?.takeIf { thick && cart != null } // al cambiar de juego (o llegar su foto) el valor viejo dura un fotograma
     fun Modifier.image(img: ImageBitmap) = size(size).drawBehind { drawImage(img) }
     Box {
         if (thick && (cart == null || baked != null)) {
@@ -2073,9 +2082,55 @@ private val Plain = Color(0xFF555A63)
 /** El soporte del sistema es un disco suelto, que gira al abrir el juego; los demás encajan como un cartucho. */
 fun spins(def: SystemDef): Boolean = DISCS[def.id]?.shell == false
 
+/**
+ * La marca en relieve del plástico, como en el original: «Nintendo GAME BOY™» (Game Boy y Color) o
+ * «GAME BOY ADVANCE», del mismo plástico que el resto, solo con el canto de arriba con luz y la sombra
+ * que echa abajo. Ocupa el ancho del hueco, como en el cartucho de verdad. Va en la carcasa ya pintada.
+ */
+private fun DrawScope.engrave(measurer: androidx.compose.ui.text.TextMeasurer, advance: Boolean, r: Rect) {
+    fun layout(size: Float): androidx.compose.ui.text.TextLayoutResult {
+        val text = androidx.compose.ui.text.buildAnnotatedString {
+            val upright = androidx.compose.ui.text.SpanStyle(fontStyle = FontStyle.Normal, fontWeight = FontWeight.Bold)
+            if (advance) {
+                append("GAME BOY")
+                withStyle(upright.copy(fontSize = (size * 0.62f).toSp(), letterSpacing = (size * 0.16f).toSp())) { append("  ADVANCE") }
+            } else {
+                withStyle(upright.copy(fontSize = (size * 0.86f).toSp(), letterSpacing = (size * 0.015f).toSp())) { append("Nintendo ") }
+                append("GAME BOY")
+                withStyle(upright.copy(fontSize = (size * 0.30f).toSp())) { append("TM") }
+            }
+        }
+        val style = androidx.compose.ui.text.TextStyle(
+            fontSize = size.toSp(), fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = (-size * 0.03f).toSp(),
+        )
+        return measurer.measure(text, style, maxLines = 1, softWrap = false, density = this)
+    }
+    val first = layout(r.height * 0.6f)
+    val fit = minOf(r.width * 0.94f / first.size.width, r.height * 0.95f / first.size.height)
+    val text = layout(r.height * 0.6f * fit)
+    val at = Offset(r.center.x - text.size.width / 2f, r.center.y - text.size.height / 2f)
+    val d = text.size.height * 0.045f
+    val area = r.inflate(d * 4f)
+    // Luz en el canto de arriba de cada letra: la letra en claro menos la misma letra corrida abajo.
+    drawContext.canvas.saveLayer(area, Paint())
+    drawText(text, Color.White.copy(alpha = 0.55f), at)
+    drawText(text, Color.Black, at + Offset(d * 0.6f, d), blendMode = BlendMode.DstOut)
+    drawContext.canvas.restore()
+    // Sombra que echa abajo: la letra en oscuro corrida, menos la letra en su sitio.
+    drawContext.canvas.saveLayer(area, Paint())
+    drawText(text, Color.Black.copy(alpha = 0.38f), at + Offset(d * 0.6f, d))
+    drawText(text, Color.Black, at, blendMode = BlendMode.DstOut)
+    drawContext.canvas.restore()
+    // El perfil fino de cada letra, que en el plástico se ve aunque la luz no le dé.
+    drawText(text, Color.Black.copy(alpha = 0.20f), at, drawStyle = Stroke(d * 0.45f))
+}
+
 /** Carcasas ya pintadas, por cartucho, tamaño y color de acento: las últimas usadas. Solo se tocan al componer. */
-private val FACES = object : LinkedHashMap<Triple<Cartridge, Int, Int>, ImageBitmap>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Triple<Cartridge, Int, Int>, ImageBitmap>?) = size > 10
+private data class FaceKey(val cart: Cartridge, val px: Int, val accent: Int, val plain: Boolean)
+
+/** [FaceKey.plain]: sin el hueco de la etiqueta, plástico liso (Master System con la etiqueta real arriba). */
+private val FACES = object : LinkedHashMap<FaceKey, ImageBitmap>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FaceKey, ImageBitmap>?) = size > 12
 }
 
 /** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
@@ -2092,6 +2147,11 @@ internal fun mediaHeight(def: SystemDef, game: Game): Float {
 @Composable
 internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float = { 0f }) {
     val real = game.media
+    // Foto de un cartucho de Game Boy: el vídeo va en su ventana, como en el dibujado, y no tapa el cartucho.
+    if (real != null && def.id in PHOTO_WINDOW) return PhotoCart(real, game, size, loader, video, cropsMedia(def)) {
+        // Foto que no sirve (no carga o no es un cartucho): el cartucho dibujado, con el vídeo en su ventana.
+        MediaBody(def, game.copy(media = null), accent, size, loader, video, spin)
+    }
     if (real != null) {
         // La imagen real del soporte no tiene hueco para el vídeo: le cede el sitio.
         Swap(video, size) {
@@ -2110,8 +2170,12 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
     // cada juego que entra en pantalla solo la copia, en vez de volver a dibujar plástico, relieves y purpurina.
     val density = LocalDensity.current
     val px = with(density) { size.roundToPx() }
-    val face = remember(cart, px, accent) {
-        FACES.getOrPut(Triple(cart, px, accent.toArgb())) {
+    // Master System: la etiqueta real (una tira) va en la franja de arriba, y abajo queda el plástico liso, como el original.
+    val chosenLabel = labelOf(def, game)
+    val realTop = cart.realOnTitle != null && chosenLabel != null && chosenLabel == CartLabels.images[CartLabels.key((game.home ?: def).id, game)]
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val face = remember(cart, px, accent, realTop) {
+        FACES.getOrPut(FaceKey(cart, px, accent.toArgb(), realTop)) {
             ImageBitmap(px, px).also { img ->
                 CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
                     val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())
@@ -2119,15 +2183,17 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
                     plastic(path, cart.color, b)
                     finish(cart, path, b)
                     clipPath(path) { cart.details(this, b, accent) }
-                    well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f, cut = if (cart.cut > 0f) b.width * (cart.cut + 0.005f) else 0f)
+                    if (!realTop) well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f, cut = if (cart.cut > 0f) b.width * (cart.cut + 0.005f) else 0f)
+                    cart.mark?.let { engrave(measurer, def.id == "gba", b.part(it)) }
                 }
             }
         }
     }
     Box(Modifier.size(size)) {
         Canvas(Modifier.fillMaxSize()) { drawImage(face) }
-        Art(
-            game, accent, loader, crop = cropsMedia(def), video = video, cover = labelOf(def, game),
+        // Con el plástico liso no hay ventana: solo aparece para el vídeo.
+        if (!realTop || video != null) Art(
+            game, accent, loader, crop = cropsMedia(def) || realTop, video = video, cover = if (realTop) null else chosenLabel, blank = realTop,
             modifier = Modifier
                 .offset(left + w * cart.label.left, top + h * cart.label.top)
                 .size(w * cart.label.width, h * cart.label.height)
@@ -2139,18 +2205,6 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
                     } else RoundedCornerShape(w * cart.radius),
                 ),
         )
-        cart.mark?.let { m ->
-            val line = (h * m.height).value
-            Box(Modifier.offset(left + w * m.left, top + h * m.top).size(w * m.width, h * m.height), contentAlignment = Alignment.Center) {
-                BasicText(
-                    def.name.uppercase(), maxLines = 1, softWrap = false,
-                    style = text(10, FontWeight.Black, Color.Black.copy(alpha = 0.42f), TextAlign.Center).copy(
-                        fontSize = (line * 0.74f).sp, letterSpacing = (line * 0.02f).sp, fontStyle = FontStyle.Italic,
-                        shadow = Shadow(Color.White.copy(alpha = 0.22f), Offset(0f, 1.5f), 0f),
-                    ),
-                )
-            }
-        }
         cart.title?.let { t ->
             val line = (h * t.height).value
             // La imagen de marquesina de ES-DE, si la hay; si no, el nombre del juego.
@@ -2158,11 +2212,13 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
             val marquee by produceState(knownMarquee(game)?.orElse(null), game.file.path) {
                 if (knownMarquee(game) == null) value = withContext(Dispatchers.IO) { marqueeOf(context, def, game) }
             }
-            Box(Modifier.offset(left + w * t.left, top + h * t.top).size(w * t.width, h * t.height), contentAlignment = Alignment.Center) {
-                // Sin marquesina de ES-DE, el logo que haya bajado K'Os.
-                val image = marquee ?: CartLabels.logos[CartLabels.key((game.home ?: def).id, game)]
+            // La etiqueta real ocupa la franja entera; la marquesina o el título, su hueco.
+            val r = cart.realOnTitle?.takeIf { realTop } ?: t
+            Box(Modifier.offset(left + w * r.left, top + h * r.top).size(w * r.width, h * r.height), contentAlignment = Alignment.Center) {
+                // La etiqueta real, si va aquí; si no, la marquesina de ES-DE o el logo que haya bajado K'Os.
+                val image = if (realTop) chosenLabel else marquee ?: CartLabels.logos[CartLabels.key((game.home ?: def).id, game)]
                 if (image != null) AsyncImage(
-                    model = image, imageLoader = loader, contentDescription = game.title, contentScale = ContentScale.Fit,
+                    model = image, imageLoader = loader, contentDescription = game.title, contentScale = if (realTop) ContentScale.Crop else ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 ) else BasicText(
                     game.title.uppercase(), maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -2173,7 +2229,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
                 )
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        if (!realTop) Canvas(Modifier.fillMaxSize()) {
             // Brillo del papel de la etiqueta.
             val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())
             val label = b.part(cart.label)
@@ -2256,9 +2312,12 @@ private fun DiscCover(def: SystemDef, disc: Disc, game: Game, accent: Color, siz
  * que una caja vertical no se recorte en una etiqueta apaisada; en los discos llena el círculo.
  */
 @Composable
-private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, modifier: Modifier, video: Clip? = null, cover: java.io.File? = game.cover) {
-    Box(modifier.background(Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.35f), lerp(accent, Color.Black, 0.8f)))), contentAlignment = Alignment.Center) {
-        if (cover == null) {
+private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, modifier: Modifier, video: Clip? = null, cover: java.io.File? = game.cover, blank: Boolean = false) {
+    // [blank]: hueco apagado, como una pantalla sin encender; el vídeo sí sale.
+    val back = if (blank) Brush.verticalGradient(listOf(Color(0xFF1A1C20), Color(0xFF060708))) else Brush.verticalGradient(listOf(lerp(accent, Color.Black, 0.35f), lerp(accent, Color.Black, 0.8f)))
+    Box(modifier.background(back), contentAlignment = Alignment.Center) {
+        if (blank) Unit
+        else if (cover == null) {
             BasicText(
                 game.title, modifier = Modifier.padding(8.dp),
                 style = text(15, FontWeight.Bold, Color.White, TextAlign.Center), maxLines = 4, overflow = TextOverflow.Ellipsis,
@@ -2270,6 +2329,59 @@ private fun Art(game: Game, accent: Color, loader: ImageLoader, crop: Boolean, m
             val dark by animateFloatAsState(if (shown) 1f else 0f, tween(450), label = "behind")
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dark)))
             Video(video.file, video.quiet, if (crop) Fit.Fill else Fit.Auto) { shown = true }
+        }
+    }
+}
+
+/** Sistemas cuya foto de cartucho (la de ScreenScraper) tiene la etiqueta donde la del cartucho dibujado. */
+private val PHOTO_WINDOW = setOf("gb", "gbc")
+
+/**
+ * Los dos moldes de esas fotos, por su proporción (ancho / alto), con la pegatina medida sobre ellas
+ * (de 0 a 1 del ancho y el alto de la foto): el gris de Game Boy (600 × 678) y el transparente de
+ * Game Boy Color (600 × 701), que la lleva más abajo.
+ */
+private val PHOTO_MOLDS = listOf(
+    600f / 678f to Rect(0.145f, 0.300f, 0.858f, 0.857f),
+    600f / 701f to Rect(0.157f, 0.357f, 0.870f, 0.904f),
+)
+
+/**
+ * La foto del cartucho con el vídeo en el sitio de la etiqueta. La ventana se mide sobre la foto tal como
+ * queda en pantalla, así que crece y mengua con el cartucho. Si la foto no carga o no tiene la forma
+ * justa del cartucho (otra cosa, o con márgenes), queda [drawn]: el cartucho dibujado.
+ */
+@Composable
+private fun PhotoCart(real: java.io.File, game: Game, size: Dp, loader: ImageLoader, video: Clip?, crop: Boolean, drawn: @Composable () -> Unit) {
+    var natural by remember(real) { mutableStateOf<Size?>(null) }
+    var failed by remember(real) { mutableStateOf(false) }
+    val aspect = natural?.let { it.width / it.height }
+    // El molde más parecido; si ninguno se le parece (otra foto, o con márgenes), no es de los nuestros.
+    val mold = aspect?.takeIf { it.isFinite() }?.let { a -> PHOTO_MOLDS.minBy { abs(a / it.first - 1f) } }
+    val window = mold?.takeIf { abs(aspect / it.first - 1f) < 0.02f }?.second
+    if (failed || (aspect != null && window == null)) return drawn()
+    Box(Modifier.size(size)) {
+        AsyncImage(
+            model = real, imageLoader = loader, contentDescription = game.title, contentScale = ContentScale.Fit,
+            onSuccess = {
+                val s = it.painter.intrinsicSize
+                if (s.isSpecified && s.width > 0f && s.height > 0f) natural = s else failed = true
+            },
+            onError = { failed = true },
+            modifier = Modifier.size(size),
+        )
+        if (video != null && aspect != null && window != null) {
+            // Donde queda la foto dentro del cuadrado (encajada y centrada), y en ella la ventana.
+            val w = if (aspect >= 1f) size else size * aspect
+            val h = if (aspect >= 1f) size / aspect else size
+            val left = (size - w) / 2 + w * window.left
+            val top = (size - h) / 2 + h * window.top
+            var shown by remember(video) { mutableStateOf(false) }
+            val dark by animateFloatAsState(if (shown) 1f else 0f, tween(450), label = "window")
+            Box(
+                Modifier.offset(left, top).size(w * window.width, h * window.height)
+                    .clip(RoundedCornerShape(w * 0.02f)).background(Color.Black.copy(alpha = dark)),
+            ) { Video(video.file, video.quiet, if (crop) Fit.Fill else Fit.Auto) { shown = true } }
         }
     }
 }

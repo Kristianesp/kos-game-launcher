@@ -10,7 +10,7 @@ K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
-![Selector de sistemas](docs/sistemas-8.png)
+![Selector de sistemas](docs/sistemas-9.png)
 
 ## Capturas
 
@@ -24,13 +24,17 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 | Game Boy | Game Boy Advance |
 | --- | --- |
-| ![Cartuchos de Game Boy](docs/soporte-cartucho-3.png) | ![Cartuchos de Game Boy Advance](docs/soporte-gba-2.png) |
+| ![Cartuchos de Game Boy con sus etiquetas reales y la marca Nintendo GAME BOY en relieve](docs/soporte-cartucho-4.png) | ![Cartuchos de Game Boy Advance](docs/soporte-gba-2.png) |
 
 | Super Nintendo | Colores de carcasa |
 | --- | --- |
 | ![Cartucho de Super Nintendo con los cantos del frente redondeados](docs/soporte-snes.png) | ![Pokémon Cristal en su cartucho azul translúcido con purpurina](docs/cartucho-color-2.png) |
 
 ![Cajas de Super Nintendo con grosor en el carrusel 3D](docs/cajas-3d-2.png)
+
+| Menú de sistemas en cuadrícula | Master System con su etiqueta real |
+| --- | --- |
+| ![Sistemas en una cuadrícula de baldosas, con los colores del tema oscuro](docs/sistemas-cuadricula.png) | ![Cartucho de Master System: la etiqueta real en la franja de arriba y el plástico liso debajo](docs/soporte-mastersystem.png) |
 
 | Discos | Mega Drive |
 | --- | --- |
@@ -42,7 +46,7 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
-| ![Opciones del sistema](docs/ajustes-sistema-5.png) | ![Ajustes generales](docs/ajustes-9.png) |
+| ![Opciones del sistema](docs/ajustes-sistema-5.png) | ![Ajustes generales](docs/ajustes-10.png) |
 
 | Reproductor de música | Ecualizador |
 | --- | --- |
@@ -86,10 +90,11 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   favoritos o jugados recientemente.
 - **Carátulas en 2D o en 3D**: planas o en un carrusel en perspectiva con reflejo. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
 - **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, 3DS, Switch, Switch 2, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, las cajas de placa B de CPS-1 y CPS-2, los cartuchos de CPS-3, Naomi y Atomiswave y una bartop para Arcade, con la imagen de marquesina de ES-DE (o el título del juego) en la marquesina y su imagen en la pantalla. Los cartuchos apaisados (Mega Drive, 32X, CPS-3, Naomi) se muestran de pie para que quepa la carátula entera, y los de Master System llevan el nombre del juego en su franja roja. Todos los juegos de un sistema tienen el mismo tamaño y forma, y los cartuchos alargados se dibujan algo más grandes para que todos los sistemas se vean de un tamaño parecido. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa. Es la cuarta vista de **Y**, o la de siempre en todas las vistas desde **Ajustes › Carátulas**. Cada sistema de cartucho tiene además su opción (**Y** en la lista de sistemas) para llenar la etiqueta con la carátula, recortándola, o mostrarla entera, y los cartuchos apaisados se pueden poner de pie o tumbados como el original.
+- **Menú de sistemas en carrusel o en cuadrícula** (**Ajustes › Aspecto › Menú de sistemas**). La cuadrícula pone todos los sistemas en baldosas, como el menú de inicio de una consola, y se recorre con la cruceta (**L1 / R1** saltan tres columnas). Las baldosas siguen el tema: antracita teñida del color de cada sistema en el oscuro, casi negras en OLED y blancas en el claro. **Tamaño de los sistemas** encoge las tarjetas del carrusel o pone más filas en la cuadrícula (dos, tres o cuatro).
 - **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. **Ajustes › Juego › Imagen del escaparate** elige qué enseña el escaparate, aparte de la lista: cartucho o disco, caja en 3D o carátula plana; su tamaño se elige en **Tamaño en el escaparate** (pequeño, intermedio o grande, que llena la pantalla), y **Tamaño de la lista en la segunda pantalla** encoge los juegos cuando la lista va en la otra pantalla. Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Juego › Segunda pantalla**.
-- **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juego** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca. **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo.
+- **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juego** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca. **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo. En las fotos reales de los cartuchos de Game Boy y Game Boy Color, el vídeo va en la ventana de la etiqueta y crece o mengua con el cartucho.
 - **Animación al abrir un juego.** Todo lo demás se apaga, el cartucho da una vuelta en 3D y cae en la ranura que asoma abajo, con un tope al llegar a los contactos y un chasquido al encajar (y otro al sacarlo al volver; se apagan en **Ajustes › Aspecto › Sonido del cartucho**); el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra en círculo, tapando el arranque del emulador, y se abre igual al volver; con las carátulas o las cajas, sin cartucho que enseñar, el círculo se cierra solo, para que no se vea el salto.
-- **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi y Atomiswave están redibujados a partir de fotos de los reales, muchos con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
+- **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi y Atomiswave están redibujados a partir de fotos de los reales, muchos con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. Los de Game Boy y Game Boy Color llevan en relieve «Nintendo GAME BOY™» en el plástico, y el de Game Boy Advance «GAME BOY ADVANCE», como los originales. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
 
   ![Cartuchos redibujados a partir de fotos: Nintendo 64, DS, Mega Drive, 32X, Master System y el dorso de la Mega Drive](docs/cartuchos-fotos.png)
 
@@ -97,7 +102,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla (**Ajustes › Juego › Marcos**).
-- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Aspecto › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y debajo, cuántos juegos tiene.
+- **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Aspecto › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y cuántos juegos tiene, en la línea de arriba, entre la hora y la batería.
 
   ![Tarjetas de sistema sin recuadro de fondo](docs/tarjetas-sin-fondo.png)
 - **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
@@ -212,14 +217,16 @@ recuerda qué núcleo falta seguramente.
 | --- | --- | --- |
 | **A** | Abrir sistema | Jugar (mantenida, con dos pantallas: en la otra pantalla) |
 | **B** | — | Atrás |
-| **X** | Volver a buscar juegos | Ver el vídeo o la carátula a pantalla completa |
+| **X** | Volver a buscar juegos | Ver el vídeo o la carátula a pantalla completa (mantenida: buscar los recursos de ese juego) |
 | **Y** | Emulador, filtro y encuadre de ese sistema | Cambiar de vista |
 | **L1 / R1** | Saltar 3 | Letra anterior / siguiente (en A–Z; si no, saltar 10) |
 | **SELECT** | Música | Favorito |
 | **START** | Ajustes generales | Ajustes generales |
 | **R3** | Intercambiar las dos pantallas | Intercambiar las dos pantallas |
 
-Los ajustes ocupan toda la pantalla; los generales se reparten en tres secciones (*Aspecto*, *Juego* y *K'Os*) que se cambian con **L1 / R1**, y cada opción explica al pie para qué sirve.
+Con el menú de sistemas en cuadrícula, la cruceta recorre las baldosas en todas las direcciones.
+
+Los ajustes ocupan toda la pantalla; los generales se reparten en cuatro secciones (*Aspecto*, *Juego*, *K'Os* y *Scraper*) que se cambian con **L1 / R1**, y cada opción explica al pie para qué sirve.
 
 En el reproductor de música: **A** reproducir/pausa, **← →** anterior/siguiente, **X** aleatorio,
 **Y** volver a buscar, **START** ecualizador (**L1 / R1** preajuste, **← →** banda, **↑ ↓** ganancia).
@@ -335,15 +342,25 @@ de la máquina, así que no se instala encima de una versión oficial. Para usar
 
 ## Carátulas y ScreenScraper
 
-Desde **Ajustes › K'Os › Carátulas que faltan**, K'Os busca las del sistema seleccionado:
+**Ajustes › Scraper** baja los recursos de tus juegos de
+[ScreenScraper](https://www.screenscraper.fr) con tu propia cuenta:
 
-1. Primero en los repositorios de miniaturas de [libretro](https://github.com/libretro-thumbnails),
-   sin necesidad de cuenta.
-2. Después, para las que sigan faltando, en [ScreenScraper](https://www.screenscraper.fr), si has
-   configurado tu cuenta.
+![Ajustes del scraper](docs/ajustes-scraper.png)
 
-Para ScreenScraper, crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo
-con tu cuenta:
+- **Qué bajar**, con un interruptor para cada cosa: carátulas, cajas 3D, cartucho o disco,
+  etiquetas de cartucho, logos, capturas, pantallas de título, fondos y vídeos (estos ocupan mucho
+  y vienen apagados). Todo va a las carpetas de ES-DE (`ES-DE/downloaded_media/<sistema>/covers`,
+  `3dboxes`, `physicalmedia`, `marquees`…), así que ES-DE también lo ve. **Nunca se sustituye un
+  archivo que ya exista**: tus carátulas, cajas 3D y demás se quedan como están.
+- **Cuándo**: al abrir K'Os con wifi (empezando por el sistema que estás viendo), o solo con los
+  botones **Buscar ahora**, para el sistema en el que estás o para todos.
+- **Región preferida** de las imágenes cuando un juego tiene varias: automática (la de tu archivo),
+  Europa, EE. UU., Japón o España.
+- **Un juego concreto**: mantén **X** en la lista de juegos. Si no aparece, escribe su título con
+  el teclado de K'Os y elige el correcto entre los resultados.
+
+Crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo con tu
+cuenta:
 
 ```
 ssid=...
@@ -370,6 +387,7 @@ los juegos más cercanos al elegido. Se para al abrir un juego y no deja nada en
 - La etiqueta (`support-texture`) sale de ScreenScraper con tu cuenta. libretro no tiene escaneos de
   etiquetas: de allí salen las listas y los **logos** para la franja del título (Master System y
   otros) cuando ES-DE no tiene marquesina.
+- En **Master System** la etiqueta real es la tira de arriba, como en el original: va en la franja roja y la ventana grande queda apagada. Cualquier otra imagen elegida para el sistema o el juego vuelve a la ventana como siempre.
 - Las de **PICO-8** se recortan del propio `.p8.png`, sin red.
 - Todo se guarda en `Android/data/com.kos.app/files/cartlabels/` y `cartlogos/`. No se pisa nada
   tuyo: tus etiquetas propias, la imagen elegida para el sistema y todo lo de ES-DE (carátulas,

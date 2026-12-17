@@ -210,7 +210,7 @@ private fun tilesArt(color: Long): String {
 fun shelfRows(id: String): List<Int> = if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)
 
 /** Qué se escribe o elige en el [Picker]. */
-enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator }
+enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult }
 
 /** Fila del selector: [id] es la clave del juego o el paquete de la app. */
 data class PickItem(val id: String, val title: String, val detail: String)
@@ -234,8 +234,8 @@ class Picker(val mode: Pick, val target: String?, val title: String, val items: 
     var inList by mutableStateOf(false)
     var row by mutableStateOf(0)
     var chosen by mutableStateOf(chosen)
-    val listed: Boolean get() = mode != Pick.NewGames && mode != Pick.NewApps && mode != Pick.Rename
-    val single: Boolean get() = mode == Pick.Emulator
+    val listed: Boolean get() = mode != Pick.NewGames && mode != Pick.NewApps && mode != Pick.Rename && mode != Pick.ScrapeTitle
+    val single: Boolean get() = mode == Pick.Emulator || mode == Pick.ScrapeResult
 
     private var cachedText: String? = null
     private var cached: List<PickItem> = emptyList()
