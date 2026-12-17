@@ -37,7 +37,7 @@ fun settingsRows(general: Boolean, def: SystemDef? = null, page: Int = 0): List<
     if (general) when (page) {
         // Los marcos son del juego: van en «Juego» y dejan sitio en «Aspecto» a los efectos visuales.
         0 -> listOf(23, 2, 24, 3, 21, 30, 7)
-        1 -> listOfNotNull(6, 15, 10, 4, 13.takeIf { Dual.available }, 26.takeIf { Dual.available })
+        1 -> listOfNotNull(6, 15, 10, 4, 13.takeIf { Dual.available }, 31.takeIf { Dual.available }, 26.takeIf { Dual.available }, 32.takeIf { Dual.available })
         else -> listOf(27, 28, 5, 16, 9)
     }
     else listOf(8, 29, 0, 1) + listOfNotNull(25.takeIf { def != null && hasMedia(def) }, 11.takeIf { def != null && hasCartridge(def) }, 12.takeIf { def != null && canTurn(def) }, 14.takeIf { Dual.available })
@@ -187,6 +187,7 @@ class MainActivity : ComponentActivity() {
     /** Juego que esperaba a que el usuario diera acceso a su carpeta. */
     private var pending: Pair<SystemDef, Game>? = null
     private var scraping = false
+    private val labelWorker by lazy { LabelWorker(applicationContext) }
 
     /** Núcleo y momento del último juego abierto en RetroArch, para avisar si se cierra al instante. */
     private var launchedCore: String? = null
@@ -285,6 +286,8 @@ class MainActivity : ComponentActivity() {
         for ((key, value) in prefs.all) if (key.startsWith("shell_") && value is String) Customs[key.removePrefix("shell_")] = Custom.decode(value)
         Dual.mode = prefs.getInt("dual", 1)
         Dual.stageSize = prefs.getInt("stage_size", 2)
+        Dual.stageCovers = Covers.entries.getOrElse(prefs.getInt("stage_covers", Covers.Media.ordinal)) { Covers.Media }
+        Dual.listSize = prefs.getInt("list_size", 2)
         Dual.videos = prefs.getBoolean("videos", true)
         Dual.videoDelay = prefs.getInt("video_delay", 2)
         Dual.main = this
@@ -383,6 +386,7 @@ class MainActivity : ComponentActivity() {
         displaysChanged()
         returned(displayId)
         askGameKeys()
+        if (access && !ui.loading) findLabels(force = false)
     }
 
     /**
@@ -436,6 +440,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         covered(displayId)
+        labelWorker.stop()
         super.onPause()
     }
 
@@ -499,6 +504,30 @@ class MainActivity : ComponentActivity() {
             fetchArt()
             ui.loading = false
             refreshShelves(keep)
+            labelWorker.stop()
+            val (labels, logos) = withContext(Dispatchers.IO) { CartLabels.read(applicationContext, found) }
+            CartLabels.images.clear(); CartLabels.images.putAll(labels)
+            CartLabels.logos.clear(); CartLabels.logos.putAll(logos)
+            findLabels(force = true)
+        }
+    }
+
+    /**
+     * Busca las etiquetas reales que faltan, con K'Os delante: primero las del sistema que se ve, desde
+     * el juego elegido hacia fuera, y luego las demás. Se para sola al terminar o al tapar K'Os.
+     */
+    private fun findLabels(force: Boolean) {
+        if (Session.inGame || ui.library.isEmpty() || scraping || !labelWorker.due(force)) return
+        val order = LinkedHashMap<String, Pair<SystemDef, Game>>()
+        ui.current?.let { system ->
+            val games = ui.games(system)
+            val at = ui.indexOf(system)
+            val near = games.indices.sortedBy { kotlin.math.abs(it - at) }
+            for (i in near) games[i].let { game -> (game.home ?: system.def).let { def -> order.putIfAbsent(CartLabels.key(def.id, game), def to game) } }
+        }
+        for (system in ui.library) for (game in system.games) order.putIfAbsent(CartLabels.key(system.def.id, game), system.def to game)
+        labelWorker.start(lifecycleScope, order.values.filter { it.second.app == null }, force) { found ->
+            if (found > 0) ui.message = S.LABELS_FOUND.s(found)
         }
     }
 
@@ -731,7 +760,7 @@ class MainActivity : ComponentActivity() {
                 delay(250)
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
-            delay(if (ui.shown == Covers.Media || Dual.second != null) launchMillis(system.def, game) else IRIS_MILLIS + 30)
+            delay(if (ui.shown == Covers.Media || Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else IRIS_MILLIS + 30)
             val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
             Session.resume = false
             when (val result = launchGame(this@MainActivity, system.def, game)) {
@@ -891,6 +920,14 @@ class MainActivity : ComponentActivity() {
                 Dual.stageSize = (Dual.stageSize + delta + 3) % 3
                 prefs.edit().putInt("stage_size", Dual.stageSize).apply()
             }
+            31 -> {
+                Dual.stageCovers = step(Covers.entries, Dual.stageCovers, delta)
+                prefs.edit().putInt("stage_covers", Dual.stageCovers.ordinal).apply()
+            }
+            32 -> {
+                Dual.listSize = (Dual.listSize + delta + 3) % 3
+                prefs.edit().putInt("list_size", Dual.listSize).apply()
+            }
             15 -> {
                 // Apagados y, después, cada espera.
                 val options = listOf(-1) + VIDEO_DELAYS
@@ -936,7 +973,9 @@ class MainActivity : ComponentActivity() {
             }
             3 -> {
                 ui.covers = step(Covers.entries, ui.covers, delta)
-                prefs.edit().putInt("covers", ui.covers.ordinal).apply()
+                // La vista de cartucho (Y) taparía lo elegido aquí: al cambiarlo se vuelve a la fila, que lo enseña.
+                if (ui.view == ViewMode.Media) ui.view = ViewMode.Row
+                prefs.edit().putInt("covers", ui.covers.ordinal).putInt("view", ui.view.ordinal).apply()
             }
             4 -> {
                 ui.oled = !ui.oled
@@ -957,8 +996,7 @@ class MainActivity : ComponentActivity() {
             }
             25 -> {
                 val folders = labelFolders(applicationContext, def)
-                if (folders.isEmpty()) { ui.message = S.SYSTEM_LABEL_NONE.s(def.name); return }
-                val folder = step(listOf<String?>(null) + folders, Labels.chosen[def.id], delta)
+                val folder = step(listOf(null, COVERS_CHOICE) + folders, Labels.chosen[def.id], delta)
                 if (folder == null) Labels.chosen.remove(def.id) else Labels.chosen[def.id] = folder
                 prefs.edit().apply { if (folder == null) remove("label_${def.id}") else putString("label_${def.id}", folder) }.apply()
                 lifecycleScope.launch(Dispatchers.IO) { loadLabels(applicationContext, def) }
@@ -1058,6 +1096,8 @@ class MainActivity : ComponentActivity() {
             !canScrape(system.def) -> { ui.message = S.NO_ONLINE_COVERS.s(system.def.name); return }
         }
         scraping = true
+        // Una sola búsqueda a la vez contra ScreenScraper: la de etiquetas espera a que acabe esta.
+        labelWorker.stop()
         ui.message = S.SEARCHING_COVERS.s(0, missing.size)
         lifecycleScope.launch {
             val (found, stopped) = scrapeCovers(applicationContext, system.def, missing) { done ->
@@ -1073,6 +1113,7 @@ class MainActivity : ComponentActivity() {
             }
             ui.message = S.COVERS_RESULT.s(found, missing.size - found) + (stopped?.let { ". $it" } ?: "")
             scraping = false
+            findLabels(force = true)
         }
     }
 

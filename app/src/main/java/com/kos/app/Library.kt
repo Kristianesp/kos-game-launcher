@@ -94,6 +94,8 @@ private val MELONDS = Launch.App("melonDS", "me.magnum.melonds", ".ui.emulator.E
 private val AZAHAR = Launch.App("Azahar", "org.azahar_emu.azahar", "org.citra.citra_emu.activities.EmulationActivity")
 private val EDEN = Launch.App("Eden", "dev.eden.eden_emulator", "org.yuzu.yuzu_emu.activities.EmulationActivity")
 private val EDEN_NIGHTLY = Launch.App("Eden Nightly", "dev.eden.eden_emulator.nightly", "org.yuzu.yuzu_emu.activities.EmulationActivity")
+// nx2arm no deja abrir un juego desde fuera: se abre la app y el juego se elige allí.
+private val NX2 = Launch.App("nx2arm", "com.nx.arm", "")
 private val M64PLUS = Launch.App("M64Plus FZ", "org.mupen64plusae.v3.fzurita", "paulscode.android.mupen64plusae.SplashActivity")
 
 /** Paquetes de los emuladores independientes; el manifiesto debe declararlos en <queries>. */
@@ -115,6 +117,7 @@ val SYSTEMS = listOf(
     SystemDef("gc", "GameCube", "GC", 0xFF6A5ACD, DOLPHIN, cores("dolphin")),
     SystemDef("wii", "Wii", "Wii", 0xFF3AA0D8, DOLPHIN, cores("dolphin")),
     SystemDef("switch", "Nintendo Switch", "NSW", 0xFFE60012, EDEN, listOf(EDEN_NIGHTLY)),
+    SystemDef("switch2", "Nintendo Switch 2", "NS2", 0xFFD3161E, NX2),
     SystemDef("mastersystem", "Master System", "SMS", 0xFFD0392B, ra("genesis_plus_gx"), cores("picodrive")),
     SystemDef("megadrive", "Mega Drive", "MD", 0xFF2A6FD6, ra("genesis_plus_gx"), cores("picodrive")),
     SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, ra("genesis_plus_gx")),
@@ -153,7 +156,7 @@ internal val IMAGES = setOf("png", "jpg", "jpeg", "webp")
 private val TAGS = Regex("""\s*[(\[][^)\]]*[)\]]""")
 
 /** Sistemas cuyos juegos traen aparte la actualización y los DLC, cada uno con su identificador. */
-private val SWITCH_SYSTEMS = setOf("switch")
+private val SWITCH_SYSTEMS = setOf("switch", "switch2")
 private val SWITCH_FORMATS = setOf("nsp", "xci", "nsz", "xcz")
 private val SWITCH_ID = Regex("""\[([0-9A-Fa-f]{16})]""")
 private val SWITCH_EXTRA = Regex("""[\[(](UPD|UPDATE|DLC)\b""", RegexOption.IGNORE_CASE)
@@ -227,6 +230,9 @@ fun scanLibrary(context: Context): List<GameSystem> {
     }
 }
 
+/** Elección de etiqueta de un sistema que deja siempre la carátula, aunque haya etiqueta real bajada. */
+const val COVERS_CHOICE = ":covers"
+
 /** Carpeta, junto a las de ES-DE, donde K'Os guarda las etiquetas elegidas a mano; también se pueden dejar ahí. */
 const val LABELS_FOLDER = "labels"
 
@@ -244,14 +250,18 @@ private val LABEL_FOLDERS = linkedMapOf(
 fun labelImages(context: Context, def: SystemDef, game: Game): List<File> {
     val base = game.file.nameWithoutExtension
     val media = mediaDirs(context, def, game)
-    return LABEL_FOLDERS.keys.mapNotNull { folder ->
+    val found = LABEL_FOLDERS.keys.mapNotNull { folder ->
         media.firstNotNullOfOrNull { dir -> IMAGES.firstNotNullOfOrNull { ext -> File(dir, "$folder/$base.$ext").takeIf { it.isFile } } }
     }
+    // La etiqueta real bajada por K'Os va justo después de la propia.
+    val real = CartLabels.images[CartLabels.key((game.home ?: def).id, game)]?.takeIf { it.isFile } ?: return found
+    val own = found.takeWhile { it.parentFile?.name == LABELS_FOLDER }
+    return own + real + found.drop(own.size)
 }
 
 /** Imagen que llevan en la etiqueta todos los cartuchos de un sistema, si se ha elegido otra que la carátula. */
 object Labels {
-    /** Carpeta de ES-DE elegida por sistema; sin elección, la carátula. */
+    /** Carpeta de ES-DE elegida por sistema, o [COVERS_CHOICE]; sin elección, la etiqueta real o la carátula. */
     val chosen = mutableStateMapOf<String, String>()
 
     /** Imágenes de esa carpeta por sistema: nombre del juego sin extensión -> archivo. */
@@ -267,13 +277,17 @@ fun labelFolders(context: Context, def: SystemDef): List<String> {
     return LABEL_FOLDERS.keys.filter { folder -> folder != LABELS_FOLDER && media.any { File(it, folder).isDirectory } }
 }
 
-/** Nombre de la carpeta de imágenes [folder]; null es la carátula. */
-fun labelFolderName(folder: String?): String = LABEL_FOLDERS[folder]?.s ?: S.IMAGE_COVER.s
+/** Nombre de la carpeta de imágenes [folder]; null es la etiqueta real (o la carátula, si no hay). */
+fun labelFolderName(folder: String?): String = when (folder) {
+    null -> S.IMAGE_REAL_OR_COVER.s
+    COVERS_CHOICE -> S.IMAGE_COVER.s
+    else -> LABEL_FOLDERS[folder]?.s ?: S.IMAGE_COVER.s
+}
 
 /** Lee las imágenes de la carpeta elegida para el sistema y las deja en [Labels.images]. Mira el disco: fuera del hilo de la interfaz. */
 fun loadLabels(context: Context, def: SystemDef) {
     val folder = Labels.chosen[def.id]
-    if (folder == null) { Labels.images.remove(def.id); return }
+    if (folder == null || folder == COVERS_CHOICE) { Labels.images.remove(def.id); return }
     val found = HashMap<String, File>()
     for (dir in systemMedia(context, def).asReversed()) {
         File(dir, folder).listFiles { f -> f.extension.lowercase() in IMAGES }?.forEach { found[it.nameWithoutExtension] = it }
@@ -315,9 +329,11 @@ fun saveLabel(context: Context, def: SystemDef, game: Game, from: java.io.InputS
     return target
 }
 
-/** Nombre de la imagen de etiqueta [file] por su carpeta; null es la carátula. */
+/** Nombre de la imagen de etiqueta [file] por su carpeta; null es la de su sistema. */
 fun labelName(file: File?): String =
-    if (file == null) S.IMAGE_COVER.s else LABEL_FOLDERS[file.parentFile?.name]?.s ?: file.nameWithoutExtension
+    if (file == null) S.IMAGE_DEFAULT.s
+    else if (file.parentFile?.parentFile?.name == "cartlabels") S.IMAGE_REAL.s
+    else LABEL_FOLDERS[file.parentFile?.name]?.s ?: file.nameWithoutExtension
 
 /** Lee los nombres bonitos del gamelist.xml de ES-DE: nombre de archivo -> título. */
 private fun readGamelist(file: File, out: MutableMap<String, String>) {

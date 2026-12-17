@@ -84,6 +84,7 @@ private val CARTONS = mapOf(
     "nds" to carton(137f, 125f, 15f), "n3ds" to carton(137f, 125f, 15f),
     "gc" to DVD_BOX, "wii" to DVD_BOX, "ps2" to DVD_BOX,
     "switch" to carton(105f, 170f, 11f),
+    "switch2" to carton(105f, 170f, 11f),
     // Estuches de plástico de Sega.
     "mastersystem" to carton(125f, 180f, 24f), "megadrive" to carton(130f, 180f, 28f),
     "gamegear" to carton(125f, 180f, 22f), "sega32x" to carton(130f, 180f, 25f),

@@ -181,7 +181,7 @@ private fun Screens(ui: UiState) {
         } else {
             // Sin cartucho que entre aquí, la pantalla se cierra en círculo igual, para que el emulador no
             // aparezca de golpe; con escaparate, cuando el cartucho de la otra pantalla ya ha caído.
-            val wait = if (Dual.second != null && home != null && chosen != null) launchMillis(home, chosen) - IRIS_MILLIS else 0L
+            val wait = if (Dual.second != null && Dual.stageMedia && home != null && chosen != null) launchMillis(home, chosen) - IRIS_MILLIS else 0L
             Iris(ui.launching, wait.coerceAtLeast(0L))
         }
         if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
@@ -207,6 +207,7 @@ private val BACKDROPS = mapOf(
     "gc" to (Color(0xFF5A4FCF) to Color(0xFF9C88FF)),
     "wii" to (Color(0xFF3AA0D8) to Color(0xFF8BE9FD)),
     "switch" to (Color(0xFFE60012) to Color(0xFF00C3E3)),
+    "switch2" to (Color(0xFFD3161E) to Color(0xFF1B1B1F)),
     "mastersystem" to (Color(0xFFD0392B) to Color(0xFF2A6FD6)),
     "megadrive" to (Color(0xFF2A6FD6) to Color(0xFFD6384C)),
     "gamegear" to (Color(0xFF2E9E8F) to Color(0xFF3A76C4)),
@@ -960,12 +961,15 @@ private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         S.SHELF_NEW_APPS.s to S.CREATE.s,
         S.EMU_APP.s to (Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s),
         S.VISUAL_EFFECTS.s to if (VisualEffects) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
+        S.STAGE_COVERS.s to when (Dual.stageCovers) { Covers.Flat -> "2D"; Covers.Flow -> "3D"; Covers.Media -> S.COVERS_MEDIA.s },
+        S.LIST_SIZE.s to when (Dual.listSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
     )
     val help = listOf(
         S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
         S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
         S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
         S.HELP_CARD_BACK, S.HELP_SYSTEM_LABEL, S.HELP_STAGE_SIZE, S.HELP_SHELF_NEW, S.HELP_SHELF_NEW_APPS, S.HELP_EMU_APP, S.HELP_VISUAL_EFFECTS,
+        S.HELP_STAGE_COVERS, S.HELP_LIST_SIZE,
     )
     val panel = Panel
     // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.
@@ -1136,6 +1140,8 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val zoom by animateFloatAsState(if (ui.launching && media == null) 1.35f else 1f, tween(160), label = "launch")
     // Con escaparate en la otra pantalla, la animación de abrir es allí y aquí el cartucho se queda.
     val going = ui.launching && Dual.second == null
+    // En la segunda pantalla la lista tiene su propio tamaño.
+    val k = Dual.listScale
 
     if (ui.view == ViewMode.Column) {
         Column(Modifier.fillMaxSize()) {
@@ -1143,11 +1149,11 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             GamesHeader(system.def.name.uppercase(), "${index + 1} / ${games.size}", sortLabel, accent, Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // El aura va detrás del centro del carrusel (no se recorta); cada carátula solo levita.
-                Carousel(games.size, index, vertical = true, spacing = 185.dp, modifier = Modifier.width(270.dp).fillMaxHeight().then(vfxStage(accent, 190.dp, !ui.launching, key = index)), zoom = zoom) {
+                Carousel(games.size, index, vertical = true, spacing = 185.dp * k, modifier = Modifier.width(270.dp * k).fillMaxHeight().then(vfxStage(accent, 190.dp * k, !ui.launching, key = index)), zoom = zoom) {
                     // Con soporte (cartucho o disco) solo el barrido: su animación propia manda y Insert lee su posición.
                     val lift = if (ui.shown == Covers.Media) Modifier else vfxFocus(it == index, accent, floatDp = 6f, key = index)
                     Box(Modifier.then(lift).then(vfxShine(it == index, index)), contentAlignment = Alignment.Center) {
-                        Cover(games[it], accent, 200.dp, media = mediaOf(games[it]), launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = games[it].home ?: system.def)
+                        Cover(games[it], accent, 200.dp * k, media = mediaOf(games[it]), launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = games[it].home ?: system.def)
                     }
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -1162,7 +1168,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             GamesHeader(system.def.name.uppercase(), "${index + 1} / ${games.size}", sortLabel, accent)
             Carousel(
                 games.size, index, vertical = false,
-                spacing = if (cube) 320.dp else if (flow) 150.dp * cartonSpread(system.def) else 240.dp,
+                spacing = if (cube) 320.dp else if (flow) 150.dp * k * cartonSpread(system.def) else 240.dp * k,
                 // El aura va detrás del centro del carrusel, antes de su recorte: asoma alrededor de la carátula elegida.
                 modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(accent, 260.dp, !ui.launching, key = index)).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, flow = flow, zoom = zoom, selfTurn = flow && hasCarton(system.def),
@@ -1175,8 +1181,8 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 val pop = if (cube || ui.shown == Covers.Media) Modifier else vfxFocus(chosen, accent, floatDp = lift, key = index)
                 Box(Modifier.then(pop).then(vfxShine(chosen, index)), contentAlignment = Alignment.Center) {
                     if (cube) CubeFace(games[it], accent, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen)
-                    else if (flow) Cover(games[it], accent, 250.dp, reflect = true, tilt = chosen, box = home)
-                    else Cover(games[it], accent, 300.dp, media = mediaOf(games[it]), launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = home)
+                    else if (flow) Cover(games[it], accent, 250.dp * k, reflect = true, tilt = chosen, box = home)
+                    else Cover(games[it], accent, 300.dp * k, media = mediaOf(games[it]), launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = home)
                 }
             }
             BasicText(

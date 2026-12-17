@@ -101,6 +101,19 @@ object Dual {
     /** Tamaño del cartucho o disco en el escaparate: 0 pequeño, 1 intermedio, 2 grande. */
     var stageSize by mutableStateOf(2)
 
+    /** Qué enseña el escaparate, aparte de la lista: carátula plana, caja en 3D o cartucho o disco. */
+    var stageCovers by mutableStateOf(Covers.Media)
+
+    /** Tamaño de los juegos de la lista cuando va en la segunda pantalla: 0 pequeño, 1 intermedio, 2 grande. */
+    var listSize by mutableStateOf(2)
+
+    /** El escaparate enseña el cartucho o disco, con su animación al abrir. */
+    val stageMedia: Boolean get() = stageCovers == Covers.Media
+
+    /** Escala de la lista: solo cambia en la segunda pantalla. */
+    val listScale: Float get() = if (listOnSecond) LIST_SCALES[listSize.coerceIn(0, 2)] else 1f
+    private val LIST_SCALES = floatArrayOf(0.72f, 0.86f, 1f)
+
     /** Segundos que espera el vídeo con la selección quieta antes de salir. */
     var videoDelay by mutableStateOf(2)
 
@@ -456,12 +469,17 @@ fun Stage(ui: UiState) {
                 // En grande el soporte llena el hueco que dejan los textos: a lo ancho si es apaisado y a lo alto si no.
                 // Su vídeo sale donde la carátula a los dos segundos de quedarse quieta la selección.
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val big = min(maxWidth.value, maxHeight.value / mediaHeight(shown.home ?: system.def, shown))
+                    val home = shown.home ?: system.def
+                    val big = min(maxWidth.value, maxHeight.value / if (Dual.stageMedia) mediaHeight(home, shown) else 1f)
                     val small = min(390f, wide - 56f)
                     val side = when (Dual.stageSize) { 0 -> small; 1 -> (small + big) / 2; else -> big }.dp
                     // Sin aura de fondo (teñía toda la pantalla): solo un brillo al cambiar de cartucho, sin transformar (Insert lee su posición).
                     Box(Modifier.wrapContentSize(unbounded = true).then(vfxShine(!launch, key = shown))) {
-                        Cover(shown, accent, side, media = shown.home ?: system.def, launch = launch, video = clipOf(ui, shown, !launch), chosen = true, tilt = true)
+                        // El escaparate tiene su propio ajuste: cartucho o disco, caja en 3D o carátula plana.
+                        Cover(
+                            shown, accent, side, media = home.takeIf { Dual.stageMedia }, launch = launch, video = clipOf(ui, shown, !launch),
+                            chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers == Covers.Flow },
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -471,7 +489,7 @@ fun Stage(ui: UiState) {
                 )
             }
             if (ui.screen == Screen.Games) {
-                ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { it.media != null || hasMedia(it.home ?: system.def) }?.let {
+                ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { Dual.stageMedia && (it.media != null || hasMedia(it.home ?: system.def)) }?.let {
                     Insert(it.home ?: system.def, it, accent, spot, launch, tilted = true)
                 }
             }

@@ -16,6 +16,16 @@ android {
         targetSdk = 34
         versionCode = 22
         versionName = "Beta 10"
+
+        // ID de programa de ScreenScraper (devid y devpassword): vive fuera del repositorio, en
+        // screenscraper.properties (ignorado por git) o en la variable KOS_SCREENSCRAPER_PROPERTIES.
+        // Sin ella, cada usuario tendría que poner también la suya.
+        val ss = listOfNotNull(System.getenv("KOS_SCREENSCRAPER_PROPERTIES")?.let(::File), rootProject.file("screenscraper.properties"))
+            .firstOrNull { it.isFile }
+            ?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
+        fun quoted(key: String) = "\"" + (ss?.getProperty(key)?.trim().orEmpty()).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+        buildConfigField("String", "SS_DEV_ID", quoted("devid"))
+        buildConfigField("String", "SS_DEV_PASSWORD", quoted("devpassword"))
     }
     // Clave de publicación: vive fuera del repositorio y se indica en keystore.properties (ignorado
     // por git) o en la variable KOS_KEYSTORE_PROPERTIES. Sin ella se firma con la de depuración.
@@ -45,7 +55,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {
@@ -56,4 +66,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
+    testImplementation("junit:junit:4.13.2")
 }

@@ -101,7 +101,7 @@ suspend fun scrapeCovers(context: Context, system: SystemDef, games: List<Game>,
                 val target = File(dir, "${game.file.nameWithoutExtension}.png")
                 when (val result = screenScraperCover(account, system, game, target)) {
                     ScrapeResult.Found -> found.incrementAndGet()
-                    ScrapeResult.Missing -> Unit
+                    ScrapeResult.Missing, ScrapeResult.Offline -> Unit
                     is ScrapeResult.Stop -> { stopped = result.reason; break }
                 }
                 val count = done.incrementAndGet()
@@ -112,10 +112,14 @@ suspend fun scrapeCovers(context: Context, system: SystemDef, games: List<Game>,
     return found.get() to stopped
 }
 
-private fun download(system: String, name: String, target: File): Boolean {
+/** Nombre del sistema en los repositorios de imágenes de libretro, si lo tiene. */
+internal fun libretroName(systemId: String): String? = LIBRETRO_NAMES[systemId]
+
+/** Baja de libretro la imagen [name] de la carpeta [folder] (Named_Boxarts, Named_Logos…) del sistema [system]. */
+internal fun download(system: String, name: String, target: File, folder: String = "Named_Boxarts"): Boolean {
     val file = name.replace(FORBIDDEN, "_")
     val repo = system.replace(' ', '_')
-    val url = URL("$THUMBNAILS/${Uri.encode(repo)}/master/Named_Boxarts/${Uri.encode(file)}.png")
+    val url = URL("$THUMBNAILS/${Uri.encode(repo)}/master/$folder/${Uri.encode(file)}.png")
     val connection = url.openConnection() as HttpURLConnection
     return try {
         connection.connectTimeout = 8000

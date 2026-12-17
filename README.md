@@ -88,7 +88,7 @@ The screenshots show the app with a personal collection; box art and console ima
   already have (ES-DE, `.media` folders) and downloads the missing ones.
 - **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
-  NES, SNES, Nintendo 64, DS, 3DS, Switch, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
+  NES, SNES, Nintendo 64, DS, 3DS, Switch, Switch 2, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
   Pocket cartridges, CDs, GameCube mini discs and UMDs, the CPS-1 and CPS-2 B-board cases, the CPS-3, Naomi and Atomiswave cartridges and a bartop
   cabinet for Arcade, with the game's ES-DE marquee image (or its title) on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS-3, Naomi) stand upright so the whole cover fits, and
   Master System carts carry the game name on their red strip. All games of a system share the same
@@ -102,7 +102,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Look › Card background**) and show just the drawing. The logo of the selected system sits above the cards, with its game count below.
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
-- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. Its size is set in **Settings › Game › Showcase size** (small, medium or large, which fills the screen). Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
+- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Game › Showcase image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set in **Showcase size** (small, medium or large, which fills the screen), and **List size on the second screen** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom; the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
@@ -130,7 +130,7 @@ The screenshots show the app with a personal collection; box art and console ima
 
   ![Ports system made of Android apps](docs/sistema-ports.png)
 
-- **Cartridge or disc image per system.** In the system settings (**Y** in the system list), **Cartridge or disc image** changes the picture on all its cartridges or discs at once: cover, mix image, screenshot, title screen, marquee, 3D box… It offers the ones ES-DE has downloaded for that system; a game with its own label keeps it, and games missing that image show the cover.
+- **Cartridge or disc image per system.** In the system settings (**Y** in the system list), **Cartridge or disc image** changes the picture on all its cartridges or discs at once: real label or cover (the default), cover only, mix image, screenshot, title screen, marquee, 3D box… It offers the ones ES-DE has downloaded for that system; a game with its own label keeps it, and games missing that image show the real label or the cover. See [Real cartridge labels](#real-cartridge-labels).
 
   ![Game Boy cartridges with the game's screenshot as the label](docs/imagen-cartucho.png)
 - **Your own cartridge.** Holding **Y** in the game list opens a panel with the cartridge of the chosen game and its options: shell colour (16 colours), finish (plain, glitter, translucent or both) and label. The label can be the cover, another image of the game from your collection or any image on the console (**Own image**), which is copied to `ES-DE/downloaded_media/<system>/labels/` and kept; you can also drop your own images there, named like the ROM. Every change shows at once, and **Reset** goes back to automatic.
@@ -171,7 +171,7 @@ K'Os marks the files it writes and **never touches a configuration you made your
 
 | Maker | Systems |
 | --- | --- |
-| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, Nintendo 3DS, GameCube, Wii, Nintendo Switch |
+| Nintendo | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Nintendo 64, Nintendo DS, Nintendo 3DS, GameCube, Wii, Nintendo Switch, Nintendo Switch 2 |
 | Sega | Master System, Mega Drive, Game Gear, 32X, Dreamcast, Naomi, Naomi 2, Atomiswave |
 | Sony | PlayStation, PlayStation 2, PSP |
 | Others | PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color, Arcade, CPS (mixed, or split into CPS-1, CPS-2 and CPS-3), PICO-8 |
@@ -192,6 +192,7 @@ emulator and, where it makes sense, alternatives: press **Y** on a system and ch
 | Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app) |
 | Nintendo 3DS | Azahar | — |
 | Nintendo Switch | Eden | Eden Nightly |
+| Nintendo Switch 2 | nx2arm (opens the app; pick the game there) | — |
 | GameCube / Wii | Dolphin | RetroArch · Dolphin |
 | Master System / Mega Drive | RetroArch · Genesis Plus GX | PicoDrive |
 | Game Gear | RetroArch · Genesis Plus GX | — |
@@ -349,19 +350,40 @@ From **Settings › K'Os › Missing covers**, K'Os looks for those of the selec
 2. Then, for the ones still missing, on [ScreenScraper](https://www.screenscraper.fr), if you
    have set up your account.
 
-For ScreenScraper, create the file `Android/data/com.kos.app/files/screenscraper.properties` on the device:
+For ScreenScraper, create the file `Android/data/com.kos.app/files/screenscraper.properties` on the device
+with your account:
 
 ```
-devid=...
-devpassword=...
 ssid=...
 sspassword=...
 ```
 
-`devid` and `devpassword` are the developer credentials ScreenScraper grants to each program;
-`ssid` and `sspassword` are those of your own account. **This repository contains no
-credentials.** Requests are made one at a time, only for games without a cover, and the app stops
-as soon as the service reports that the quota has been reached.
+K'Os carries its own program ID (`devid` and `devpassword`), added at build time from a
+`screenscraper.properties` file outside git (or the `KOS_SCREENSCRAPER_PROPERTIES` variable). If you
+build K'Os yourself without it, add your own `devid=` and `devpassword=` lines to the file on the
+device. **This repository contains no credentials.** Requests are made one at a time, and the app
+stops as soon as the service reports that the quota has been reached.
+
+### Real cartridge labels
+
+With K'Os in front and on Wi-Fi (never on mobile data or while playing), K'Os looks by itself for
+the **real label** of each cartridge, the scan of the sticker, starting with the system you are
+viewing and the games closest to the selected one. It stops when you open a game and leaves nothing
+running.
+
+- Each game is identified by its **CRC32** against the [No-Intro lists of
+  libretro-database](https://github.com/libretro/libretro-database), so renamed files are found too.
+  Without a match it compares names: same title, your file's region or else USA, World, Europe,
+  Japan, and the latest revision. When in doubt it picks nothing.
+- The label (`support-texture`) comes from ScreenScraper with your account. libretro has no label
+  scans: from it come the lists and the **logos** for the title strip (Master System and others)
+  when ES-DE has no marquee.
+- **PICO-8** labels are cut from the `.p8.png` itself, without network.
+- Everything is saved in `Android/data/com.kos.app/files/cartlabels/` and `cartlogos/`. Nothing of
+  yours is overwritten: your own labels, the image chosen for the system and everything from ES-DE
+  (covers, 3D boxes, `physicalmedia`, marquees) keep priority. To keep covers on a system, choose
+  **Cover** in **Cartridge or disc image**.
+- A game that is not found is not asked for again for two weeks.
 
 ## How it is built
 
@@ -375,6 +397,7 @@ as soon as the service reports that the quota has been reached.
 | `Library.kt` | Supported systems and library scanning |
 | `Launcher.kt` | Opening games in each emulator |
 | `Scraper.kt`, `ScreenScraper.kt` | Cover downloads |
+| `CartLabels.kt`, `RomHash.kt`, `NoIntroDat.kt`, `LabelMatch.kt` | Real cartridge labels: search, CRC32, No-Intro lists and name matching |
 | `Looks.kt` | Filters, bezels and framing for RetroArch |
 | `Logos.kt` | System card images |
 | `Music.kt` | Music player |
@@ -401,7 +424,15 @@ reads them from your device or downloads them, when you ask, from these sources,
 own licence:
 
 - Covers: [libretro-thumbnails](https://github.com/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
+- Game lists (No-Intro DATs): [libretro-database](https://github.com/libretro/libretro-database), downloaded to the device, not included.
+- Design ideas (cartridge-first shelf, label matching): [slot. for Android](https://github.com/Baggio94/slot-for-android); no code taken.
 - Logos and controllers: RetroPie's [Carbon](https://github.com/RetroPie/es-theme-carbon) theme and a mirror of the ES-DE Slate theme.
 - Consoles: [Recalbox themes](https://github.com/recalbox/recalbox-themes) and Batocera's [Carbon](https://github.com/fabricecaruso/es-theme-carbon) theme.
 
 Console and emulator names are trademarks of their owners and are used only to identify the systems.
+
+## License
+
+K'Os is free software under the [GNU General Public License v3.0](LICENSE): you can use, study,
+share and modify it; any distributed modified version must keep the same licence and publish its
+source. The licence covers K'Os's own code only, not the images, lists or services listed above.
