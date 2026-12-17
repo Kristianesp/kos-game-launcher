@@ -1,0 +1,440 @@
+package com.kos.app
+
+import android.content.Context
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Secciones de los ajustes generales (START): L1 y R1 pasan de una a otra. */
+enum class Section(val title: S) {
+    Look(S.TAB_LOOK), Systems(S.TAB_SYSTEMS), Games(S.TAB_GAMES), Dual(S.TAB_DUAL), Scraper(S.TAB_SCRAPER), App(S.TAB_APP);
+
+    companion object {
+        /** Las que tienen sentido en esta consola: la de dos pantallas, solo si las hay. */
+        fun shown(): List<Section> = entries.filter { it != Dual || com.kos.app.Dual.available }
+    }
+}
+
+/** Opciones que van juntas. Cada línea lleva una opción, o varias puestas de lado (casillas y botones). */
+class SettingsGroup(val title: S?, val lines: List<List<Int>>)
+
+private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filterNotNull().map { listOf(it) })
+
+/** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
+fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
+    Section.Look -> listOf(group(null, 23), group(null, 30, 21, 7))
+    Section.Systems -> listOf(group(null, 48, 49, 2, 24), group(S.GROUP_CREATE, 27, 28))
+    Section.Games -> listOf(group(null, 3, 50, 6), group(null, 15, 51, 33))
+    Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
+    Section.Scraper -> listOf(
+        group(null, 34, 35, 36),
+        SettingsGroup(S.GROUP_KINDS, MediaKind.entries.map { 37 + it.ordinal }.chunked(3)),
+        SettingsGroup(null, listOf(listOf(46, 47))),
+    )
+    Section.App -> listOf(group(null, 5, 9), group(S.GROUP_IN_GAME, 10, 4))
+}
+
+/** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
+fun systemGroups(def: SystemDef): List<SettingsGroup> = listOf(
+    group(S.GROUP_OPEN, 8, 29, 14.takeIf { Dual.available }),
+    group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
+    group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
+).filter { it.lines.isNotEmpty() }
+
+/** Lo que hay ahora mismo en el panel de ajustes. */
+fun settingsGroups(ui: UiState, def: SystemDef): List<SettingsGroup> = if (ui.settingsGeneral) sectionGroups(ui.settingsSection) else systemGroups(def)
+
+/** Una opción: [options] son todos sus valores y [at] el elegido; [on] la hace un interruptor; si no, es un botón con [value]. */
+class Setting(val name: String, val help: String, val options: List<String> = emptyList(), val at: Int = -1, val on: Boolean? = null, val value: String = "") {
+    /** Con tantos valores, A los despliega en una lista en vez de pasar al siguiente. */
+    val list: Boolean get() = options.size > 3
+}
+
+/** Nombre, ayuda y valores de la opción [id]. El orden de los valores es el mismo en que los recorre MainActivity. */
+fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setting {
+    val def = system.def
+    fun pick(name: S, help: S, options: List<String>, at: Int) = Setting(name.s, help.s, options, at)
+    fun flip(name: S, help: S, on: Boolean) = Setting(name.s, help.s, on = on)
+    fun act(name: S, help: S, value: String) = Setting(name.s, help.s, value = value)
+    fun size(name: S, help: S, at: Int) = pick(name, help, listOf(S.STAGE_SMALL.s, S.STAGE_MEDIUM.s, S.STAGE_LARGE.s), at)
+    val looks = listOf("2D", "3D", S.COVERS_MEDIA.s)
+    val worker = (context as? MainActivity)?.scrapeWorker
+    val running = worker?.takeIf { it.total > 0 }?.let { S.SCRAPE_RUNNING.s(it.done, it.total) }
+    return when (id) {
+        0 -> filtersFor(def).let { all -> pick(S.FILTER, S.HELP_FILTER, all.map { it.label }, all.indexOf(ui.filters[def.id] ?: Filter.None)) }
+        1 -> framesFor(def).let { all -> pick(S.FRAMING, S.HELP_FRAMING, all.map { it.label }, all.indexOf(ui.frames[def.id] ?: Frame.Original)) }
+        2 -> pick(S.SYSTEM_CARDS, S.HELP_CARDS, CardStyle.entries.map { it.label }, ui.cards.ordinal)
+        3 -> pick(S.COVERS, S.HELP_COVERS, looks, ui.covers.ordinal)
+        4 -> pick(S.BEZELS, S.HELP_BEZELS, listOf(S.BEZEL_COLOR.s, S.BEZEL_BLACK.s), if (ui.oled) 1 else 0)
+        5 -> pick(S.LANGUAGE, S.HELP_LANGUAGE, listOf(S.AUTOMATIC.s) + Lang.entries.map { it.label }, I18n.choice?.let { it.ordinal + 1 } ?: 0)
+        6 -> pick(S.GAME_ORDER, S.HELP_ORDER, Sort.entries.map { it.label }, ui.sort.ordinal)
+        7 -> flip(S.BUTTON_LEGEND, S.HELP_LEGEND, ui.legend)
+        8 -> pick(
+            S.EMULATOR, S.HELP_EMULATOR,
+            def.options.map { it.label + if (installed(context, it)) "" else "  (${S.NOT_INSTALLED.s})" }, def.options.indexOf(def.active),
+        )
+        9 -> act(S.UPDATE, S.HELP_UPDATE, ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" })
+        10 -> act(S.IN_GAME_MENU, S.HELP_IN_GAME, if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s)
+        11 -> flip(S.MEDIA_CROP, S.HELP_CROP, cropsMedia(def))
+        12 -> pick(S.MEDIA_TURN, S.HELP_TURN, listOf(S.MEDIA_TURN_FLAT.s, S.MEDIA_TURN_UP.s), if (standsUpright(def)) 1 else 0)
+        13 -> pick(S.DUAL, S.HELP_DUAL, listOf(S.DUAL_OFF.s, S.DUAL_STAGE.s, S.DUAL_LIST.s), Dual.mode)
+        14 -> act(S.GAME_SCREEN, S.HELP_GAME_SCREEN, Dual.label(context, def))
+        15 -> pick(
+            S.VIDEOS, S.HELP_VIDEOS,
+            listOf(S.VIDEOS_OFF.s) + VIDEO_DELAYS.map { if (it == 0) S.VIDEOS_NOW.s else S.VIDEOS_AFTER.s(it) },
+            if (Dual.videos) VIDEO_DELAYS.indexOf(Dual.videoDelay) + 1 else 0,
+        )
+        21 -> flip(S.REFLECTION, S.HELP_REFLECTION, Reflections)
+        23 -> pick(S.THEME, S.HELP_THEME, Theme.entries.map { it.label }, skin.ordinal)
+        24 -> flip(S.CARD_BACK, S.HELP_CARD_BACK, ui.cardBack)
+        25 -> pick(S.SYSTEM_LABEL, S.HELP_SYSTEM_LABEL, ui.labelChoices.map { labelFolderName(it) }, ui.labelChoices.indexOf(Labels.chosen[def.id]))
+        26 -> size(S.SIZE, S.HELP_STAGE_SIZE, Dual.stageSize)
+        27 -> act(S.SHELF_NEW, S.HELP_SHELF_NEW, S.CREATE.s)
+        28 -> act(S.SHELF_NEW_APPS, S.HELP_SHELF_NEW_APPS, S.CREATE.s)
+        29 -> act(S.EMU_APP, S.HELP_EMU_APP, Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
+        30 -> flip(S.VISUAL_EFFECTS, S.HELP_VISUAL_EFFECTS, VisualEffects)
+        31 -> pick(S.STAGE_COVERS, S.HELP_STAGE_COVERS, looks, Dual.stageCovers.ordinal)
+        32 -> size(S.LIST_SIZE, S.HELP_LIST_SIZE, Dual.listSize)
+        33 -> flip(S.CART_SOUNDS, S.HELP_CART_SOUNDS, CartSounds.enabled)
+        34 -> act(S.SCRAPE_ACCOUNT, S.HELP_SCRAPE_ACCOUNT, if (ui.scrapeAccount) S.SCRAPE_ACCOUNT_OK.s else S.SCRAPE_NO_ACCOUNT.s)
+        35 -> pick(S.SCRAPE_WHEN, S.HELP_SCRAPE_WHEN, listOf(S.SCRAPE_WHEN_MANUAL.s, S.SCRAPE_WHEN_AUTO.s), if (ScrapeSettings.auto) 1 else 0)
+        36 -> pick(S.SCRAPE_REGION, S.HELP_SCRAPE_REGION, ScrapeRegion.entries.map { it.label.s }, ScrapeSettings.region.ordinal)
+        46 -> act(S.SCRAPE_NOW, S.HELP_SCRAPE_NOW, running ?: S.SCRAPE_NOW_SYSTEM.s(def.name))
+        47 -> act(S.SCRAPE_NOW_ALL, S.HELP_SCRAPE_ALL, running ?: S.SCRAPE_EVERYWHERE.s)
+        48 -> pick(S.SYSTEMS_LAYOUT, S.HELP_SYSTEMS_LAYOUT, listOf(S.LAYOUT_CAROUSEL.s, S.LAYOUT_GRID.s), ui.systemsLayout.ordinal)
+        49 -> size(S.SIZE, S.HELP_SYSTEMS_SIZE, ui.systemsSize)
+        51 -> flip(S.VIDEO_SOUND, S.HELP_VIDEO_SOUND, Dual.videoSound)
+        50 -> size(S.SIZE, S.HELP_GAMES_SIZE, Dual.gamesSize)
+        else -> MediaKind.entries[id - 37].let { kind ->
+            flip(kind.label, if (kind == MediaKind.Video) S.HELP_SCRAPE_VIDEO else S.HELP_SCRAPE_KIND, kind in ScrapeSettings.kinds)
+        }
+    }
+}
+
+/**
+ * Panel de ajustes a pantalla completa. Los generales llevan las secciones en una columna a la izquierda; los de un
+ * sistema, su logo y el cartucho del juego elegido, que enseña cada cambio al momento.
+ */
+@Composable
+internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
+    val context = LocalContext.current
+    val panel = Panel
+    val groups = settingsGroups(ui, system.def)
+    val current = settingOf(context, ui, system, ui.settingsRow)
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
+    BoxWithConstraints(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 22.dp)) {
+        val side = (maxWidth * 0.27f).coerceIn(150.dp, 220.dp)
+        val gap = if (maxWidth > 700.dp) 24.dp else 14.dp
+        val width = maxWidth - side - gap
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.weight(1f)) {
+                Column(Modifier.width(side).fillMaxHeight(), horizontalAlignment = if (ui.settingsGeneral) Alignment.Start else Alignment.CenterHorizontally) {
+                    if (ui.settingsGeneral) Rail(ui.settingsSection, panel, accent) else Preview(ui, system, accent, side)
+                }
+                Spacer(Modifier.width(gap))
+                Groups(ui, system, groups, width, accent)
+            }
+            // Para qué sirve la opción elegida.
+            Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
+                BasicText(current.help, style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            val base = S.HINTS_SETTINGS.s.split("     ")
+            Hints(
+                (if (ui.settingsPick >= 0) listOf(base[0], S.HINT_ACCEPT.s, base[2])
+                else base.dropLast(1) + listOfNotNull(S.HINT_ALL.s.takeIf { current.list }, "L1 / R1  " + if (ui.settingsGeneral) S.SECTION.s else S.HINT_OTHER_SYSTEM.s, base[2])).joinToString("     "),
+                accent = accent,
+            )
+        }
+    }
+    if (ui.settingsPick >= 0) Choices(current, ui.settingsPick, accent)
+}
+
+/** Las secciones, con su icono. */
+@Composable
+private fun Rail(chosen: Section, panel: Color, accent: Color) {
+    BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 6.dp), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1)
+    Spacer(Modifier.height(14.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (section in Section.shown()) {
+            val on = section == chosen
+            Row(
+                Modifier.fillMaxWidth().selectedRow(on, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false).padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val tint = if (on) Paper else Muted
+                Canvas(Modifier.size(20.dp)) { icon(section, tint) }
+                Spacer(Modifier.width(12.dp))
+                BasicText(section.title.s, style = text(15, FontWeight.Bold, tint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** El icono de cada sección, a trazo, dibujado por código. */
+private fun DrawScope.icon(section: Section, tint: Color) {
+    val w = size.width
+    val line = Stroke(w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val round = CornerRadius(w * 0.12f)
+    fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRoundRect(tint, Offset(w * x, w * y), Size(w * bw, w * bh), round, style = line)
+    fun path(vararg at: Float) = drawPath(Path().apply { moveTo(w * at[0], w * at[1]); for (i in 2 until at.size step 2) lineTo(w * at[i], w * at[i + 1]) }, tint, style = line)
+    when (section) {
+        // Círculo a medias: claro y oscuro.
+        Section.Look -> {
+            drawCircle(tint, w * 0.42f, style = line)
+            drawArc(tint, -90f, 180f, true, Offset(w * 0.08f, w * 0.08f), Size(w * 0.84f, w * 0.84f))
+        }
+        Section.Systems -> for (x in listOf(0.08f, 0.56f)) for (y in listOf(0.08f, 0.56f)) box(x, y, 0.36f, 0.36f)
+        // Un cartucho con su etiqueta.
+        Section.Games -> {
+            box(0.13f, 0.06f, 0.74f, 0.88f)
+            drawRoundRect(tint, Offset(w * 0.3f, w * 0.26f), Size(w * 0.4f, w * 0.34f), CornerRadius(w * 0.06f))
+        }
+        Section.Dual -> {
+            box(0.06f, 0.06f, 0.88f, 0.42f)
+            box(0.2f, 0.6f, 0.6f, 0.34f)
+        }
+        Section.Scraper -> {
+            path(0.5f, 0.08f, 0.5f, 0.62f)
+            path(0.28f, 0.42f, 0.5f, 0.64f, 0.72f, 0.42f)
+            path(0.08f, 0.68f, 0.08f, 0.92f, 0.92f, 0.92f, 0.92f, 0.68f)
+        }
+        // Deslizadores.
+        Section.App -> for ((y, knob) in listOf(0.18f to 0.68f, 0.5f to 0.3f, 0.82f to 0.58f)) {
+            path(0.06f, y, 0.94f, y)
+            drawCircle(tint, w * 0.13f, Offset(w * knob, w * y))
+        }
+    }
+}
+
+/** El sistema que se está ajustando: su logo y el cartucho, disco o carátula del juego elegido. */
+@Composable
+private fun Preview(ui: UiState, system: GameSystem, accent: Color, side: Dp) {
+    val def = system.def
+    val logo = ui.arts[artKey(CardStyle.Logo, def)]
+    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+        if (logo != null) SystemLogo(logo, def.name, side.value / 350f)
+        else BasicText(def.name, style = text(20, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Spacer(Modifier.height(18.dp))
+    val game = ui.games(system).getOrNull(ui.indexOf(system)) ?: return
+    key(def.id) { Box(Modifier.size(side), contentAlignment = Alignment.Center) { Cover(game, accent, side - 10.dp, media = def, tilt = true) } }
+    Spacer(Modifier.height(14.dp))
+    BasicText(game.title, style = text(13, color = Muted, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** Las opciones, por grupos. Si no caben, la columna se mueve lo justo para enseñar la elegida. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>, width: Dp, accent: Color) {
+    val context = LocalContext.current
+    val scroll = rememberScrollState()
+    val top = groups.firstOrNull()?.lines?.firstOrNull()?.contains(ui.settingsRow) == true
+    LaunchedEffect(top, ui.settingsSection, system.def.id) { if (top) scroll.scrollTo(0) }
+    Column(Modifier.width(width).fillMaxHeight().verticalScroll(scroll, enabled = false)) {
+        groups.forEachIndexed { at, group ->
+            if (at > 0) Spacer(Modifier.height(10.dp))
+            if (group.title != null) BasicText(
+                group.title.s.uppercase(), modifier = Modifier.padding(start = 14.dp, bottom = 6.dp, top = if (at > 0) 2.dp else 0.dp),
+                style = text(11, FontWeight.Bold, Muted).copy(letterSpacing = 2.sp), maxLines = 1,
+            )
+            val tiles = group.lines.any { it.size > 1 }
+            Column(
+                if (tiles) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = 0.05f)).padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(if (tiles) 6.dp else 0.dp),
+            ) {
+                for (line in group.lines) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (id in line) key(id) {
+                        val selected = id == ui.settingsRow
+                        val view = remember { BringIntoViewRequester() }
+                        LaunchedEffect(selected, system.def.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView() }
+                        val setting = settingOf(context, ui, system, id)
+                        Box(Modifier.weight(1f).bringIntoViewRequester(view)) {
+                            if (tiles) Tile(setting, selected, accent) else Option(setting, selected, width - 8.dp, accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Una opción en su fila: con sitio enseña todos sus valores; si no, el elegido. */
+@Composable
+private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Se miran los anchos una vez por texto: hasta tres valores, si caben junto al nombre.
+    val segments = remember(setting.name, setting.options, width, density) {
+        setting.options.size in 2..3 && with(density) {
+            val name = measurer.measure(setting.name, text(16, FontWeight.Bold)).size.width.toDp()
+            val all = setting.options.fold(0.dp) { sum, option -> sum + measurer.measure(option, text(13, FontWeight.Bold)).size.width.toDp() + 20.dp }
+            name + all + 28.dp + 16.dp + 6.dp <= width
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(12.dp)).height(44.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(setting.name, style = text(16, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.weight(0.001f))
+        when {
+            setting.on != null -> Switch(setting.on, accent)
+            segments -> Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Paper.copy(alpha = 0.08f)).padding(3.dp)) {
+                setting.options.forEachIndexed { index, option ->
+                    val on = index == setting.at
+                    // En la fila elegida, el valor puesto va en negativo: es lo que cambian las flechas.
+                    val fill = if (!on) Color.Transparent else if (selected) Paper else Paper.copy(alpha = 0.16f)
+                    BasicText(
+                        option, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(fill).padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = text(13, FontWeight.Bold, if (!on) Muted else if (selected) Ink else Paper), maxLines = 1,
+                    )
+                }
+            }
+            else -> {
+                val value = if (setting.options.isEmpty()) setting.value else setting.options.getOrElse(setting.at) { "" }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    BasicText(
+                        if (selected && setting.options.size > 1) "‹  $value  ›" else value,
+                        modifier = Modifier.valuePulse(selected, value, TransformOrigin(1f, 0.5f)),
+                        style = text(15, color = if (selected) Paper else Muted, align = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    // Por dónde va entre todos sus valores.
+                    if (selected && setting.options.size > 1) Row(Modifier.padding(top = 4.dp, end = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (index in setting.options.indices) Box(Modifier.size(4.dp).clip(RoundedCornerShape(2.dp)).background(Paper.copy(alpha = if (index == setting.at) 1f else 0.3f)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Interruptor: el botón se desliza al cambiar. */
+@Composable
+private fun Switch(on: Boolean, accent: Color) {
+    val slide by animateFloatAsState(if (on) 1f else 0f, tween(140), label = "switch")
+    val track = Paper.copy(alpha = 0.2f)
+    val lit = lerp(accent, Color.White, 0.3f)
+    Canvas(Modifier.size(width = 42.dp, height = 24.dp)) {
+        val r = size.height / 2f
+        drawRoundRect(lerp(track, lit, slide), cornerRadius = CornerRadius(r))
+        drawCircle(Color.White, r * 0.76f, Offset(r + (size.width - 2 * r) * slide, r))
+    }
+}
+
+/** Opción de las que van de lado: casilla con su marca, o botón. */
+@Composable
+private fun Tile(setting: Setting, selected: Boolean, accent: Color) {
+    val shape = RoundedCornerShape(12.dp)
+    val on = setting.on
+    val lit = lerp(accent, Color.White, 0.3f)
+    Row(
+        Modifier.fillMaxWidth()
+            .selectedRow(selected, Panel, accent, shape, indicator = false, idle = Paper.copy(alpha = if (on == false) 0.04f else 0.09f))
+            .height(if (on == null) 52.dp else 40.dp).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (on == null) Arrangement.Center else Arrangement.Start,
+    ) {
+        if (on != null) {
+            Canvas(Modifier.size(16.dp)) {
+                val round = CornerRadius(size.width * 0.28f)
+                if (on) {
+                    drawRoundRect(lit, cornerRadius = round)
+                    val w = size.width
+                    drawPath(
+                        Path().apply { moveTo(w * 0.24f, w * 0.52f); lineTo(w * 0.43f, w * 0.7f); lineTo(w * 0.77f, w * 0.32f) },
+                        Color.White, style = Stroke(w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                } else drawRoundRect(Paper.copy(alpha = 0.35f), cornerRadius = round, style = Stroke(1.5.dp.toPx()))
+            }
+            Spacer(Modifier.width(8.dp))
+            BasicText(setting.name, style = text(13, FontWeight.Bold, if (on || selected) Paper else Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(setting.name, style = text(15, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(setting.value, style = text(11, color = if (selected) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Filas de la lista de valores que caben a la vez. */
+private const val CHOICES_VISIBLE = 8
+
+/** Todos los valores de una opción, para ir derecho al que se quiere. */
+@Composable
+private fun Choices(setting: Setting, at: Int, accent: Color) {
+    val panel = Panel
+    val shape = RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(lerp(panel, accent, 0.10f))
+                .border(1.dp, Paper.copy(alpha = 0.12f), shape).padding(14.dp),
+        ) {
+            BasicText(setting.name.uppercase(), modifier = Modifier.padding(start = 12.dp, bottom = 10.dp, top = 2.dp), style = text(12, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1)
+            val first = (at - CHOICES_VISIBLE / 2).coerceIn(0, (setting.options.size - CHOICES_VISIBLE).coerceAtLeast(0))
+            setting.options.drop(first).take(CHOICES_VISIBLE).forEachIndexed { index, option ->
+                val selected = first + index == at
+                val chosen = first + index == setting.at
+                Row(
+                    Modifier.fillMaxWidth().selectedRow(selected, panel, accent, RoundedCornerShape(11.dp), indicator = false).height(42.dp).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(option, modifier = Modifier.weight(1f), style = text(16, if (chosen) FontWeight.Bold else FontWeight.Normal, if (selected || chosen) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (chosen) BasicText("✓", style = text(16, FontWeight.Bold, lerp(accent, Color.White, 0.4f)))
+                }
+            }
+        }
+    }
+}

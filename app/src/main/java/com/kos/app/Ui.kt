@@ -913,7 +913,7 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
  * temas oscuros llevan un filo blanco alrededor, la misma silueta pintada en blanco un poco hacia cada lado.
  */
 @Composable
-private fun SystemLogo(art: java.io.File, name: String) {
+internal fun SystemLogo(art: java.io.File, name: String, scale: Float = 1f) {
     val context = LocalContext.current
     val request = remember(art) { coil.request.ImageRequest.Builder(context).data(art).transformations(Trim).allowHardware(false).build() }
     val loader = imageLoader(context)
@@ -926,7 +926,7 @@ private fun SystemLogo(art: java.io.File, name: String) {
         w = h * aspect
     }
     // Todos centrados a la misma altura: los altos crecen por igual hacia arriba y hacia abajo.
-    Box(Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true).size(w.dp, h.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true).size((w * scale).dp, (h * scale).dp), contentAlignment = Alignment.Center) {
         if (skin != Theme.Light) AsyncImage(
             model = request, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit,
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
@@ -1031,140 +1031,6 @@ internal fun imageLoader(context: Context): ImageLoader =
         .memoryCache { MemoryCache.Builder(context.applicationContext).maxSizePercent(0.10).build() }
         .build()
         .also { loader = it }
-
-/** Filas de ajustes que caben a la vez. */
-private const val SETTINGS_VISIBLE = 7
-
-/** Panel de ajustes: los dos primeros son del sistema seleccionado y el resto son generales. */
-@Composable
-private fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
-    val def = system.def
-    val context = LocalContext.current
-    val active = def.active
-    val ready = remember(active) { installed(context, active) }
-    val ssAccount = remember { screenScraperAccount(context) != null }
-    val worker = (context as? MainActivity)?.scrapeWorker
-    val scrapeStatus = worker?.takeIf { it.total > 0 }?.let { S.SCRAPE_RUNNING.s(it.done, it.total) }
-    val rows = listOf(
-        S.FILTER.s to (ui.filters[def.id] ?: Filter.None).label,
-        S.FRAMING.s to (ui.frames[def.id] ?: Frame.Original).label,
-        S.SYSTEM_CARDS.s to ui.cards.label,
-        S.COVERS.s to when (ui.covers) { Covers.Flat -> "2D"; Covers.Flow -> "3D"; Covers.Media -> S.COVERS_MEDIA.s },
-        S.BEZELS.s to if (ui.oled) S.BEZEL_BLACK.s else S.BEZEL_COLOR.s,
-        S.LANGUAGE.s to (I18n.choice?.label ?: S.AUTOMATIC.s),
-        S.GAME_ORDER.s to ui.sort.label,
-        S.BUTTON_LEGEND.s to if (ui.legend) S.SHOWN.s else S.HIDDEN.s,
-        S.EMULATOR.s to def.active.label + if (ready) "" else "  (${S.NOT_INSTALLED.s})",
-        S.UPDATE.s to ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" },
-        S.IN_GAME_MENU.s to if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s,
-        S.MEDIA_CROP.s to if (cropsMedia(def)) S.MEDIA_CROP_ON.s else S.MEDIA_CROP_OFF.s,
-        S.MEDIA_TURN.s to if (standsUpright(def)) S.MEDIA_TURN_UP.s else S.MEDIA_TURN_FLAT.s,
-        S.DUAL.s to when (Dual.mode) { 0 -> S.DUAL_OFF.s; 1 -> S.DUAL_STAGE.s; else -> S.DUAL_LIST.s },
-        S.GAME_SCREEN.s to Dual.label(context, def),
-        S.VIDEOS.s to if (!Dual.videos) S.VIDEOS_OFF.s else if (Dual.videoDelay == 0) S.VIDEOS_NOW.s else S.VIDEOS_AFTER.s(Dual.videoDelay),
-        S.FETCH_COVERS.s to S.FETCH_COVERS_GO.s(def.name),
-        // De la 17 a la 20 son las del cuadro del cartucho ([CartPanel]): aquí solo guardan el sitio.
-        "" to "", "" to "", "" to "", "" to "",
-        S.REFLECTION.s to if (Reflections) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
-        "" to "",
-        S.THEME.s to skin.label,
-        S.CARD_BACK.s to if (ui.cardBack) S.CARD_BACK_ON.s else S.CARD_BACK_OFF.s,
-        S.SYSTEM_LABEL.s to labelFolderName(Labels.chosen[def.id]),
-        S.STAGE_SIZE.s to when (Dual.stageSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
-        S.SHELF_NEW.s to S.CREATE.s,
-        S.SHELF_NEW_APPS.s to S.CREATE.s,
-        S.EMU_APP.s to (Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s),
-        S.VISUAL_EFFECTS.s to if (VisualEffects) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
-        S.STAGE_COVERS.s to when (Dual.stageCovers) { Covers.Flat -> "2D"; Covers.Flow -> "3D"; Covers.Media -> S.COVERS_MEDIA.s },
-        S.LIST_SIZE.s to when (Dual.listSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
-        S.CART_SOUNDS.s to if (CartSounds.enabled) S.REFLECTION_ON.s else S.REFLECTION_OFF.s,
-        // De la 34 a la 47, el scraper; la 48 y la 49, el menú de sistemas (van al final de la lista).
-        S.SCRAPE_ACCOUNT.s to if (ssAccount) S.SCRAPE_ACCOUNT_OK.s else S.SCRAPE_NO_ACCOUNT.s,
-        S.SCRAPE_WHEN.s to if (ScrapeSettings.auto) S.SCRAPE_WHEN_AUTO.s else S.SCRAPE_WHEN_MANUAL.s,
-        S.SCRAPE_REGION.s to ScrapeSettings.region.label.s,
-    ) + MediaKind.entries.map { kind -> kind.label.s to if (kind in ScrapeSettings.kinds) S.REFLECTION_ON.s else S.REFLECTION_OFF.s } + listOf(
-        S.SCRAPE_NOW.s to (scrapeStatus ?: S.SCRAPE_NOW_SYSTEM.s(def.name)),
-        S.SCRAPE_NOW_ALL.s to (scrapeStatus ?: S.SCRAPE_GO.s),
-        S.SYSTEMS_LAYOUT.s to if (ui.systemsLayout == SystemsLayout.Grid) S.LAYOUT_GRID.s else S.LAYOUT_CAROUSEL.s,
-        S.SYSTEMS_SIZE.s to when (ui.systemsSize) { 0 -> S.STAGE_SMALL.s; 1 -> S.STAGE_MEDIUM.s; else -> S.STAGE_LARGE.s },
-    )
-    val help = listOf(
-        S.HELP_FILTER, S.HELP_FRAMING, S.HELP_CARDS, S.HELP_COVERS, S.HELP_BEZELS, S.HELP_LANGUAGE, S.HELP_ORDER, S.HELP_LEGEND,
-        S.HELP_EMULATOR, S.HELP_UPDATE, S.HELP_IN_GAME, S.HELP_CROP, S.HELP_TURN, S.HELP_DUAL, S.HELP_GAME_SCREEN, S.HELP_VIDEOS, S.HELP_FETCH,
-        S.HELP_SHELL_COLOR, S.HELP_SHELL_FINISH, S.HELP_SHELL_LABEL, S.HELP_SHELL_RESET, S.HELP_REFLECTION, S.HELP_SHELL_PICK, S.HELP_THEME,
-        S.HELP_CARD_BACK, S.HELP_SYSTEM_LABEL, S.HELP_STAGE_SIZE, S.HELP_SHELF_NEW, S.HELP_SHELF_NEW_APPS, S.HELP_EMU_APP, S.HELP_VISUAL_EFFECTS,
-        S.HELP_STAGE_COVERS, S.HELP_LIST_SIZE, S.HELP_CART_SOUNDS,
-        S.HELP_SCRAPE_ACCOUNT, S.HELP_SCRAPE_WHEN, S.HELP_SCRAPE_REGION,
-    ) + MediaKind.entries.map { S.HELP_SCRAPE_KIND } + listOf(S.HELP_SCRAPE_NOW, S.HELP_SCRAPE_ALL, S.HELP_SYSTEMS_LAYOUT, S.HELP_SYSTEMS_SIZE)
-    val panel = Panel
-    // Pantalla completa, no un cuadro encima: caben todas las filas y se lee igual en las dos pantallas.
-    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
-    Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 780.dp).fillMaxWidth().padding(horizontal = 30.dp).padding(top = 24.dp)) {
-        BasicText(
-            if (ui.settingsGeneral) S.SETTINGS.s else "${S.SETTINGS.s}  ·  ${def.name.uppercase()}",
-            style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1,
-        )
-        Spacer(Modifier.height(14.dp))
-        if (ui.settingsGeneral) {
-            // Secciones: la elegida, resaltada; se cambia con L1 y R1.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicText("L1", style = text(10, FontWeight.Bold, Muted))
-                Spacer(Modifier.width(10.dp))
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(4.dp)) {
-                    listOf(S.TAB_LOOK, S.TAB_PLAY, S.TAB_APP, S.TAB_SCRAPER).forEachIndexed { page, name ->
-                        val on = page == ui.settingsPage
-                        BasicText(
-                            name.s.uppercase(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .selectedRow(on, panel, accent, RoundedCornerShape(9.dp), radius = 9.dp, indicator = false)
-                                .padding(vertical = 8.dp),
-                            style = text(12, FontWeight.Bold, if (on) Paper else Muted, TextAlign.Center).copy(letterSpacing = 2.sp),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                BasicText("R1", style = text(10, FontWeight.Bold, Muted))
-            }
-            Spacer(Modifier.height(14.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            // Caben siete filas: con más, se ve la ventana de siete que lleva la elegida.
-            val all = settingsRows(ui.settingsGeneral, def, ui.settingsPage)
-            val at = all.indexOf(ui.settingsRow).coerceAtLeast(0)
-            val first = if (all.size <= SETTINGS_VISIBLE) 0 else (at - SETTINGS_VISIBLE / 2).coerceIn(0, all.size - SETTINGS_VISIBLE)
-            for (index in all.drop(first).take(SETTINGS_VISIBLE)) key(index) {
-                val (name, value) = rows[index]
-                val selected = index == ui.settingsRow
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectedRow(selected, panel, accent, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BasicText(name, style = text(17, FontWeight.Bold), maxLines = 1)
-                    Spacer(Modifier.width(16.dp))
-                    BasicText(
-                        if (selected) "‹  $value  ›" else value,
-                        modifier = Modifier.weight(1f).valuePulse(selected, value, TransformOrigin(1f, 0.5f)),
-                        style = text(15, color = if (selected) Paper else Muted, align = TextAlign.End),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        // Para qué sirve la opción elegida.
-        BasicText(
-            help[ui.settingsRow].s,
-            modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 14.dp),
-            style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(12.dp))
-        Hints(S.HINTS_SETTINGS.s + if (ui.settingsGeneral) "     L1 / R1  " + S.SECTION.s else "", accent = accent)
-    }
-}
 
 /**
  * Cuadro del cartucho de un juego (Y mantenida en la lista): su color, acabado y etiqueta, con el
@@ -1271,7 +1137,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val zoom by animateFloatAsState(if (ui.launching && media == null) 1.35f else 1f, tween(160), label = "launch")
     // Con escaparate en la otra pantalla, la animación de abrir es allí y aquí el cartucho se queda.
     val going = ui.launching && Dual.second == null
-    // En la segunda pantalla la lista tiene su propio tamaño.
+    // La lista tiene un tamaño en la pantalla principal y otro en la segunda.
     val k = Dual.listScale
 
     if (ui.view == ViewMode.Column) {
@@ -1299,9 +1165,9 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
             GamesHeader(system.def.name.uppercase(), "${index + 1} / ${games.size}", sortLabel, accent)
             Carousel(
                 games.size, index, vertical = false,
-                spacing = if (cube) 320.dp else if (flow) 150.dp * k * cartonSpread(system.def) else 240.dp * k,
+                spacing = if (cube) 320.dp * k else if (flow) 150.dp * k * cartonSpread(system.def) else 240.dp * k,
                 // El aura va detrás del centro del carrusel, antes de su recorte: asoma alrededor de la carátula elegida.
-                modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(accent, 260.dp, !ui.launching, key = index)).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
+                modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(accent, 260.dp * k, !ui.launching, key = index)).graphicsLayer { scaleX = if (cube) zoom else 1f; scaleY = scaleX },
                 cube = cube, flow = flow, zoom = zoom, selfTurn = flow && hasCarton(system.def),
             ) {
                 val chosen = it == index
@@ -1311,7 +1177,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 // Con soporte (cartucho o disco) o en cubo solo el barrido, sin pop: su animación propia/la bisagra manda y Insert lee su posición.
                 val pop = if (cube || ui.shown == Covers.Media) Modifier else vfxFocus(chosen, accent, floatDp = lift, key = index)
                 Box(Modifier.then(pop).then(vfxShine(chosen, index)), contentAlignment = Alignment.Center) {
-                    if (cube) CubeFace(games[it], accent, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen)
+                    if (cube) CubeFace(games[it], accent, k, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen)
                     else if (flow) Cover(games[it], accent, 250.dp * k, reflect = true, tilt = chosen, box = home)
                     else Cover(games[it], accent, 300.dp * k, media = mediaOf(games[it]), launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = home)
                 }
@@ -1511,16 +1377,16 @@ private fun PickList(picker: Picker, accent: Color, modifier: Modifier) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color, media: SystemDef?, launch: Boolean, video: Clip?, chosen: Boolean) {
+private fun CubeFace(game: Game, accent: Color, k: Float, media: SystemDef?, launch: Boolean, video: Clip?, chosen: Boolean) {
     // El cartucho o el disco van sueltos, sin el recuadro de la cara.
     val loose = media != null && (game.media != null || hasMedia(media))
     Box(
         Modifier
-            .size(320.dp)
+            .size(320.dp * k)
             .then(if (loose) Modifier else Modifier.background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f)))))
-            .padding(14.dp),
+            .padding(14.dp * k),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp, media = media, launch = launch, video = video, chosen = chosen) }
+    ) { Cover(game, accent, 292.dp * k, media = media, launch = launch, video = video, chosen = chosen) }
 }
 
 /** Carátula del juego, o una caja con el título cuando no hay imagen. Con [media], su cartucho o disco. */

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +99,9 @@ object Dual {
     /** Los vídeos de los juegos se reproducen solos en el sitio de la carátula. */
     var videos by mutableStateOf(true)
 
+    /** Los vídeos que saltan solos suenan; a pantalla completa (X) suenan siempre. Con música puesta, nunca. */
+    var videoSound by mutableStateOf(true)
+
     /** Tamaño del cartucho o disco en el escaparate: 0 pequeño, 1 intermedio, 2 grande. */
     var stageSize by mutableStateOf(2)
 
@@ -110,8 +114,11 @@ object Dual {
     /** El escaparate enseña el cartucho o disco, con su animación al abrir. */
     val stageMedia: Boolean get() = stageCovers == Covers.Media
 
-    /** Escala de la lista: solo cambia en la segunda pantalla. */
-    val listScale: Float get() = if (listOnSecond) LIST_SCALES[listSize.coerceIn(0, 2)] else 1f
+    /** Tamaño de los juegos de la lista en la pantalla principal, también en consolas de una sola. */
+    var gamesSize by mutableStateOf(2)
+
+    /** Escala de la lista: cada pantalla tiene su propio tamaño. */
+    val listScale: Float get() = LIST_SCALES[(if (listOnSecond) listSize else gamesSize).coerceIn(0, 2)]
     private val LIST_SCALES = floatArrayOf(0.72f, 0.86f, 1f)
 
     /** Segundos que espera el vídeo con la selección quieta antes de salir. */
@@ -304,6 +311,8 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
     var aspect by remember(file) { mutableStateOf(4f / 3f) }
     var visible by remember(file) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(450), label = "video")
+    // Al prepararse puede haber cambiado desde que se creó, y en marcha se aplica al momento.
+    val mute by rememberUpdatedState(quiet)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
         val sw = constraints.maxWidth.toFloat()
         val sh = constraints.maxHeight.toFloat()
@@ -334,7 +343,7 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
                                 player.setSurface(android.view.Surface(texture))
                                 player.setDataSource(file.path)
                                 player.isLooping = true
-                                if (quiet) player.setVolume(0f, 0f)
+                                if (mute) player.setVolume(0f, 0f)
                                 player.setOnPreparedListener {
                                     if (it.videoWidth > 0 && it.videoHeight > 0) aspect = it.videoWidth.toFloat() / it.videoHeight
                                     waiting += it
@@ -365,7 +374,11 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
                     }
                 }
             },
-            update = { it.alpha = alpha },
+            update = {
+                it.alpha = alpha
+                val volume = if (quiet) 0f else 1f
+                (it.tag as? android.media.MediaPlayer)?.let { player -> runCatching { player.setVolume(volume, volume) } }
+            },
             onRelease = {
                 (it.tag as? android.media.MediaPlayer)?.let { player ->
                     waiting -= player
@@ -392,7 +405,7 @@ internal fun clipOf(ui: UiState, game: Game, on: Boolean): Clip? {
             ready = true
         }
     }
-    return if (ready && video != null) Clip(video, ui.music.playing) else null
+    return if (ready && video != null) Clip(video, ui.music.playing || !Dual.videoSound) else null
 }
 
 /**

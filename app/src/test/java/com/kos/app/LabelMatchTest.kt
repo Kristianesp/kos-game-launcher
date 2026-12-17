@@ -44,4 +44,12 @@ class LabelMatchTest {
     @Test fun ambiguousGivesNothing() = assertNull(LabelMatch.best("Mega Man (Korea).nes", listOf("Mega Man (Asia)", "Mega Man (Brazil)")))
 
     @Test fun titleKeyIgnoresAccentsAndArticles() = assertEquals(LabelMatch.titleKey("Pokémon Snap (USA)"), LabelMatch.titleKey("Pokemon Snap"))
+
+    @Test fun japaneseTitlesAreNotMixed() = assertNull(LabelMatch.best("ファイナルファンタジーIII.sfc", listOf("ドラゴンクエストIII")))
+
+    @Test fun otherRegionIsBorrowed() {
+        assertEquals(false, LabelMatch.sameRegion("Tetris (Japan).gb", "Tetris (USA)"))
+        assertEquals(true, LabelMatch.sameRegion("Tetris (USA, Europe).gb", "Tetris (Europe)"))
+        assertEquals(true, LabelMatch.sameRegion("Tetris.gb", "Tetris (USA)"))
+    }
 }

@@ -28,7 +28,7 @@ you install it and open it like any other app.
 
 | Super Nintendo | Shell colours |
 | --- | --- |
-| ![Super Nintendo cartridge with rounded front edges](docs/soporte-snes.png) | ![Pokémon Crystal in its translucent blue glitter cartridge](docs/cartucho-color-2.png) |
+| ![Super Nintendo cartridge with its real label](docs/soporte-snes-2.png) | ![Pokémon Crystal in its translucent blue glitter cartridge](docs/cartucho-color-2.png) |
 
 ![Super Nintendo boxes with depth in the 3D carousel](docs/cajas-3d-2.png)
 
@@ -38,7 +38,7 @@ you install it and open it like any other app.
 
 | Discs | Mega Drive |
 | --- | --- |
-| ![PlayStation discs](docs/soporte-disco.png) | ![Mega Drive cartridges](docs/soporte-megadrive-3.png) |
+| ![PlayStation discs](docs/soporte-disco.png) | ![Mega Drive cartridges](docs/soporte-megadrive-4.png) |
 
 ![Arcade bartops](docs/soporte-arcade-2.png)
 
@@ -46,7 +46,7 @@ you install it and open it like any other app.
 
 | System options (Y) | General settings (START) |
 | --- | --- |
-| ![System options](docs/ajustes-sistema-5.png) | ![General settings](docs/ajustes-10.png) |
+| ![System options](docs/ajustes-sistema-6.png) | ![General settings](docs/ajustes-11.png) |
 
 | Music player | Equalizer |
 | --- | --- |
@@ -78,7 +78,7 @@ Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top
 | --- | --- | --- |
 | ![System list on top and the console below](docs/dual-sistemas-3.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-3.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
 
-![Play settings: videos, in-game menu and second screen](docs/ajustes-juego.png)
+![Games settings: covers, size, order and videos](docs/ajustes-juegos.png)
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
@@ -97,19 +97,19 @@ The screenshots show the app with a personal collection; box art and console ima
   cabinet for Arcade, with the game's ES-DE marquee image (or its title) on the marquee and its picture on the screen. Wide cartridges (Mega Drive, 32X, CPS-3, Naomi) stand upright so the whole cover fits, and
   Master System carts carry the game name on their red strip. All games of a system share the same
   size and shape, and elongated carts are drawn a bit larger so every system looks about the same size. If your collection has a real
-  picture of the medium (ES-DE `physicalmedia`), that one is shown instead. It is the fourth view on **Y**, or
-  the default for every view in **Settings › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
+  picture of the medium (ES-DE `physicalmedia`), that one is shown instead, with the thickness and back of the drawn one; the Super Nintendo and Mega Drive ones are traced from those pictures, so you cannot tell which games have one. It is the fourth view on **Y**, or
+  the default for every view in **Settings › Games › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
-- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › Play › Bezels**).
-- **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Look › Card background**) and show just the drawing. The logo of the selected system sits above the cards, and its game count on the top line, between the time and the battery.
+- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › K'Os › Bezels**).
+- **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Systems › Card background**) and show just the drawing. The logo of the selected system sits above the cards, and its game count on the top line, between the time and the battery.
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
-- **Systems menu as a carousel or a grid** (**Settings › Look › Systems menu**). The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED and white in the light one. **Systems size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four).
-- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Game › Showcase image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set in **Showcase size** (small, medium or large, which fills the screen), and **List size on the second screen** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Play › Second screen**.
-- **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Play** (at once, 1, 2, 3, 5 or 10 seconds), or never. **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On the real cartridge pictures of Game Boy and Game Boy Color, the video plays in the label window and grows or shrinks with the cartridge.
-- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Look › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
+- **Systems menu as a carousel or a grid** (**Settings › Systems › Layout**). The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED and white in the light one. **Size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four). **Settings › Games › Size** does the same with the cartridges, discs and covers of the games list, in every view (small, medium or large).
+- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
+- **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
+- **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. Game Boy and Game Boy Color carry the embossed «Nintendo GAME BOY™» on the plastic, and Game Boy Advance «GAME BOY ADVANCE», as on the originals. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 
   ![Cartridges redrawn from photos: Nintendo 64, DS, Mega Drive, 32X, Master System and the back of the Mega Drive](docs/cartuchos-fotos.png)
@@ -120,7 +120,7 @@ The screenshots show the app with a personal collection; box art and console ima
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
 - **Shell colours per game.** Cartridges that were sold in a special colour come out in it: Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, Donkey Kong Land, the Game Boy Advance Pokémon games, Famicom Mini, the golden Zeldas and several dozen more, recognised by file name and region, in French, German and Italian too. The shades are taken from photos of the originals and the plastic has its finish: Gold and Silver carry glitter, Crystal is translucent blue with glitter and the Game Boy Advance Pokémon games are translucent. On Game Boy Color the ROM header says the rest: clear shell for games that only run on the Color, black for those that also run on the original Game Boy; when the ROM is compressed and cannot be read, the name decides. Finishes are drawn once per cartridge, so they cost no smoothness. The stock Game Boy cartridge is the neutral grey of the original and the Game Boy Color one, anthracite.
 - **Collections and favourites.** Games marked with **SELECT** form the **Favourites** collection on
-  their own, first in the system list. **Settings › K'Os › New collection** creates others with games
+  their own, first in the system list. **Settings › Systems › New collection** creates others with games
   from any system: type a name and pick the games with a search and K'Os' own keyboard, driven with
   the d-pad. Each game opens with its own system's emulator. **Y** on a collection changes its name,
   games or colour, or deletes it (the games are left alone).
@@ -129,13 +129,13 @@ The screenshots show the app with a personal collection; box art and console ima
   | --- | --- |
   | ![Game search for a collection](docs/buscador-coleccion.png) | ![Collection with games from several systems](docs/coleccion.png) |
 
-- **Your own app systems.** **Settings › K'Os › New app system** creates a system from the Android
+- **Your own app systems.** **Settings › Systems › New app system** creates a system from the Android
   apps you choose, for example one for *Ports*. Each app shows its icon large and opens like a game;
   holding **Y** gives it an image of your own.
 
   ![Ports system made of Android apps](docs/sistema-ports.png)
 
-- **Cartridge or disc image per system.** In the system settings (**Y** in the system list), **Cartridge or disc image** changes the picture on all its cartridges or discs at once: real label or cover (the default), cover only, mix image, screenshot, title screen, marquee, 3D box… It offers the ones ES-DE has downloaded for that system; a game with its own label keeps it, and games missing that image show the real label or the cover. See [Real cartridge labels](#real-cartridge-labels).
+- **Cartridge or disc image per system.** In the system settings (**Y** in the system list), **Cartridge or disc › Image** changes the picture on all its cartridges or discs at once: real label or cover (the default), cover only, mix image, screenshot, title screen, marquee, 3D box… It offers the ones ES-DE has downloaded for that system; a game with its own label keeps it, and games missing that image show the real label or the cover. See [Real cartridge labels](#real-cartridge-labels).
 
   ![Game Boy cartridges with the game's screenshot as the label](docs/imagen-cartucho.png)
 - **Your own cartridge.** Holding **Y** in the game list opens a panel with the cartridge of the chosen game and its options: shell colour (16 colours), finish (plain, glitter, translucent or both) and label. The label can be the cover, another image of the game from your collection or any image on the console (**Own image**), which is copied to `ES-DE/downloaded_media/<system>/labels/` and kept; you can also drop your own images there, named like the ROM. Every change shows at once, and **Reset** goes back to automatic.
@@ -211,7 +211,7 @@ emulator and, where it makes sense, alternatives: press **Y** on a system and ch
 | Neo Geo / Arcade / CPS | RetroArch · FinalBurn Neo | MAME 2003-Plus |
 | PICO-8 | RetroArch · Retro8 | — |
 
-An emulator K'Os does not know? The **Emulator: other app** row lets you pick any installed app as
+An emulator K'Os does not know? The **Other app** row lets you pick any installed app as
 that system's emulator; K'Os hands it the game and, if the app does not take games from other apps,
 opens it without one and tells you. **←** removes it.
 
@@ -235,7 +235,7 @@ probably missing.
 
 With the systems menu as a grid, the d-pad moves through the tiles in every direction.
 
-Settings take the whole screen; the general ones are split into four sections (*Look*, *Play*, *K'Os* and *Scraper*) switched with **L1 / R1**, and each option explains what it does at the bottom.
+Settings take the whole screen. The general ones (**START**) have their sections on the left (*Look*, *Systems*, *Games*, *Scraper* and *K'Os*, plus *Two screens* on consoles that have them), switched with **L1 / R1**. Those of a system (**Y**) show its logo and the cartridge of the selected game, which changes at once with each option, and **L1 / R1** go to the next system without leaving. Each option shows its values at a glance: **← →** change it, **A** opens the list when there are many, and the bottom line explains what it does.
 
 In the music player: **A** play/pause, **← →** previous/next, **X** shuffle, **Y** rescan,
 **START** equalizer (**L1 / R1** preset, **← →** band, **↑ ↓** gain).
@@ -353,7 +353,7 @@ machine's debug key, so it will not install over an official release. To use you
 **Settings › Scraper** downloads the media of your games from
 [ScreenScraper](https://www.screenscraper.fr) with your own account:
 
-![Scraper settings](docs/ajustes-scraper.png)
+![Scraper settings](docs/ajustes-scraper-2.png)
 
 - **What to download**, one switch each: covers, 3D boxes, cartridge or disc, cartridge labels,
   logos, screenshots, title screens, fan art and videos (these take a lot of space and are off by
@@ -401,7 +401,7 @@ running.
 - Everything is saved in `Android/data/com.kos.app/files/cartlabels/` and `cartlogos/`. Nothing of
   yours is overwritten: your own labels, the image chosen for the system and everything from ES-DE
   (covers, 3D boxes, `physicalmedia`, marquees) keep priority. To keep covers on a system, choose
-  **Cover** in **Cartridge or disc image**.
+  **Cover** in **Cartridge or disc › Image**.
 - A game that is not found is not asked for again for two weeks.
 
 ## How it is built
@@ -417,6 +417,7 @@ running.
 | `Launcher.kt` | Opening games in each emulator |
 | `Scraper.kt`, `ScreenScraper.kt` | Cover downloads |
 | `CartLabels.kt`, `RomHash.kt`, `NoIntroDat.kt`, `LabelMatch.kt` | Real cartridge labels: search, CRC32, No-Intro lists and name matching |
+| `Settings.kt` | Settings panel: sections, options and their values |
 | `Looks.kt` | Filters, bezels and framing for RetroArch |
 | `Logos.kt` | System card images |
 | `Music.kt` | Music player |

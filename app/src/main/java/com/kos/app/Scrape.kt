@@ -198,16 +198,20 @@ class ScrapeWorker(private val context: Context) {
         }
     }
 
+    /** No tiene etiqueta (o logo), o la que enseña es prestada de otra región. */
+    private fun needs(key: String, logo: Boolean): Boolean =
+        key !in (if (logo) CartLabels.logos else CartLabels.images) || CartLabels.lent(key, logo) in CartLabels.borrowed
+
     /** Recursos activados que le faltan al juego; las etiquetas y logos ya en disco se registran sin pedir nada. */
     private suspend fun wanted(def: SystemDef, game: Game, key: String): Set<MediaKind> {
         val base = game.file.nameWithoutExtension
-        if (key !in CartLabels.images) onDisk(CartLabels.labelsDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it } }
-        if (key !in CartLabels.logos) onDisk(CartLabels.logosDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it } }
+        if (needs(key, logo = false)) onDisk(CartLabels.labelsDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it; CartLabels.borrowed -= key } }
+        if (needs(key, logo = true)) onDisk(CartLabels.logosDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) } }
         return ScrapeSettings.kinds.filter { kind ->
             when (kind) {
-                MediaKind.Label -> key !in CartLabels.images
+                MediaKind.Label -> needs(key, logo = false)
                 // El logo solo hace falta en los cartuchos con franja de título.
-                MediaKind.Logo -> hasTitleSlot(def) && key !in CartLabels.logos && ScrapePaths.existing(context, def, game, kind) == null
+                MediaKind.Logo -> hasTitleSlot(def) && needs(key, logo = true) && ScrapePaths.existing(context, def, game, kind) == null
                 else -> ScrapePaths.existing(context, def, game, kind) == null
             }
         }.toSet()
@@ -217,8 +221,8 @@ class ScrapeWorker(private val context: Context) {
         val label = result.files[MediaKind.Label]
         val logo = result.files[MediaKind.Logo] ?: result.libretroLogo
         if (label != null || logo != null) withContext(Dispatchers.Main) {
-            label?.let { CartLabels.images[key] = it }
-            logo?.let { CartLabels.logos[key] = it }
+            label?.let { CartLabels.images[key] = it; CartLabels.borrowed -= key }
+            logo?.let { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) }
         }
     }
 

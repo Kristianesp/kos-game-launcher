@@ -14,13 +14,16 @@ object LabelMatch {
     private val TAG = Regex("\\(([^)]*)\\)")
     private val REV = Regex("^rev ([0-9a-z.]+)$")
     private val MARKS = Regex("\\p{M}+")
-    private val NOT_ALNUM = Regex("[^a-z0-9]+")
+    private val NOT_ALNUM = Regex("[^\\p{L}\\p{N}]+")
 
     /** Versiones que nunca se eligen solas: no son el juego que salió a la venta. */
     private val UNRELEASED = setOf("beta", "proto", "demo", "sample", "kiosk", "debug", "pirate", "hack")
 
     /** Regiones en el orden en que se prefieren cuando el archivo no dice la suya. */
     private val REGION_ORDER = listOf("usa", "world", "europe", "japan")
+
+    /** Si la etiqueta [found] es de la región que dice [fileName]; si no dice ninguna, cualquiera vale. */
+    fun sameRegion(fileName: String, found: String): Boolean = regions(fileName).let { own -> own.isEmpty() || regions(found).any { it in own } }
 
     /** Clave del título: sin etiquetas entre paréntesis, acentos, artículos ni signos; números romanos como cifras. */
     fun titleKey(name: String): String {
