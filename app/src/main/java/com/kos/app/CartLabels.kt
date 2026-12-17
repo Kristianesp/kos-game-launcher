@@ -94,6 +94,14 @@ class LabelWorker(private val context: Context) {
                     ensureActive()
                     if (Session.inGame || offline >= 3) break
                     val key = CartLabels.key(def.id, game)
+                    // Ya en disco (copiada de otra consola, por ejemplo) pero sin leer: se usa sin pedir nada.
+                    val base = game.file.nameWithoutExtension
+                    val labelHere = if (key in CartLabels.images) null else onDisk(CartLabels.labelsDir(context, def.id), base)
+                    val logoHere = if (key in CartLabels.logos) null else onDisk(CartLabels.logosDir(context, def.id), base)
+                    if (labelHere != null || logoHere != null) withContext(Dispatchers.Main) {
+                        labelHere?.let { CartLabels.images[key] = it }
+                        logoHere?.let { CartLabels.logos[key] = it }
+                    }
                     val wantsLabel = key !in CartLabels.images
                     val wantsLogo = hasTitleSlot(def) && key !in CartLabels.logos
                     val useSs = account != null && !ssStopped && screenScraperCovers(def)
@@ -128,6 +136,9 @@ class LabelWorker(private val context: Context) {
             withContext(Dispatchers.Main) { done(labels) }
         }
     }
+
+    private fun onDisk(dir: File, base: String): File? =
+        IMAGES.firstNotNullOfOrNull { ext -> File(dir, "$base.$ext").takeIf { it.isFile } }
 
     private class Outcome(
         val label: Boolean = false, val logo: Boolean = false, val labelFile: File? = null, val logoFile: File? = null,
