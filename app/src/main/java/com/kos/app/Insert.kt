@@ -62,6 +62,14 @@ private val Plunge = keyframes<Float> {
 /** Desde que empieza a caer hasta que encaja: ahí suena el chasquido (el roce va antes). */
 private const val SEAT_SOUND_MILLIS = 210L
 
+/** Con el telón echado, lo que se espera para dejar cerrada la ventana de debajo. */
+private const val UNDER_MILLIS = 450L
+
+/** Con el telón, el emulador carga mientras tanto: la animación va más ligera, lo justo para taparlo. */
+private const val QUICK_MOVE = 200
+private const val QUICK_TURN = 440
+private const val QUICK_SPIN = 640L
+
 /** Lo que tarda la pantalla en cerrarse en círculo al abrir un juego. */
 internal const val IRIS_MILLIS = 300L
 
@@ -75,6 +83,12 @@ internal fun Iris(launch: Boolean, wait: Long = 0L) {
     LaunchedEffect(launch) {
         if (!launch) {
             if (iris.value < 1f) iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            return@LaunchedEffect
+        }
+        if (Curtain.up) {
+            // El telón ya lo cierra por encima; aquí solo queda cerrado para cuando se vuelva.
+            delay(UNDER_MILLIS)
+            iris.snapTo(0f)
             return@LaunchedEffect
         }
         delay(wait)
@@ -96,10 +110,11 @@ internal fun Iris(launch: Boolean, wait: Long = 0L) {
  * Abrir un juego: lo demás se apaga, el cartucho sale de donde estaba ([spot]), da una vuelta y cae
  * en la ranura que asoma abajo; el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra
  * en círculo y así queda hasta que se vuelve del juego, cuando se abre igual.
- * Los tiempos suman lo que dice [launchMillis].
+ * Los tiempos suman lo que dice [launchMillis]. En el telón ([Curtain]), [seated] avisa de que ya ha entrado
+ * y la pantalla no se cierra: debajo está el juego.
  */
 @Composable
-internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launch: Boolean, tilted: Boolean) {
+internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launch: Boolean, tilted: Boolean, under: Boolean = false, seated: (() -> Unit)? = null) {
     val veil = remember { Animatable(0f) }
     val move = remember { Animatable(0f) }
     val turn = remember { Animatable(0f) }
@@ -112,24 +127,31 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
     val disc = spins(def)
     LaunchedEffect(launch) {
         if (!launch) {
-            // Se vuelve del juego: el cartucho sale de la ranura.
+            // Se vuelve del juego: el cartucho sale de la ranura. Con el telón echado solo se está cambiando de juego.
+            if (Curtain.up) return@LaunchedEffect
             if (iris.value < 1f) {
                 CartSounds.play(CartSounds.Kind.Eject)
                 iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
             }
             return@LaunchedEffect
         }
+        if (under) {
+            delay(UNDER_MILLIS)
+            iris.snapTo(0f)
+            return@LaunchedEffect
+        }
+        val quick = seated != null || Curtain.up
         veil.snapTo(0f); move.snapTo(0f); turn.snapTo(if (tilted && !disc) spot.yaw else 0f); pitch.snapTo(if (tilted) spot.pitch else 0f); slot.snapTo(0f); drop.snapTo(0f); iris.snapTo(1f)
         coroutineScope {
             launch { veil.animateTo(1f, tween(220)) }
-            move.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
+            move.animateTo(1f, tween(if (quick) QUICK_MOVE else 280, easing = FastOutSlowInEasing))
         }
         coroutineScope {
-            launch { delay(if (disc) 800 else 200); slot.animateTo(1f, tween(280, easing = LinearOutSlowInEasing)) }
+            launch { delay(if (quick) (if (disc) 300L else 60L) else if (disc) 800L else 200L); slot.animateTo(1f, tween(280, easing = LinearOutSlowInEasing)) }
             // Se pone derecho mientras da la vuelta, para entrar recto en la ranura.
-            launch { pitch.animateTo(0f, tween(520, easing = FastOutSlowInEasing)) }
+            launch { pitch.animateTo(0f, tween(if (quick) 360 else 520, easing = FastOutSlowInEasing)) }
             if (!disc) {
-                turn.animateTo(360f, tween(640, easing = FastOutSlowInEasing))
+                turn.animateTo(360f, tween(if (quick) QUICK_TURN else 640, easing = FastOutSlowInEasing))
                 launch { delay(SEAT_SOUND_MILLIS); CartSounds.play(CartSounds.Kind.Insert) }
                 drop.animateTo(1f, Plunge)
                 return@coroutineScope
@@ -139,17 +161,17 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
                 var last = withFrameNanos { it }
                 while (true) {
                     val now = withFrameNanos { it }
-                    speed = min(speed + SPIN_UP * (now - last) / 1e9f, SPIN_MAX)
+                    speed = min(speed + (if (quick) SPIN_UP * 2 else SPIN_UP) * (now - last) / 1e9f, SPIN_MAX)
                     turn.snapTo((turn.value + speed * (now - last) / 1e9f) % 360f)
                     last = now
                 }
             }
-            delay(1300)
+            delay(if (quick) QUICK_SPIN else 1300L)
             launch { delay(SEAT_SOUND_MILLIS); CartSounds.play(CartSounds.Kind.Insert) }
             drop.animateTo(1f, Plunge)
             spin.cancel()
         }
-        iris.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))
+        if (seated != null) seated() else iris.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))
     }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { here[0] = it.positionInRoot() }) {
         val wide = constraints.maxWidth.toFloat()
@@ -161,7 +183,7 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
         val gap = with(density) { 12.dp.toPx() }
         // Por debajo de la boca de la ranura el cartucho ya no se ve: está dentro.
         val mouth = tall - bar + gap * 1.5f
-        if (launch) {
+        if (launch && !under) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil.value }.background(Ink).then(backdrop(def)))
             Canvas(Modifier.fillMaxSize()) {
                 val top = tall - bar * slot.value

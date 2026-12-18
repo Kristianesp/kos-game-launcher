@@ -130,7 +130,9 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
             }
         }
     }
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    // Con [Launch.App.alone] no se le vacía la tarea: si tiene un juego, es él quien pregunta si se cambia.
+    val fresh = (system.active as? Launch.App)?.alone != true
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (fresh) Intent.FLAG_ACTIVITY_CLEAR_TASK else 0)
 
     return try {
         context.startActivity(intent, Dual.gameOptions(context, system))

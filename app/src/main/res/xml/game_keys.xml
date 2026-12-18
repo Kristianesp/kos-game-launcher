@@ -8,4 +8,4 @@
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="false"
     android:description="@string/game_keys_description"
-    android:notificationTimeout="100" />
+    android:notificationTimeout="0" />

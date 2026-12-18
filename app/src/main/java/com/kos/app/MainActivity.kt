@@ -18,10 +18,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** El cartucho de un juego (17 a 20) va aparte, en su propio cuadro: se abre manteniendo Y en la lista de juegos. */
 val CART_ROWS = listOf(17, 18, 19, 22, 20)
@@ -485,7 +487,8 @@ class MainActivity : ComponentActivity() {
             // Hasta Android 13 se puede cerrar el emulador cuando ya no se ve; desde Android 14 el sistema
             // ignora la petición y el emulador queda suspendido detrás hasta que haga falta su memoria.
             // Si se reabre el juego, basta un intento: el arranque nuevo sustituye a la sesión anterior.
-            for (wait in if (again) listOf(700L, 700L) else listOf(400L, 600L, 1000L, 2000L, 3000L)) {
+            // Con el telón echado se viene de [replaceRetroArch]: RetroArch ya se ha cerrado solo.
+            for (wait in if (again && Curtain.up) listOf(300L) else if (again) listOf(700L, 700L) else listOf(400L, 600L, 1000L, 2000L, 3000L)) {
                 delay(wait)
                 if (Session.inGame) return@launch
                 runCatching { manager.killBackgroundProcesses(pkg) }
@@ -715,7 +718,7 @@ class MainActivity : ComponentActivity() {
             return code != KeyEvent.KEYCODE_BACK
         }
         val system = ui.current ?: return code != KeyEvent.KEYCODE_BACK
-        if (ui.launching) return true
+        if (ui.launching || opening) return true
         if (ui.viewer != null) {
             if (repeat == 0 && (code in CONFIRM || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BACK)) ui.viewer = null
             return true
@@ -826,6 +829,7 @@ class MainActivity : ComponentActivity() {
         Session.pkg = packageOf(applicationContext, def.active)
         Session.inGame = true
         Session.startedAt = System.currentTimeMillis()
+        Session.turbo = false
         Dual.playing = Dual.gameDisplay
     }
 
@@ -838,8 +842,13 @@ class MainActivity : ComponentActivity() {
         track(def, game)
         Session.closing = Session.pkg
         Session.relaunch = true
+        Session.foreground = null
         showRetroArch(this)
-        window.decorView.postDelayed({ quitRetroArch(applicationContext) }, REPLACE_MS)
+        lifecycleScope.launch {
+            // Se le cierra en cuanto está delante; si el servicio no avisa, tras lo que suele tardar.
+            withTimeoutOrNull(REPLACE_MS) { while (Session.foreground != Session.pkg) delay(16); delay(120) }
+            quitRetroArch(applicationContext)
+        }
         // Por si no estaba abierto y lo que se ha traído es un RetroArch vacío: K'Os vuelve delante y sigue.
         window.decorView.postDelayed({
             if (Session.closing != null && !Session.launcherVisible) runCatching { startActivity(Dual.home(applicationContext)) }
@@ -850,9 +859,10 @@ class MainActivity : ComponentActivity() {
     private fun play(shown: GameSystem, game: Game, other: Boolean = Dual.other) {
         // En una colección el juego se abre con su sistema de verdad, y una app se abre sola.
         val system = ui.home(shown, game)
-        ui.launching = true
+        if (opening) return
         Dual.other = other
         game.app?.let { pkg ->
+            ui.launching = true
             lifecycleScope.launch {
                 delay(IRIS_MILLIS + 30)
                 when (val result = openApp(this@MainActivity, pkg, system.def)) {
@@ -874,21 +884,39 @@ class MainActivity : ComponentActivity() {
         // Si RetroArch se cerró él solo ya no está detrás: traerlo delante lo abriría vacío.
         if (Session.suspended && closedItself()) Session.suspended = false
         val behind = Session.suspended && system.def.active is Launch.RetroArch
-        // Desde Android 14 no se puede cerrar otra app tapada: hay que traer a RetroArch delante para cerrarlo.
-        if (behind && android.os.Build.VERSION.SDK_INT >= 34) return replaceRetroArch(system.def, game)
+        // Desde Android 14 no se puede cerrar otra app tapada, y en algunas consolas (AYN Thor) tampoco con
+        // Android 13: hay que traer a RetroArch delante para cerrarlo.
+        if (behind) {
+            opening = true
+            lifecycleScope.launch {
+                val veiled = try { raiseCurtain(system.def, game) } finally {
+                    ui.launching = true
+                    opening = false
+                }
+                // Con el telón ya cerrado del todo, para que no asome el juego anterior al traerlo delante.
+                if (veiled) delay(IRIS_MILLIS - 20)
+                replaceRetroArch(system.def, game)
+            }
+            return
+        }
+        opening = true
         lifecycleScope.launch {
-            if (behind) {
-                // Hasta Android 13 se cierra sin que se vea, tapado por K'Os.
-                Session.suspended = false
-                runCatching { getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(packageOf(applicationContext, system.def.active)) }
-                delay(250)
+            val look = async(Dispatchers.IO) { applyLook(system, game) }
+            // Puede venir echado de cerrar el juego anterior (ver [replaceRetroArch]).
+            val veiled = try { Curtain.up || raiseCurtain(system.def, game) } finally {
+                ui.launching = true
+                opening = false
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
-            delay(if (ui.shown == Covers.Media || Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else IRIS_MILLIS + 30)
-            val notice = withContext(Dispatchers.IO) { applyLook(system, game) }
+            // Con el telón va por encima, y el emulador se abre ya.
+            delay(if (veiled) CURTAIN_MS else if (ui.shown == Covers.Media || Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else IRIS_MILLIS + 30)
+            val notice = look.await()
             Session.resume = false
+            Session.boxes.clear()
             when (val result = launchGame(this@MainActivity, system.def, game)) {
                 LaunchResult.Started -> {
+                    if (veiled) Curtain.started(packageOf(applicationContext, system.def.active), (system.def.active as? Launch.App)?.loads ?: 0L)
+                    (system.def.active as? Launch.App)?.takeIf { it.alone }?.let { switchInside(it.pkg) }
                     ui.message = notice
                     launchedCore = (system.def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] ?: it.core }
                     launchedAt = android.os.SystemClock.elapsedRealtime()
@@ -909,8 +937,68 @@ class MainActivity : ComponentActivity() {
                     pickFolder.launch(result.hint)
                 }
             }
+            Curtain.drop()
             ui.launching = false
         }
+    }
+
+    /**
+     * WatermelonDS con otro juego abierto pregunta si lo cambia y, aceptado, carga el nuevo pero lo deja en
+     * pausa hasta que se sale y se vuelve: se le contesta y se le despierta, tapado por el telón.
+     */
+    private fun switchInside(pkg: String) {
+        val again = !Session.opened.add(pkg)
+        val service = Session.service ?: return
+        // Se contesta con un toque, que el servicio solo sabe dar en la pantalla principal.
+        if ((Dual.gameDisplay ?: android.view.Display.DEFAULT_DISPLAY) != android.view.Display.DEFAULT_DISPLAY) return
+        lifecycleScope.launch {
+            // Recién abierto, la pregunta saldría enseguida; un cuadro más tarde es un error al cargar, y ese hay que verlo.
+            // Con dos pantallas, una de las ventanas es la que pone en la otra.
+            val own = Dual.displays(this@MainActivity).size - 1
+            withTimeoutOrNull(if (again) ASK_MS * 3 else ASK_MS) { while (Session.boxes.size <= own) delay(16) } ?: return@launch
+            Curtain.hold(ANSWER_MS * 3 + SWITCH_MS + NUDGE_MS + 600)
+            // El cuadro tarda un poco en atender: de más, los toques caen en la pantalla de arriba de la DS, que no es táctil.
+            repeat(3) {
+                delay(ANSWER_MS)
+                service.accept()
+            }
+            delay(SWITCH_MS)
+            runCatching {
+                service.startActivity(Intent(service, NudgeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION), Dual.sameScreen())
+            }
+        }
+    }
+
+    /** Se está echando el telón: aún no se ve nada, pero otra pulsación no debe abrir otro juego. */
+    private var opening = false
+
+    /**
+     * Echa el telón: con una pantalla, el cartucho entra en él; con escaparate, entra en el de esa pantalla
+     * mientras la lista se cierra en círculo en el de la suya.
+     */
+    private suspend fun raiseCurtain(def: SystemDef, game: Game): Boolean {
+        if (game.media == null && !hasMedia(def)) return false
+        val second = Dual.second
+        val color = androidx.compose.ui.graphics.Color(def.color)
+        val sheets = if (second == null) {
+            val spot = Curtain.spot ?: return false
+            if (ui.shown != Covers.Media || (Dual.target(this, def)?.displayId ?: displayId) != displayId) return false
+            val tilted = ui.view != ViewMode.Cube
+            listOf(Curtain.Sheet(displayId) { done -> Insert(def, game, color, spot, launch = true, tilted = tilted, seated = done) })
+        } else {
+            val spot = Curtain.stage ?: return false
+            if (!Dual.stageMedia) return false
+            val (list, stage) = if (Dual.listOnSecond) second.displayId to displayId else displayId to second.displayId
+            listOf(
+                Curtain.Sheet(stage) { done -> Insert(def, game, color, spot, launch = true, tilted = true, seated = done) },
+                Curtain.Sheet(list) { done ->
+                    Iris(true)
+                    androidx.compose.runtime.LaunchedEffect(Unit) { done() }
+                },
+            )
+        }
+        Session.foreground = null
+        return Curtain.raise(Session.service, sheets)
     }
 
     private fun filterOf(def: SystemDef): Filter {
@@ -926,6 +1014,7 @@ class MainActivity : ComponentActivity() {
     /** La configuración va por carpeta de juegos, así que se escribe para la del juego que se abre. */
     private fun applyLook(system: GameSystem, game: Game): String? {
         val folder = game.file.parentFile?.name ?: return null
+        applyLanguage(applicationContext, system.def, game.file)
         Session.filter = filterOf(system.def)
         Session.frame = frameOf(system.def)
         return applyLook(applicationContext, system.def, Session.filter, Session.frame, folder, ui.oled, nativeExit = !gameKeysEnabled(this), resume = Session.resume)
@@ -1576,6 +1665,14 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val QUICK_EXIT_MS = 10_000L
         const val REPLACE_MS = 600L
+
+        /** Lo que tarda el cuadro de WatermelonDS en atender, y él en cargar el juego nuevo. */
+        const val ASK_MS = 450L
+        const val ANSWER_MS = 300L
+        const val SWITCH_MS = 1500L
+
+        /** Lo que tarda el telón en oscurecer la lista: antes no debe asomar la ventana del emulador. */
+        const val CURTAIN_MS = 120L
         /** Ya se buscó actualización en este arranque de la app. */
         private var checkedThisRun = false
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)

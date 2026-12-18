@@ -61,7 +61,7 @@ private val RETROARCH get() = File(Environment.getExternalStorageDirectory(), "R
 private val ASSETS get() = File(RETROARCH, "kos")
 
 /** Carpeta de configuración de RetroArch para el núcleo activo; null si el sistema usa otro emulador. */
-private fun folderOf(def: SystemDef): String? = (def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] }
+private fun folderOf(def: SystemDef): String? = (def.active as? Launch.RetroArch)?.let { coreFolder(it.core) }
 
 /** Filtros que se pueden elegir para el sistema. Los de 3D quedan fuera: les cuesta rendimiento. */
 fun filtersFor(def: SystemDef): List<Filter> =
@@ -96,20 +96,28 @@ private fun hotkeys(nativeExit: Boolean): List<String> = listOf(
     "autosave_interval = \"3\"",
 ) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"", "quit_press_twice = \"false\"") else emptyList()
 
-/** Centro, en fracción de pantalla, de las zonas táctiles: guardar estado, cargarlo y cargar el siguiente shader. */
+/**
+ * Centro, en fracción de pantalla, de las zonas táctiles: guardar estado, cargarlo, cargar el siguiente shader y poner o quitar el turbo.
+ * Las de la derecha van más adentro: en el borde, el panel lateral de la Retroid se queda el toque.
+ */
 val TOUCH_SAVE = 0.02f to 0.02f
-val TOUCH_LOAD = 0.98f to 0.02f
+val TOUCH_LOAD = 0.955f to 0.02f
 val TOUCH_SHADER = 0.02f to 0.98f
+val TOUCH_TURBO = 0.955f to 0.98f
+
+/** Veces la velocidad normal con el turbo: sin tope, en las consolas sencillas no se podría ni jugar. */
+const val TURBO_SPEED = 4
 
 /**
  * Zonas táctiles invisibles en las esquinas. Android no deja enviar botones a otra app, pero el
  * servicio de accesibilidad sí puede tocar la pantalla: así el menú de K'Os guarda y carga el
- * estado y cambia la imagen en vivo. Son diminutas para que no se pulsen sin querer.
+ * estado, cambia la imagen en vivo y pone el turbo. Son diminutas para que no se pulsen sin querer.
  */
-private fun touchZones(): String = "overlay0_full_screen = true\noverlay0_normalized = true\noverlay0_descs = 3\n" +
+private fun touchZones(): String = "overlay0_full_screen = true\noverlay0_normalized = true\noverlay0_descs = 4\n" +
     "overlay0_desc0 = \"save_state,${TOUCH_SAVE.first},${TOUCH_SAVE.second},rect,0.012,0.012\"\n" +
     "overlay0_desc1 = \"load_state,${TOUCH_LOAD.first},${TOUCH_LOAD.second},rect,0.012,0.012\"\n" +
-    "overlay0_desc2 = \"shader_next,${TOUCH_SHADER.first},${TOUCH_SHADER.second},rect,0.012,0.012\"\n"
+    "overlay0_desc2 = \"shader_next,${TOUCH_SHADER.first},${TOUCH_SHADER.second},rect,0.012,0.012\"\n" +
+    "overlay0_desc3 = \"toggle_fast_forward,${TOUCH_TURBO.first},${TOUCH_TURBO.second},rect,0.012,0.012\"\n"
 
 /** Carpeta con los presets que RetroArch carga en vivo con su acción «siguiente shader». */
 private val LIVE get() = File(ASSETS, "live")
@@ -192,6 +200,7 @@ fun applyLook(
         lines += "menu_show_load_content_animation = \"false\""
         lines += "notification_show_remap_load = \"false\""
         lines += "notification_show_autoconfig = \"false\""
+        lines += "fastforward_ratio = \"$TURBO_SPEED.000000\""
         if (resume) lines += "savestate_auto_load = \"true\""
         lines += "video_shader_dir = \"${LIVE.path}\""
         var overlay = File(ASSETS, "touch.cfg")

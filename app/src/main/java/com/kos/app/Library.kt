@@ -18,7 +18,9 @@ sealed interface Launch {
 
     /**
      * Emulador independiente al que se le pasa el juego como URI. [activity] puede ser relativa al
-     * paquete (".Main") o completa; [extra] es el extra donde algunos esperan además la URI.
+     * paquete (".Main") o completa; [extra] es el extra donde algunos esperan además la URI. [loads]: lo
+     * que tarda su propia pantalla de carga, en ms, para no enseñarla al abrir. [alone]: cambia de
+     * juego sin cerrarse, y no sabe hacerlo si se le vacía la tarea.
      */
     data class App(
         override val label: String,
@@ -26,6 +28,8 @@ sealed interface Launch {
         val activity: String,
         val extra: String? = null,
         val action: String = Intent.ACTION_VIEW,
+        val loads: Long = 0L,
+        val alone: Boolean = false,
     ) : Launch
 
     /** Colecciones y sistemas propios: cada juego se abre con el de su sistema, y cada app sola. */
@@ -80,6 +84,9 @@ val CORE_NAMES = mapOf(
     "fbneo" to "FinalBurn Neo", "mame2003_plus" to "MAME 2003-Plus", "retro8" to "Retro8",
 )
 
+/** Carpeta de configuración de RetroArch para ese núcleo: la de su nombre interno, que en Dolphin no es el que se enseña. */
+fun coreFolder(core: String): String? = if (core == "dolphin") "dolphin-emu" else CORE_NAMES[core]
+
 private fun ra(core: String) = Launch.RetroArch(core)
 private fun cores(vararg cores: String): List<Launch> = cores.map { Launch.RetroArch(it) }
 
@@ -92,7 +99,7 @@ private val FLYCAST = Launch.App("Flycast", "com.flycast.emulator", ".MainActivi
 private val REDREAM = Launch.App("Redream", "io.recompiled.redream", ".MainActivity")
 private val MELONDS = Launch.App("melonDS", "me.magnum.melonds", ".ui.emulator.EmulatorActivity", "uri", "me.magnum.melonds.LAUNCH_ROM")
 // Derivado de melonDS (melonDualDS): otro paquete, con las clases del original.
-private val WATERMELONDS = Launch.App("WatermelonDS", "me.magnum.melondualds", "me.magnum.melonds.ui.emulator.EmulatorActivity", "uri", "me.magnum.melondualds.LAUNCH_ROM")
+private val WATERMELONDS = Launch.App("WatermelonDS", "me.magnum.melondualds", "me.magnum.melonds.ui.emulator.EmulatorActivity", "uri", "me.magnum.melondualds.LAUNCH_ROM", loads = 1600L, alone = true)
 private val AZAHAR = Launch.App("Azahar", "org.azahar_emu.azahar", "org.citra.citra_emu.activities.EmulationActivity")
 private val EDEN = Launch.App("Eden", "dev.eden.eden_emulator", "org.yuzu.yuzu_emu.activities.EmulationActivity")
 private val EDEN_NIGHTLY = Launch.App("Eden Nightly", "dev.eden.eden_emulator.nightly", "org.yuzu.yuzu_emu.activities.EmulationActivity")

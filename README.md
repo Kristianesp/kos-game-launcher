@@ -110,6 +110,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
+- **Fast start.** With the in-game menu turned on, the emulator starts loading as soon as you press **A**, underneath the animation: when the cartridge clicks in, the game is already on screen (around 1.3 seconds with RetroArch on a Retroid Pocket Classic). If another game was still open in RetroArch or WatermelonDS, K'Os closes it first, out of sight; anything you had not saved in it is lost.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. Game Boy and Game Boy Color carry the embossed «Nintendo GAME BOY™» on the plastic, and Game Boy Advance «GAME BOY ADVANCE», as on the originals. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 
   ![Cartridges redrawn from photos: Nintendo 64, DS, Mega Drive, 32X, Master System and the back of the Mega Drive](docs/cartuchos-fotos.png)
@@ -246,6 +247,8 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
 
 - **Continue** — back to the game (B does the same).
 - **Save state** and **Load state** — in RetroArch, on the quick-save slot.
+- **Turbo** — in RetroArch, the game at four times its speed, to grind or skip waits; a ▶▶ icon reminds
+  you. Every game starts at normal speed.
 - **Filter** and **Framing** — on RetroArch systems. They take effect at once when you return to
   the game, without restarting it. Adding or removing the bezel (and framing on arcade) needs
   RetroArch reopened: *Apply changes* shows up then and reopens it at the same point in a couple of
@@ -272,7 +275,7 @@ itself. If you downloaded K'Os, do this once:
    K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.
 
 What the service does and does not do: it watches SELECT and START and which app is in front, and
-taps invisible spots in RetroArch's corners when you choose to save, load or change the picture. It never keeps
+taps invisible spots in RetroArch's corners when you choose to save, load, turbo or change the picture. It never keeps
 a button press for itself, does not read the screen and sends nothing anywhere. You
 can turn it off whenever you like in Android's accessibility settings.
 
@@ -298,8 +301,8 @@ not added there.
 
 Android does not let an app press buttons in another one, and RetroArch for Android takes no
 commands from outside. What an accessibility service can do is touch the screen, so K'Os gives
-RetroArch an invisible touch layer with three tiny zones in the corners (save top left, load top
-right, reload the picture bottom left) and taps them for you. Touching exactly there with a finger
+RetroArch an invisible touch layer with four tiny zones in the corners (save top left, load top
+right, reload the picture bottom left, turbo bottom right) and taps them for you. Touching exactly there with a finger
 does the same.
 
 Filter and framing are a shader: K'Os writes the new one and asks RetroArch to load it, which is
@@ -311,13 +314,26 @@ filter to 12 % with LCD and 17 % with CRT).
 loads it by itself; your quick save is left as it was. It needs RetroArch to keep its states in the
 usual folder (`RetroArch/states`); otherwise the game restarts from the beginning.
 
+### Game language
+
+Some games pick their language from the console's. The first time you open a game, K'Os sets the
+RetroArch cores that come fixed to English (Flycast, Dolphin and melonDS) to its own language, once: if
+you change it in RetroArch afterwards, it stays as you leave it. melonDS DS, DeSmuME and PPSSPP already
+follow RetroArch's language. The first three have no Portuguese, so nothing is changed there.
+
+Standalone emulators keep their settings where no other app can write, so it has to be chosen in each
+one: Flycast, Dolphin, Azahar, Eden, Cemu, melonDS and WatermelonDS ship in English; PPSSPP follows
+Android's language; on PlayStation 2 it is chosen inside the BIOS itself. Game Boy, NES, SNES, Nintendo
+64, Mega Drive and PlayStation have no system language: the game's version or its menu decides.
+
 ### Limits worth knowing
 
 - RetroArch is really closed when you exit from the menu. Standalone emulators are not: since
   Android 14 no ordinary app may close another one, so they stay suspended in the background (using
   no CPU) until Android needs the memory or you open another game with them. Up to Android 13 K'Os
   closes them.
-- Save states and image options of standalone emulators are handled in their own menus.
+- Save states, turbo and image options of standalone emulators are handled in their own menus: they do
+  not let another app trigger them.
 
 ## Installation
 
@@ -426,6 +442,8 @@ running.
 | `Music.kt` | Music player |
 | `Update.kt` | Update check, download and install |
 | `Insert.kt` | Launch animation: the cartridge or disc going into the slot |
+| `CoreLanguage.kt` | Console language for the RetroArch cores that do not follow RetroArch's |
+| `Curtain.kt` | Curtain: the animation on top while the emulator loads underneath |
 | `Intro.kt` | Start-up animation |
 | `GameMenu.kt` | In-game menu and the service that sees SELECT + START |
 | `Status.kt` | Status bar |

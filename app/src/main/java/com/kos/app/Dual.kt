@@ -498,7 +498,7 @@ fun Stage(ui: UiState) {
         if (system == null || ui.intro) return@BoxWithConstraints
         val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
         val wide = constraints.maxWidth / scale
-        val spot = remember { Spot() }
+        val spot = remember { Spot().also { Curtain.stage = it } }
         CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale), LocalSpot provides spot) {
             val launch = ui.launching || Dual.playing != null
             Column(
@@ -556,7 +556,7 @@ fun Stage(ui: UiState) {
             }
             if (ui.screen == Screen.Games) {
                 ui.games(system).getOrNull(ui.indexOf(system))?.takeIf { Dual.stageMedia && (it.media != null || hasMedia(it.home ?: system.def)) }?.let {
-                    Insert(it.home ?: system.def, it, accent, spot, launch, tilted = true)
+                    Insert(it.home ?: system.def, it, accent, spot, launch, tilted = true, under = Curtain.up)
                 }
             }
         }

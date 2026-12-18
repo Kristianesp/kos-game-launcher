@@ -71,6 +71,14 @@
             android:taskAffinity=""
             android:theme="@style/Kos.Menu" />
 
+        <activity
+            android:name=".NudgeActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <!-- Ve SELECT + START con un juego delante. Lo activa el usuario en Accesibilidad. -->
         <service
             android:name=".GameKeys"

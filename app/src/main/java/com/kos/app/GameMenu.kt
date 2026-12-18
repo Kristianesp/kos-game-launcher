@@ -75,6 +75,12 @@ object Session {
 
     /** Última app que se puso delante, según el servicio. */
     var foreground: String? = null
+
+    /** Emuladores que ya se han abierto desde K'Os y pueden seguir detrás con su juego. */
+    val opened = HashSet<String>()
+
+    /** Ventanas, además de su pantalla, que ha enseñado el emulador desde que se le mandó abrir el juego: por su clase. */
+    val boxes = HashSet<String>()
     var menu: MenuActivity? = null
 
     /** Al volver al lanzador: emulador que hay que cerrar y si después se reabre el juego. */
@@ -92,6 +98,9 @@ object Session {
     /** Imagen con la que está corriendo el juego, para saber qué ha cambiado en el menú. */
     var filter = Filter.None
     var frame = Frame.Original
+
+    /** El juego corre acelerado. Cada arranque empieza a velocidad normal. */
+    var turbo = false
 
     /** Se está guardando la partida para reiniciar: el combo no debe abrir otro menú. */
     var busy = false
@@ -146,10 +155,13 @@ private fun stateFiles(game: Game): List<File> {
 
 private fun stamp(file: File) = file.lastModified() to file.length()
 
-/** Toca una zona de la capa invisible de RetroArch, una vez quitado el menú de encima. */
-private fun touch(spot: Pair<Float, Float>) {
+/** Toca por orden zonas de la capa invisible de RetroArch, una vez quitado el menú de encima. */
+private fun touch(spots: List<Pair<Float, Float>>) {
     Session.menu?.finish()
-    Handler(Looper.getMainLooper()).postDelayed({ Session.service?.tap(spot) }, RETROARCH_FRONT_MS)
+    val handler = Handler(Looper.getMainLooper())
+    spots.forEachIndexed { index, spot ->
+        handler.postDelayed({ Session.service?.tap(spot) }, RETROARCH_FRONT_MS + index * NEXT_TAP_MS)
+    }
 }
 
 /**
@@ -232,16 +244,22 @@ class GameKeys : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg != "com.android.systemui") Session.foreground = pkg
+        // Un cuadro o su ventana en la otra pantalla; la clase puede venir ofuscada, pero son distintas.
+        val name = event.className?.toString() ?: return
+        if (pkg == Session.pkg && !name.endsWith("Activity") && !name.startsWith("android.widget.") && !name.startsWith("android.view.")) Session.boxes += name
     }
 
     override fun onInterrupt() = Unit
 
     override fun onServiceConnected() {
         Session.service = this
+        // Sin agrupar: de dos ventanas seguidas solo llegaría la última, y se perdería la pregunta del emulador.
+        serviceInfo = serviceInfo?.apply { notificationTimeout = 0 }
     }
 
     override fun onDestroy() {
         if (Session.service === this) Session.service = null
+        Curtain.drop()
         super.onDestroy()
     }
 
@@ -255,6 +273,15 @@ class GameKeys : AccessibilityService() {
         val path = Path().apply { moveTo(x, y); lineTo(x, y) }
         val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, TAP_MS)).build()
         return dispatchGesture(gesture, null, null)
+    }
+
+    /** Pulsa el botón de aceptar de un cuadro de Android de una línea, centrado: va abajo a la derecha. */
+    fun accept(): Boolean {
+        val size = Point()
+        @Suppress("DEPRECATION")
+        getSystemService(WindowManager::class.java).defaultDisplay.getRealSize(size)
+        val dp = resources.displayMetrics.density
+        return tap((size.x * 0.825f - 68 * dp) / size.x to (size.y * 0.5f + 49 * dp) / size.y)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -284,11 +311,24 @@ class GameKeys : AccessibilityService() {
     }
 }
 
+/** Tapa del todo un momento la app de debajo, en negro, para que pase por la parada y siga como al volver a ella. */
+class NudgeActivity : android.app.Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.decorView.postDelayed({ finish() }, NUDGE_MS)
+    }
+}
+
+internal const val NUDGE_MS = 500L
+
 private const val RETROARCH_FRONT_MS = 400L
 private const val RETROARCH_QUIT_MS = 500L
+
+/** Entre dos toques seguidos: uno nuevo cancela el que aún no ha terminado. */
+private const val NEXT_TAP_MS = 250L
 private const val BACKUP = ".kos"
 
-private enum class MenuRow { Continue, Save, Load, Filter, Framing, Restart, Exit }
+private enum class MenuRow { Continue, Save, Load, Turbo, Filter, Framing, Restart, Exit }
 
 /** Menú translúcido sobre el juego. Al abrirse, el emulador queda en pausa por perder el foco. */
 class MenuActivity : ComponentActivity() {
@@ -297,6 +337,7 @@ class MenuActivity : ComponentActivity() {
     private var selected by mutableStateOf(0)
     private var filter by mutableStateOf(Filter.None)
     private var frame by mutableStateOf(Frame.Original)
+    private var turbo by mutableStateOf(Session.turbo)
 
     /** La imagen elegida no es la que está en pantalla; [live] si se puede cambiar sin reabrir el juego. */
     private val changed get() = filter != Session.filter || frame != Session.frame
@@ -320,6 +361,7 @@ class MenuActivity : ComponentActivity() {
                 MenuRow.Continue,
                 MenuRow.Save.takeIf { states },
                 MenuRow.Load.takeIf { states },
+                MenuRow.Turbo.takeIf { states },
                 MenuRow.Filter.takeIf { filtersFor(def).size > 1 },
                 MenuRow.Framing.takeIf { framesFor(def).size > 1 },
                 MenuRow.Restart,
@@ -328,7 +370,7 @@ class MenuActivity : ComponentActivity() {
         }
         setContent {
             BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)), contentAlignment = Alignment.Center) {
-                val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
+                val scale = min(constraints.maxHeight / (if (rows.size > 7) 600f else 540f), constraints.maxWidth / 620f)
                 CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { Panel() }
             }
         }
@@ -368,6 +410,7 @@ class MenuActivity : ComponentActivity() {
             rows.forEachIndexed { index, row ->
                 val active = index == selected
                 val value = when (row) {
+                    MenuRow.Turbo -> "×${if (turbo) TURBO_SPEED else 1}"
                     MenuRow.Filter -> filter.label
                     MenuRow.Framing -> frame.label
                     else -> null
@@ -383,6 +426,7 @@ class MenuActivity : ComponentActivity() {
                         MenuRow.Continue -> S.MENU_CONTINUE.s
                         MenuRow.Save -> S.MENU_SAVE.s
                         MenuRow.Load -> S.MENU_LOAD.s
+                        MenuRow.Turbo -> "Turbo"
                         MenuRow.Filter -> S.FILTER.s
                         MenuRow.Framing -> S.FRAMING.s
                         MenuRow.Restart -> if (changed && !live) S.MENU_APPLY.s else S.MENU_RESTART.s
@@ -411,6 +455,7 @@ class MenuActivity : ComponentActivity() {
     private fun change(delta: Int) {
         val def = Session.system ?: return
         when (rows[selected]) {
+            MenuRow.Turbo -> turbo = !turbo
             MenuRow.Filter -> {
                 filter = step(filtersFor(def), filter, delta)
                 prefs.edit().putInt("filter_${def.id}", filter.ordinal).apply()
@@ -430,18 +475,26 @@ class MenuActivity : ComponentActivity() {
         if (changed && live && def != null && folder != null && prepareLive(this, def, filter, frame, folder)) {
             Session.filter = filter
             Session.frame = frame
-            touch(TOUCH_SHADER)
+            leave(TOUCH_SHADER)
         } else {
-            finish()
+            leave()
         }
+    }
+
+    /** Quita el menú y toca esas zonas; antes, la del turbo si se ha cambiado. */
+    private fun leave(vararg spots: Pair<Float, Float>) {
+        val switch = turbo != Session.turbo
+        Session.turbo = turbo
+        touch(listOfNotNull(TOUCH_TURBO.takeIf { switch }) + spots)
     }
 
     private fun accept() {
         when (rows[selected]) {
             MenuRow.Continue -> back()
             MenuRow.Filter, MenuRow.Framing -> change(1)
-            MenuRow.Save -> touch(TOUCH_SAVE)
-            MenuRow.Load -> touch(TOUCH_LOAD)
+            MenuRow.Turbo -> { turbo = !turbo; back() }
+            MenuRow.Save -> leave(TOUCH_SAVE)
+            MenuRow.Load -> leave(TOUCH_LOAD)
             MenuRow.Restart -> if (changed && !live) applyChanges(this) else exitGame(this, relaunch = true)
             MenuRow.Exit -> exitGame(this)
         }

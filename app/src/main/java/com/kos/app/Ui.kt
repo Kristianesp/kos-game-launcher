@@ -147,7 +147,7 @@ private fun Screens(ui: UiState) {
         animationSpec = tween(280),
         label = "accent",
     )
-    val spot = remember { Spot() }
+    val spot = remember { Spot().also { Curtain.spot = it } }
     Box(Modifier.fillMaxSize().then(backdrop(ui.current?.def))) {
         CompositionLocalProvider(LocalSpot provides spot) {
         when {
@@ -179,7 +179,7 @@ private fun Screens(ui: UiState) {
         // En una colección, cada juego con el soporte de su sistema.
         val home = chosen?.home ?: system?.def
         if (home != null && chosen != null && ui.shown == Covers.Media && Dual.second == null && (chosen.media != null || hasMedia(home))) {
-            Insert(home, chosen, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube)
+            Insert(home, chosen, accent, spot, ui.launching, tilted = ui.view != ViewMode.Cube, under = Curtain.up)
         } else {
             // Sin cartucho que entre aquí, la pantalla se cierra en círculo igual, para que el emulador no
             // aparezca de golpe; con escaparate, cuando el cartucho de la otra pantalla ya ha caído.
