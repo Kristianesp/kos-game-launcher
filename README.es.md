@@ -94,7 +94,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. **Ajustes › Dos pantallas › Imagen** elige qué enseña el escaparate, aparte de la lista: cartucho o disco, caja en 3D o carátula plana; su tamaño se elige debajo, en **Tamaño** (pequeño, intermedio o grande, que llena la pantalla), y **Tamaño de la lista** encoge los juegos cuando la lista va en la otra pantalla. Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Dos pantallas › Segunda pantalla**.
 - **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juegos** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca; **Sonido de los vídeos** los silencia (a pantalla completa suenan siempre, y con la música de K'Os puesta, nunca). **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo. También en las fotos reales de los cartuchos el vídeo va en el sitio de la etiqueta, y crece o mengua con el cartucho.
 - **Animación al abrir un juego.** Todo lo demás se apaga, el cartucho da una vuelta en 3D y cae en la ranura que asoma abajo, con un tope al llegar a los contactos y un chasquido al encajar (y otro al sacarlo al volver; se apagan en **Ajustes › Juegos › Sonido del cartucho**); el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra en círculo, tapando el arranque del emulador, y se abre igual al volver; con las carátulas o las cajas, sin cartucho que enseñar, el círculo se cierra solo, para que no se vea el salto.
-- **Arranque rápido.** Con el menú en el juego activado, el emulador empieza a cargar en cuanto pulsas **A**, debajo de la animación: cuando el cartucho encaja, el juego ya está en pantalla (en torno a 1,3 segundos con RetroArch en una Retroid Pocket Classic). Si quedaba otro juego abierto en RetroArch o en WatermelonDS, K'Os lo cierra antes, sin que se vea; lo que no hayas guardado en él se pierde.
+- **Arranque rápido.** Con el menú en el juego activado, el emulador empieza a cargar en cuanto pulsas **A**, debajo de la animación: cuando el cartucho encaja, el juego ya está en pantalla (en torno a 1,3 segundos con RetroArch en una Retroid Pocket Classic). Si quedaba otro juego abierto en RetroArch o en WatermelonDS, K'Os lo cierra antes, sin que se vea; en RetroArch queda guardado donde estaba, en WatermelonDS se pierde lo que no hayas guardado.
 - **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi y Atomiswave están redibujados a partir de fotos de los reales, muchos con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. Los de Game Boy y Game Boy Color llevan en relieve «Nintendo GAME BOY™» en el plástico, y el de Game Boy Advance «GAME BOY ADVANCE», como los originales. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
 
   ![Cartuchos redibujados a partir de fotos: Nintendo 64, DS, Mega Drive, 32X, Master System y el dorso de la Mega Drive](docs/cartuchos-fotos.png)
@@ -110,6 +110,13 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
 - **Colores de carcasa por juego.** Los cartuchos que se vendieron en un color especial salen de ese color: Pokémon Rojo, Azul, Amarillo, Oro, Plata y Cristal, Donkey Kong Land, los Pokémon de Game Boy Advance, Famicom Mini, los Zelda dorados y varias decenas más, reconocidos por el nombre del archivo y su región, también en francés, alemán e italiano. Los tonos están sacados de fotos de los originales, y el plástico tiene su acabado: Oro y Plata llevan purpurina, Cristal es azul translúcido con purpurina y los Pokémon de Game Boy Advance son translúcidos. En Game Boy Color el resto lo dice la cabecera de la ROM: carcasa transparente si el juego solo va en la Color y negra si también va en la Game Boy clásica; si la ROM está comprimida y no se puede leer, se decide por el nombre. Los acabados se dibujan una vez por cartucho, así que no restan fluidez. El cartucho base de Game Boy es el gris neutro del original y el de Game Boy Color, antracita.
+- **Recientes y seguir donde lo dejaste.** La tarjeta **Recientes**, la primera de la lista, lleva los diez
+  últimos juegos que has abierto, de cualquier sistema. En RetroArch, al salir de un juego con el menú de
+  K'Os se guarda solo en el punto exacto, y al abrirlo otra vez sigues ahí; *Reiniciar juego*, en el menú, empieza de
+  cero. Tus ranuras de guardado no se tocan. Se desactivan en **Ajustes › Sistemas › Juegos recientes** y
+  **Ajustes › Juegos › Seguir donde lo dejaste**.
+
+  ![Los últimos juegos, de cualquier sistema](docs/recientes.png)
 - **Colecciones y favoritos.** Los juegos marcados con **SELECT** forman solos la colección
   **Favoritos**, al principio de la lista de sistemas. En **Ajustes › Sistemas › Nueva colección** se
   crean otras con juegos de cualquier sistema: se escribe el nombre y se eligen los juegos con un
@@ -244,7 +251,7 @@ En el reproductor de música: **A** reproducir/pausa, **← →** anterior/sigui
   juego, sin reiniciarlo. Poner o quitar el marco (y el encuadre en arcade) necesita reabrir
   RetroArch: ahí aparece *Aplicar cambios*, que lo reabre en el mismo punto en un par de segundos.
 - **Reiniciar juego** — lo cierra y lo vuelve a abrir desde el principio.
-- **Salir a K'Os** — cierra el juego y vuelve al lanzador.
+- **Salir a K'Os** — guarda por dónde ibas (en RetroArch), cierra el juego y vuelve al lanzador.
 
 Mantén los dos botones alrededor de un segundo para salir directamente sin pasar por el menú.
 
@@ -292,9 +299,9 @@ lo toca y ahí no se añaden los atajos.
 
 Android no deja a una app pulsar botones en otra, y RetroArch para Android no admite órdenes desde
 fuera. Lo que sí puede hacer un servicio de accesibilidad es tocar la pantalla, así que K'Os le
-carga a RetroArch una capa táctil invisible con cuatro zonas diminutas en las esquinas (guardar
+carga a RetroArch una capa táctil invisible con cinco zonas diminutas en las esquinas (guardar
 arriba a la izquierda, cargar arriba a la derecha, recargar la imagen abajo a la izquierda, turbo abajo
-a la derecha) y las
+a la derecha y salir, junto a la de recargar, que pide dos toques seguidos) y las
 toca por ti. Si tocas justo ahí con el dedo harás lo mismo.
 
 El filtro y el encuadre son un shader: K'Os escribe el nuevo y le pide a RetroArch que lo cargue,
@@ -321,11 +328,14 @@ juego o su menú.
 
 ### Límites que conviene saber
 
+- Seguir donde lo dejaste necesita salir con el menú de K'Os (SELECT + START). Si sales con el botón de
+  inicio, el juego queda detrás y se guarda al abrir otro; si antes se apaga la consola, se conserva lo
+  guardado dentro del juego. Un estado más viejo que ese guardado no se carga, para no pisarlo.
 - RetroArch se cierra de verdad al salir desde el menú. Los emuladores independientes no: desde
   Android 14 ninguna app normal puede cerrar otra, así que quedan suspendidos en segundo plano (sin
   gastar CPU) hasta que Android necesita la memoria o abres otro juego con ellos. Hasta Android 13
   K'Os los cierra.
-- Los estados guardados, el turbo y las opciones de imagen de los emuladores independientes se manejan
+- Los estados guardados, seguir donde lo dejaste, el turbo y las opciones de imagen de los emuladores independientes se manejan
   desde sus propios menús: no dejan que otra app los active.
 
 ## Instalación
@@ -337,10 +347,11 @@ juego o su menú.
 
 ### Actualizaciones
 
-Cada vez que arranca, K'Os pregunta a GitHub si hay una versión más nueva y te avisa. Para
-instalarla abre **START → Actualización**: descarga el APK y se lo pasa al instalador de Android, que
-pide confirmación (la primera vez, también permiso para instalar aplicaciones desde K'Os). Desde esa
-misma fila puedes buscar a mano. Android solo acepta la actualización si va firmada con la misma
+Cada vez que arranca, K'Os pregunta a GitHub si hay una versión más nueva y, si la hay, ofrece
+instalarla: **A** descarga el APK y se lo pasa al instalador de Android, que pide confirmación (la primera
+vez, también permiso para instalar aplicaciones desde K'Os); **B** lo deja para el próximo arranque. Si la
+WiFi aún no ha conectado lo reintenta, y al volver a K'Os horas después mira otra vez. En **START → K'Os ›
+Actualización** puedes buscar a mano. Android solo acepta la actualización si va firmada con la misma
 clave que la versión instalada. La 0.1 beta no trae actualizador y se firmó con otra clave:
 desinstálala e instala la 0.2 a mano una vez (favoritos y ajustes empiezan de cero).
 
@@ -440,7 +451,7 @@ los juegos más cercanos al elegido. Se para al abrir un juego y no deja nada en
 | `GameMenu.kt` | Menú dentro del juego y servicio que ve SELECT + START |
 | `Status.kt` | Barra de estado |
 | `Strings.kt` | Traducciones de la interfaz |
-| `Shelves.kt` | Favoritos, colecciones, sistemas de apps y teclado |
+| `Shelves.kt` | Recientes, favoritos, colecciones, sistemas de apps y teclado |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
 | `Dual.kt` | Segunda pantalla, escaparate, vídeos y visor |
 

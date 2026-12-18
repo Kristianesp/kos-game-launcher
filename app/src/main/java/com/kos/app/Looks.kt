@@ -94,16 +94,17 @@ private fun hotkeys(nativeExit: Boolean): List<String> = listOf(
     "input_load_state_btn = \"${KeyEvent.KEYCODE_BUTTON_L1}\"",
     "input_menu_toggle_btn = \"${KeyEvent.KEYCODE_BUTTON_X}\"",
     "autosave_interval = \"3\"",
-) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"", "quit_press_twice = \"false\"") else emptyList()
+) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"", "quit_press_twice = \"false\"") else listOf("quit_press_twice = \"true\"")
 
 /**
- * Centro, en fracción de pantalla, de las zonas táctiles: guardar estado, cargarlo, cargar el siguiente shader y poner o quitar el turbo.
+ * Centro, en fracción de pantalla, de las zonas táctiles: guardar estado, cargarlo, cargar el siguiente shader, poner o quitar el turbo y salir.
  * Las de la derecha van más adentro: en el borde, el panel lateral de la Retroid se queda el toque.
  */
 val TOUCH_SAVE = 0.02f to 0.02f
 val TOUCH_LOAD = 0.955f to 0.02f
 val TOUCH_SHADER = 0.02f to 0.98f
 val TOUCH_TURBO = 0.955f to 0.98f
+val TOUCH_EXIT = 0.06f to 0.98f
 
 /** Veces la velocidad normal con el turbo: sin tope, en las consolas sencillas no se podría ni jugar. */
 const val TURBO_SPEED = 4
@@ -111,13 +112,21 @@ const val TURBO_SPEED = 4
 /**
  * Zonas táctiles invisibles en las esquinas. Android no deja enviar botones a otra app, pero el
  * servicio de accesibilidad sí puede tocar la pantalla: así el menú de K'Os guarda y carga el
- * estado, cambia la imagen en vivo y pone el turbo. Son diminutas para que no se pulsen sin querer.
+ * estado, cambia la imagen en vivo, pone el turbo y cierra RetroArch. Son diminutas para que no se pulsen
+ * sin querer, y la de salir pide dos toques seguidos.
  */
-private fun touchZones(): String = "overlay0_full_screen = true\noverlay0_normalized = true\noverlay0_descs = 4\n" +
+private fun touchZones(): String = "overlay0_full_screen = true\noverlay0_normalized = true\noverlay0_descs = 5\n" +
     "overlay0_desc0 = \"save_state,${TOUCH_SAVE.first},${TOUCH_SAVE.second},rect,0.012,0.012\"\n" +
     "overlay0_desc1 = \"load_state,${TOUCH_LOAD.first},${TOUCH_LOAD.second},rect,0.012,0.012\"\n" +
     "overlay0_desc2 = \"shader_next,${TOUCH_SHADER.first},${TOUCH_SHADER.second},rect,0.012,0.012\"\n" +
-    "overlay0_desc3 = \"toggle_fast_forward,${TOUCH_TURBO.first},${TOUCH_TURBO.second},rect,0.012,0.012\"\n"
+    "overlay0_desc3 = \"toggle_fast_forward,${TOUCH_TURBO.first},${TOUCH_TURBO.second},rect,0.012,0.012\"\n" +
+    "overlay0_desc4 = \"exit_emulator,${TOUCH_EXIT.first},${TOUCH_EXIT.second},rect,0.012,0.012\"\n"
+
+/** La configuración de la carpeta de ese juego es de K'Os, así que RetroArch lleva las zonas táctiles. */
+fun hasTouchZones(def: SystemDef, game: Game): Boolean = runCatching {
+    val override = File(RETROARCH, "config/${folderOf(def)}/${game.file.parentFile?.name}.cfg")
+    override.exists() && ours(override)
+}.getOrDefault(false)
 
 /** Carpeta con los presets que RetroArch carga en vivo con su acción «siguiente shader». */
 private val LIVE get() = File(ASSETS, "live")
@@ -175,10 +184,13 @@ fun prepareLive(context: Context, def: SystemDef, filter: Filter, frame: Frame, 
     true
 }.getOrDefault(false)
 
-/** [resume]: al abrir, RetroArch carga el estado automático que K'Os dejó al reiniciar el juego. */
+/**
+ * [resume]: al abrir, RetroArch carga el estado automático que haya, el de la última vez o el que K'Os dejó
+ * al reiniciar el juego. [keep]: lo guarda al cerrarse.
+ */
 fun applyLook(
     context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String,
-    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false,
+    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false, keep: Boolean = false,
 ): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
@@ -201,7 +213,8 @@ fun applyLook(
         lines += "notification_show_remap_load = \"false\""
         lines += "notification_show_autoconfig = \"false\""
         lines += "fastforward_ratio = \"$TURBO_SPEED.000000\""
-        if (resume) lines += "savestate_auto_load = \"true\""
+        if (keep || resume) lines += "savestate_auto_load = \"$resume\""
+        if (keep) lines += "savestate_auto_save = \"true\""
         lines += "video_shader_dir = \"${LIVE.path}\""
         var overlay = File(ASSETS, "touch.cfg")
         var opacity = "0.000000"

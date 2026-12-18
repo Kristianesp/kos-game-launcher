@@ -107,30 +107,59 @@ object Session {
 
     /** El próximo arranque debe cargar el estado automático que dejó [keepState]. */
     var resume = false
+
+    /** El próximo arranque es desde el principio, aunque haya dónde seguir: se ha pedido reiniciar. */
+    var fresh = false
 }
 
 fun gameKeysEnabled(context: Context): Boolean =
     Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         .split(':').any { it.startsWith(context.packageName + "/") }
 
-/** Vuelve al lanzador cerrando el juego; si se pide, el lanzador lo reabre. */
-fun exitGame(context: Context, relaunch: Boolean = false) {
+/** Vuelve al lanzador cerrando el juego; si se pide, el lanzador lo reabre, con [fresh] desde el principio. */
+fun exitGame(context: Context, relaunch: Boolean = false, fresh: Boolean = false) {
     if (Session.closing != null) return
     Session.closing = Session.pkg
     Session.relaunch = relaunch
+    Session.fresh = fresh
     val app = context.applicationContext
-    val home = Runnable {
+    val def = Session.system
+    val game = Session.game
+    if (def?.active !is Launch.RetroArch) {
         app.startActivity(Dual.home(app))
         Session.menu?.finish()
+        return
     }
-    if (Session.system?.active !is Launch.RetroArch) return home.run()
     // RetroArch solo se deja cerrar estando delante: primero se quita el menú y luego se le cierra.
-    val handler = Handler(Looper.getMainLooper())
     Session.menu?.finish()
-    handler.postDelayed({
-        quitRetroArch(app)
-        handler.postDelayed(home, RETROARCH_QUIT_MS)
-    }, RETROARCH_FRONT_MS)
+    scope.launch {
+        delay(RETROARCH_FRONT_MS)
+        closeRetroArch(app, def, game)
+        app.startActivity(Dual.home(app))
+    }
+}
+
+/**
+ * Cierra el RetroArch que está delante, abierto con [game]. Se le pide que salga él, con
+ * dos toques en su zona: así guarda antes la partida. Si no puede ser, se le cierra desde fuera.
+ */
+suspend fun closeRetroArch(context: Context, def: SystemDef?, game: Game?) {
+    val service = Session.service
+    // Los toques del servicio solo van a la pantalla principal.
+    val main = (Dual.gameDisplay ?: android.view.Display.DEFAULT_DISPLAY) == android.view.Display.DEFAULT_DISPLAY
+    if (service != null && main && def != null && game != null && withContext(Dispatchers.IO) { hasTouchZones(def, game) }) {
+        val before = withContext(Dispatchers.IO) { closedAt(game) }
+        repeat(EXIT_TRIES) {
+            service.tap(TOUCH_EXIT, twice = true)
+            // La nota de lo jugado es lo último que escribe, ya con la partida guardada.
+            repeat(EXIT_WAIT_MS / 50) {
+                delay(50)
+                if (withContext(Dispatchers.IO) { closedAt(game) } != before) return delay(RETROARCH_GONE_MS)
+            }
+        }
+    }
+    quitRetroArch(context)
+    delay(RETROARCH_QUIT_MS)
 }
 
 private val scope = MainScope()
@@ -140,12 +169,35 @@ private val scope = MainScope()
  * hacerlo anota lo jugado en «playlists/logs», y esa nota es posterior a cuando se abrió. Si en
  * cambio se le dejó detrás con el botón de inicio, no hay nota y sigue abierto.
  */
-fun closedItself(): Boolean {
-    val name = (Session.game ?: return false).file.nameWithoutExtension + ".lrtl"
+fun closedItself(): Boolean = Session.game?.let { closedAt(it) >= Session.startedAt } == true
+
+/** Cuándo cerró RetroArch ese juego por última vez; 0 si no consta. */
+private fun closedAt(game: Game): Long {
+    val name = game.file.nameWithoutExtension + ".lrtl"
     val logs = File(Environment.getExternalStorageDirectory(), "RetroArch/playlists/logs")
-    return logs.listFiles { file -> file.isDirectory }.orEmpty().any { File(it, name).lastModified() >= Session.startedAt - 2000 }
+    return logs.listFiles { file -> file.isDirectory }.orEmpty().maxOfOrNull { File(it, name).lastModified() } ?: 0L
 }
+
 private val STATES get() = File(Environment.getExternalStorageDirectory(), "RetroArch/states")
+private val SAVES get() = File(Environment.getExternalStorageDirectory(), "RetroArch/saves")
+
+/**
+ * El estado automático de [game] es más viejo que su guardado: se jugó después sin que RetroArch llegara a cerrarse
+ * bien (la consola se apagó, Android lo quitó de la memoria). Cargarlo haría perder lo guardado dentro del juego.
+ */
+fun staleState(def: SystemDef, game: Game): Boolean {
+    val name = game.file.nameWithoutExtension
+    val core = (def.active as? Launch.RetroArch)?.let { coreFolder(it.core) }
+    fun dirs(root: File) = listOfNotNull(root, core?.let { File(root, it) })
+    val state = dirs(STATES).maxOf { File(it, "$name.state.auto").lastModified() }
+    val saved = dirs(SAVES).maxOf { dir -> SAVE_TYPES.maxOf { File(dir, "$name.$it").lastModified() } }
+    return isStale(state, saved)
+}
+
+/** Al cerrarse, RetroArch escribe el guardado justo después del estado: esa diferencia no cuenta. Sin estado es 0. */
+internal fun isStale(state: Long, saved: Long): Boolean = state > 0 && saved > state + 10_000
+
+private val SAVE_TYPES = listOf("srm", "sav", "mcr", "mcd", "eep", "sra", "fla")
 
 /** Dónde puede guardar RetroArch el estado del juego: en su carpeta de estados o en la del núcleo. */
 private fun stateFiles(game: Game): List<File> {
@@ -264,15 +316,16 @@ class GameKeys : AccessibilityService() {
     }
 
     /** Toque en un punto dado en fracción de pantalla; solo se usa sobre la capa invisible de RetroArch. */
-    fun tap(spot: Pair<Float, Float>): Boolean {
+    fun tap(spot: Pair<Float, Float>, twice: Boolean = false): Boolean {
         val size = Point()
         @Suppress("DEPRECATION")
         getSystemService(WindowManager::class.java).defaultDisplay.getRealSize(size)
         val x = size.x * spot.first
         val y = size.y * spot.second
         val path = Path().apply { moveTo(x, y); lineTo(x, y) }
-        val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, TAP_MS)).build()
-        return dispatchGesture(gesture, null, null)
+        val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, TAP_MS))
+        if (twice) gesture.addStroke(GestureDescription.StrokeDescription(path, TAP_MS * 2, TAP_MS))
+        return dispatchGesture(gesture.build(), null, null)
     }
 
     /** Pulsa el botón de aceptar de un cuadro de Android de una línea, centrado: va abajo a la derecha. */
@@ -323,6 +376,11 @@ internal const val NUDGE_MS = 500L
 
 private const val RETROARCH_FRONT_MS = 400L
 private const val RETROARCH_QUIT_MS = 500L
+
+/** Lo que se espera a que RetroArch guarde y salga; si el toque se perdió, se repite. */
+private const val EXIT_WAIT_MS = 1500
+private const val EXIT_TRIES = 2
+private const val RETROARCH_GONE_MS = 100L
 
 /** Entre dos toques seguidos: uno nuevo cancela el que aún no ha terminado. */
 private const val NEXT_TAP_MS = 250L
@@ -495,7 +553,7 @@ class MenuActivity : ComponentActivity() {
             MenuRow.Turbo -> { turbo = !turbo; back() }
             MenuRow.Save -> leave(TOUCH_SAVE)
             MenuRow.Load -> leave(TOUCH_LOAD)
-            MenuRow.Restart -> if (changed && !live) applyChanges(this) else exitGame(this, relaunch = true)
+            MenuRow.Restart -> if (changed && !live) applyChanges(this) else exitGame(this, relaunch = true, fresh = true)
             MenuRow.Exit -> exitGame(this)
         }
     }

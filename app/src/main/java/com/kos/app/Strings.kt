@@ -184,6 +184,24 @@ enum class S(private vararg val t: String) {
         "A  Scrivi     X  Cancella     Y  Spazio     START  OK     B  Annulla",
         "A  Escrever     X  Apagar     Y  Espaço     START  OK     B  Cancelar",
     ),
+    KEEP_GAME("Resume where you left off", "Seguir donde lo dejaste", "Reprendre où vous étiez", "Dort weiterspielen", "Riprendi da dove eri", "Continuar onde ficaste"),
+    HELP_KEEP_GAME(
+        "In RetroArch, leaving a game saves its state and opening it takes you back there. Restart game, in the menu, starts over.",
+        "En RetroArch, al salir se guarda la partida tal cual y al abrir el juego sigues ahí. Reiniciar juego, en el menú, empieza de cero.",
+        "Dans RetroArch, quitter un jeu enregistre son état et l'ouvrir vous y ramène. Redémarrer le jeu, dans le menu, repart de zéro.",
+        "In RetroArch wird beim Verlassen der Stand gesichert und beim Öffnen fortgesetzt. «Spiel neu starten» im Menü beginnt von vorn.",
+        "In RetroArch, uscendo si salva lo stato e riaprendo il gioco riprendi da lì. Riavvia il gioco, nel menu, ricomincia da capo.",
+        "No RetroArch, ao sair guarda-se o estado e ao abrir o jogo continuas aí. Reiniciar jogo, no menu, começa do zero.",
+    ),
+    SHOW_RECENT("Recent games", "Juegos recientes", "Jeux récents", "Zuletzt gespielt", "Giochi recenti", "Jogos recentes"),
+    HELP_SHOW_RECENT(
+        "The last 10 games you opened, from any system, first in the system list.",
+        "Los 10 últimos juegos que has abierto, de cualquier sistema, al principio de la lista de sistemas.",
+        "Les 10 derniers jeux ouverts, de tous les systèmes, en tête de la liste des systèmes.",
+        "Die letzten 10 geöffneten Spiele aller Systeme, vorne in der Systemliste.",
+        "Gli ultimi 10 giochi aperti, di qualsiasi sistema, all'inizio dell'elenco dei sistemi.",
+        "Os últimos 10 jogos que abriste, de qualquer sistema, no início da lista de sistemas.",
+    ),
     CART_SOUNDS("Cartridge sounds", "Sonido del cartucho", "Son de la cartouche", "Modul-Geräusche", "Suono della cartuccia", "Som do cartucho"),
     HELP_CART_SOUNDS(
         "Click when the cartridge or disc goes in on opening a game, and when it comes out on returning.",
@@ -664,10 +682,12 @@ enum class S(private vararg val t: String) {
     UPDATE_NONE("Up to date", "Al día", "À jour", "Aktuell", "Aggiornata", "Atualizada"),
     UPDATE_INSTALL("Install {0}", "Instalar {0}", "Installer {0}", "{0} installieren", "Installa {0}", "Instalar {0}"),
     UPDATE_DOWNLOADING("Downloading {0} %", "Descargando {0} %", "Téléchargement {0} %", "Lade herunter {0} %", "Download {0} %", "A transferir {0} %"),
-    UPDATE_AVAILABLE(
-        "Version {0} available: START → Update", "Versión {0} disponible: START → Actualización", "Version {0} disponible : START → Mise à jour",
-        "Version {0} verfügbar: START → Aktualisierung", "Versione {0} disponibile: START → Aggiornamento", "Versão {0} disponível: START → Atualização",
+    UPDATE_ASK(
+        "{0} is out. Install it now? Your games and settings stay as they are.", "Ha salido la {0}. ¿La instalas ahora? Tus juegos y ajustes se quedan como están.",
+        "{0} est disponible. L'installer maintenant ? Vos jeux et réglages restent tels quels.", "{0} ist da. Jetzt installieren? Spiele und Einstellungen bleiben, wie sie sind.",
+        "È uscita la {0}. Installarla ora? I giochi e le impostazioni restano come sono.", "Saiu a {0}. Instalar agora? Os teus jogos e definições ficam como estão.",
     ),
+    UPDATE_ASK_HINTS("A  Install     B  Not now", "A  Instalar     B  Ahora no", "A  Installer     B  Plus tard", "A  Installieren     B  Nicht jetzt", "A  Installa     B  Non ora", "A  Instalar     B  Agora não"),
     UPDATE_OFFLINE("No connection", "Sin conexión", "Pas de connexion", "Keine Verbindung", "Nessuna connessione", "Sem ligação"),
     UPDATE_FAILED(
         "The update could not be installed", "No se pudo instalar la actualización", "La mise à jour n'a pas pu être installée",

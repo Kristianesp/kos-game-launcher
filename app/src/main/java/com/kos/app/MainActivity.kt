@@ -132,6 +132,9 @@ class UiState {
     var cartOpen by mutableStateOf(false)
     /** Aviso para activar el menú en el juego: 1 la primera vez, 2 si Android lo ha desactivado. */
     var askKeys by mutableStateOf(0)
+
+    /** Cuadro que ofrece instalar la versión nueva. */
+    var askUpdate by mutableStateOf(false)
     var cartRow by mutableStateOf(17)
 
     /** Imágenes del juego que pueden ir en la etiqueta de su cartucho, buscadas al abrir el cuadro. */
@@ -146,6 +149,10 @@ class UiState {
     /** Favoritos y última vez jugado, por clave de juego. */
     var favorites by mutableStateOf<Set<String>>(emptySet())
     var played by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    /** La tarjeta de juegos recientes, y guardar la partida al salir para seguir ahí al volver a abrir el juego. */
+    var showRecent by mutableStateOf(true)
+    var keepGame by mutableStateOf(true)
 
     private var revision by mutableStateOf(0)
     private val ordered = HashMap<String, List<Game>>()
@@ -176,7 +183,7 @@ class UiState {
     fun games(system: GameSystem): List<Game> {
         revision
         return ordered.getOrPut(system.def.id) {
-            when (sort) {
+            when (if (system.def.id == RECENT) Sort.Name else sort) {
                 Sort.Name -> system.games
                 Sort.Favorites -> system.games.sortedByDescending { key(system, it) in favorites }
                 Sort.Recent -> system.games.sortedByDescending { played[key(system, it)] ?: 0L }
@@ -283,6 +290,8 @@ class MainActivity : ComponentActivity() {
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
+        ui.showRecent = prefs.getBoolean("show_recent", true)
+        ui.keepGame = prefs.getBoolean("keep_game", true)
         Reflections = prefs.getBoolean("reflections", true)
         VisualEffects = prefs.getBoolean("vfx", true)
         CartSounds.enabled = prefs.getBoolean("cart_sounds", true)
@@ -291,7 +300,6 @@ class MainActivity : ComponentActivity() {
         skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
-        checkUpdate(silent = true)
         ui.music.preset = EqPreset.entries.getOrElse(prefs.getInt("eq", 0)) { EqPreset.Flat }
         prefs.getString("eq_manual", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == EQ_BANDS.size }
             ?.forEachIndexed { band, gain -> ui.music.manual[band] = gain.coerceIn(-EQ_MAX, EQ_MAX) }
@@ -410,6 +418,8 @@ class MainActivity : ComponentActivity() {
         displaysChanged()
         returned(displayId)
         askGameKeys()
+        checkUpdate(silent = true)
+        offerUpdate()
         if (access && !ui.loading) findLabels(force = false)
     }
 
@@ -728,6 +738,12 @@ class MainActivity : ComponentActivity() {
             if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK)) answerGameKeys(false)
             return true
         }
+        if (ui.askUpdate) {
+            if (ui.updating || repeat != 0) return true
+            if (code in CONFIRM) ui.update?.let { installUpdate(it) }
+            if (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK) { ui.askUpdate = false; declined = ui.update?.version }
+            return true
+        }
         ui.picker?.let { picker ->
             onPickerKey(picker, code, repeat)
             return true
@@ -778,7 +794,7 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.own) openShelf(system) else openSettings(general = false) }
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == RECENT) { ui.settingsSection = Section.Systems; ui.settingsRow = 55; openSettings(general = true) } else if (system.def.own) openShelf(system) else openSettings(general = false) }
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -839,6 +855,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun replaceRetroArch(def: SystemDef, game: Game) {
         Session.suspended = false
+        val (oldDef, oldGame) = Session.system to Session.game
         track(def, game)
         Session.closing = Session.pkg
         Session.relaunch = true
@@ -847,12 +864,26 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             // Se le cierra en cuanto está delante; si el servicio no avisa, tras lo que suele tardar.
             withTimeoutOrNull(REPLACE_MS) { while (Session.foreground != Session.pkg) delay(16); delay(120) }
-            quitRetroArch(applicationContext)
+            closeRetroArch(applicationContext, oldDef, oldGame)
+            if (!Session.launcherVisible) runCatching { startActivity(Dual.home(applicationContext)) }
         }
         // Por si no estaba abierto y lo que se ha traído es un RetroArch vacío: K'Os vuelve delante y sigue.
         window.decorView.postDelayed({
             if (Session.closing != null && !Session.launcherVisible) runCatching { startActivity(Dual.home(applicationContext)) }
-        }, REPLACE_MS + 2500)
+        }, REPLACE_MS + 5000)
+    }
+
+    private fun markPlayed(system: GameSystem, game: Game) {
+        ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
+        prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
+    }
+
+    /** El juego recién abierto pasa al principio de los recientes; en las demás listas se queda elegido. */
+    private fun refreshRecent(shown: GameSystem) {
+        if (ui.sort == Sort.Recent && shown.def.id != RECENT) reorder(shown) {}
+        if (!ui.showRecent) return
+        assemble()
+        ui.gameIndex[RECENT] = 0
     }
 
     /** La carátula crece un instante antes de abrir el emulador. */
@@ -867,10 +898,9 @@ class MainActivity : ComponentActivity() {
                 delay(IRIS_MILLIS + 30)
                 when (val result = openApp(this@MainActivity, pkg, system.def)) {
                     LaunchResult.Started -> {
-                        ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
-                        prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
+                        markPlayed(system, game)
                         delay(1500)
-                        if (ui.sort == Sort.Recent) reorder(shown) {}
+                        refreshRecent(shown)
                         if (Dual.gameDisplay != null) ui.launching = false
                         return@launch
                     }
@@ -921,11 +951,10 @@ class MainActivity : ComponentActivity() {
                     launchedCore = (system.def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] ?: it.core }
                     launchedAt = android.os.SystemClock.elapsedRealtime()
                     track(system.def, game)
-                    ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
-                    prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
+                    markPlayed(system, game)
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
                     delay(1500)
-                    if (ui.sort == Sort.Recent) reorder(shown) {}
+                    refreshRecent(shown)
                     // Con dos pantallas la lista puede seguir a la vista: la carátula vuelve a su tamaño.
                     if (Dual.gameDisplay != null) ui.launching = false
                     return@launch
@@ -1017,7 +1046,12 @@ class MainActivity : ComponentActivity() {
         applyLanguage(applicationContext, system.def, game.file)
         Session.filter = filterOf(system.def)
         Session.frame = frameOf(system.def)
-        return applyLook(applicationContext, system.def, Session.filter, Session.frame, folder, ui.oled, nativeExit = !gameKeysEnabled(this), resume = Session.resume)
+        val resume = Session.resume || ui.keepGame && !Session.fresh && !staleState(system.def, game)
+        Session.fresh = false
+        return applyLook(
+            applicationContext, system.def, Session.filter, Session.frame, folder, ui.oled,
+            nativeExit = !gameKeysEnabled(this), resume = resume, keep = ui.keepGame,
+        )
     }
 
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
@@ -1133,25 +1167,45 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Busca una versión nueva en GitHub. En silencio (al arrancar, una vez al día) solo avisa si la hay. */
-    private fun checkUpdate(silent: Boolean) {
+    private var updateRetry: kotlinx.coroutines.Job? = null
+
+    /**
+     * Busca una versión nueva en GitHub. En silencio, al arrancar y al volver a K'Os si hace horas de la última vez:
+     * solo avisa si la hay, y sin conexión (la WiFi tarda en volver al encender) lo intenta unas veces más.
+     */
+    private fun checkUpdate(silent: Boolean, attempt: Int = 0) {
         if (ui.updating) return
-        // Al abrir la app se mira siempre, una vez por arranque: recrear la pantalla (giro, segunda pantalla) no repite la consulta.
-        if (silent && checkedThisRun) return
-        if (silent) checkedThisRun = true
+        if (silent && checkedAt != 0L && android.os.SystemClock.elapsedRealtime() - checkedAt < RECHECK_MS) return
+        if (silent && attempt == 0 && updateRetry?.isActive == true) return
         ui.updating = true
         if (!silent) ui.updateStatus = S.UPDATE_CHECKING.s
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { latestRelease() } }
             ui.updating = false
+            if (result.isSuccess) checkedAt = android.os.SystemClock.elapsedRealtime()
+            if (silent && result.isFailure) {
+                val wait = RETRY_MS.getOrNull(attempt) ?: return@launch
+                updateRetry = lifecycleScope.launch { delay(wait); checkUpdate(silent = true, attempt + 1) }
+                return@launch
+            }
             ui.update = result.getOrNull()?.takeIf { isNewer(it.version, ui.version) }
             ui.updateStatus = when {
                 ui.update != null -> ""
                 result.isFailure -> if (silent) "" else S.UPDATE_OFFLINE.s
                 else -> S.UPDATE_NONE.s
             }
-            if (silent) ui.update?.let { ui.message = S.UPDATE_AVAILABLE.s(it.version) }
+            if (silent) offerUpdate()
         }
+    }
+
+    /** Ofrece la versión nueva, una vez por arranque. Con algo abierto o un juego en marcha, espera a la próxima vuelta a K'Os. */
+    private fun offerUpdate() {
+        val new = ui.update ?: return
+        if (new.version == declined || ui.askUpdate || ui.updating || ui.askKeys != 0 || !ui.hasAccess) return
+        if (ui.launching || opening || Session.inGame || !Session.launcherVisible || ui.settingsOpen || ui.cartOpen || ui.shelfOpen || ui.picker != null || ui.viewer != null) return
+        ui.askUpdate = true
+        // Sale de pronto: la pulsación que iba para la lista no debe contestar.
+        ignoreKeysUntil = android.os.SystemClock.uptimeMillis() + 700
     }
 
     /** Descarga el APK nuevo y lo pasa al instalador del sistema, que pide confirmación. */
@@ -1167,6 +1221,8 @@ class MainActivity : ComponentActivity() {
             }
             ui.updating = false
             ui.updateStatus = ""
+            // El permiso lo pide ya Android; si se cancela, no se insiste hasta el próximo arranque.
+            if (ui.askUpdate) { ui.askUpdate = false; declined = release.version }
             if (failed) ui.message = S.UPDATE_FAILED.s
         }
     }
@@ -1259,6 +1315,15 @@ class MainActivity : ComponentActivity() {
             51 -> {
                 Dual.videoSound = !Dual.videoSound
                 prefs.edit().putBoolean("video_sound", Dual.videoSound).apply()
+            }
+            54 -> {
+                ui.keepGame = !ui.keepGame
+                prefs.edit().putBoolean("keep_game", ui.keepGame).apply()
+            }
+            55 -> {
+                ui.showRecent = !ui.showRecent
+                prefs.edit().putBoolean("show_recent", ui.showRecent).apply()
+                assemble()
             }
             50 -> {
                 Dual.gamesSize = (Dual.gamesSize + delta + 3) % 3
@@ -1439,7 +1504,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Lista de sistemas: favoritos, colecciones y sistemas propios delante; luego los encontrados. Deja elegido [keep]. */
+    /** Lista de sistemas: recientes, favoritos, colecciones y sistemas propios delante; luego los encontrados. Deja elegido [keep]. */
     private fun assemble(keep: String? = ui.current?.def?.id) {
         val apps = Shelves.list.filter { it.apps }.map { GameSystem(shelfDef(it), appSystems[it.id]?.games.orEmpty()) }
         val pool = ui.library + apps
@@ -1447,7 +1512,8 @@ class MainActivity : ComponentActivity() {
             if (shelf.apps) apps.first { it.def.id == shelf.id } else GameSystem(shelfDef(shelf), shelfGames(shelf.items, pool))
         }
         val favorites = shelfGames(ui.favorites, pool).takeIf { it.isNotEmpty() }?.let { GameSystem(favoritesDef(), it) }
-        val own = listOfNotNull(favorites) + built
+        val recent = if (ui.showRecent) recentGames(ui.played, pool).takeIf { it.isNotEmpty() }?.let { GameSystem(recentDef(), it) } else null
+        val own = listOfNotNull(recent, favorites) + built
         for (system in own) {
             val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
             for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
@@ -1643,7 +1709,7 @@ class MainActivity : ComponentActivity() {
      * signos cuentan como uno); en los demás órdenes, diez juegos.
      */
     private fun jumpGame(system: GameSystem, direction: Int) {
-        if (ui.sort != Sort.Name) return moveGame(system, 10 * direction)
+        if (ui.sort != Sort.Name || system.def.id == RECENT) return moveGame(system, 10 * direction)
         val games = ui.games(system)
         if (games.isEmpty()) return
         fun initial(i: Int) = games[i].title.trimStart().firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#'
@@ -1673,8 +1739,11 @@ class MainActivity : ComponentActivity() {
 
         /** Lo que tarda el telón en oscurecer la lista: antes no debe asomar la ventana del emulador. */
         const val CURTAIN_MS = 120L
-        /** Ya se buscó actualización en este arranque de la app. */
-        private var checkedThisRun = false
+        /** Cuándo contestó GitHub por última vez y qué versión se ha dejado para luego, en este arranque de la app. */
+        private var checkedAt = 0L
+        private var declined: String? = null
+        const val RECHECK_MS = 6 * 3600_000L
+        val RETRY_MS = listOf(5_000L, 15_000L, 45_000L)
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

@@ -23,6 +23,10 @@ data class Shelf(val id: String, val name: String, val apps: Boolean, val items:
 /** La colección de favoritos: la arman sola los juegos marcados con SELECT. */
 const val FAVORITES = "kos-favorites"
 
+/** Los últimos juegos abiertos, del más reciente al más antiguo. */
+const val RECENT = "kos-recent"
+const val RECENT_COUNT = 10
+
 /** Colores que se van dando a los estantes nuevos; se cambian en su cuadro. */
 val SHELF_COLORS = listOf(0xFFE0A526, 0xFF3FA7D6, 0xFF4CB87A, 0xFFE0584A, 0xFF9C6ADE, 0xFFEE8A3C, 0xFF2BB3A6, 0xFFD6589C)
 
@@ -62,6 +66,12 @@ object Shelves {
 val SystemDef.own: Boolean get() = launch is Launch.Own
 
 fun shelfDef(shelf: Shelf) = SystemDef(shelf.id, shelf.name, if (shelf.apps) "APP" else "COL", shelf.color, Launch.Own)
+
+fun recentDef() = SystemDef(RECENT, S.SORT_RECENT.s, "↺", SHELF_COLORS[1], Launch.Own)
+
+/** Los [RECENT_COUNT] últimos juegos de [played] (clave de juego -> cuándo) que siguen en [systems]. */
+fun recentGames(played: Map<String, Long>, systems: List<GameSystem>): List<Game> =
+    shelfGames(played.keys, systems).distinctBy { it.file }.sortedByDescending { played["${it.home?.id}/${it.file.name}"] ?: 0L }.take(RECENT_COUNT)
 
 fun favoritesDef() = SystemDef(FAVORITES, S.FAVORITES.s, "★", SHELF_COLORS[0], Launch.Own)
 
@@ -133,11 +143,12 @@ fun appGames(context: Context, shelf: Shelf): List<Game> = shelf.items.mapNotNul
 
 /** Dibujo propio de la tarjeta del estante, en el estilo plano de las demás. Lo escribe una vez. */
 fun shelfArt(context: Context, def: SystemDef, apps: Boolean): File? = runCatching {
-    val kind = when { def.id == FAVORITES -> "star"; apps -> "apps"; else -> "stack" }
+    val kind = when { def.id == FAVORITES -> "star"; def.id == RECENT -> "clock"; apps -> "apps"; else -> "stack" }
     val file = File(appsDir(context), "shelf-$kind-${(def.color and 0xFFFFFF).toString(16)}-kos1.svg")
     if (!file.isFile) file.writeText(
         when (kind) {
             "star" -> starArt(def.color)
+            "clock" -> clockArt(def.color)
             "apps" -> tilesArt(def.color)
             else -> stackArt(def.color)
         },
@@ -167,6 +178,21 @@ private fun starArt(color: Long): String {
     out.append("<polygon points=\"${star(150f, 152f, 136f, 60f)}\" fill=\"$main\" stroke=\"$main\" stroke-width=\"16\" stroke-linejoin=\"round\"/>")
     out.append("<polygon points=\"${star(150f, 152f, 92f, 40f)}\" fill=\"$light\" opacity=\".35\"/>")
     out.append("<ellipse cx=\"112\" cy=\"98\" rx=\"22\" ry=\"10\" fill=\"#fff\" opacity=\".45\" transform=\"rotate(-34 112 98)\"/>")
+    return out.append("</svg>").toString()
+}
+
+/** Reloj con su canto, dentro de una flecha que vuelve atrás. */
+private fun clockArt(color: Long): String {
+    val main = hex(color, 0f)
+    val deep = hex(color, 0.35f)
+    val light = hex(color, -0.8f)
+    val out = StringBuilder(SVG_OPEN.format(300, 300))
+    for ((y, fill) in listOf(12 to deep, 0 to main)) {
+        out.append("<path d=\"M 60 ${84 + y} A 112 112 0 1 1 38 ${150 + y}\" fill=\"none\" stroke=\"$fill\" stroke-width=\"30\" stroke-linecap=\"round\"/>")
+        out.append("<path d=\"M 44 ${30 + y} L 50 ${98 + y} L 116 ${92 + y} Z\" fill=\"$fill\" stroke=\"$fill\" stroke-width=\"14\" stroke-linejoin=\"round\"/>")
+    }
+    out.append("<circle cx=\"150\" cy=\"150\" r=\"78\" fill=\"$light\"/>")
+    out.append("<path d=\"M 150 100 L 150 152 L 186 174\" fill=\"none\" stroke=\"$deep\" stroke-width=\"17\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>")
     return out.append("</svg>").toString()
 }
 

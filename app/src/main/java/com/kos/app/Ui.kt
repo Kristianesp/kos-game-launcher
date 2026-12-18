@@ -191,6 +191,9 @@ private fun Screens(ui: UiState) {
         if (ui.shelfOpen) ui.current?.let { ShelfPanel(ui, it, accent) }
         ui.picker?.let { PickerPanel(it, accent) }
         if (ui.askKeys != 0 && !ui.intro) AskPanel(S.IN_GAME_MENU.s, if (ui.askKeys == 2) S.IN_GAME_ASK_OFF.s else S.IN_GAME_ASK.s, S.IN_GAME_ASK_HINTS.s, accent)
+        if (ui.askUpdate && !ui.intro) ui.update?.let { new ->
+            AskPanel(S.UPDATE.s, if (ui.updating) ui.updateStatus else S.UPDATE_ASK.s(new.version), if (ui.updating) "" else S.UPDATE_ASK_HINTS.s, accent)
+        }
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
@@ -736,7 +739,7 @@ private fun SystemsScreen(ui: UiState) {
             }
         }
         Spacer(Modifier.height(34.dp))
-        Hints(if (system.def.own) S.HINTS_SHELF.s else S.HINTS_SYSTEMS.s, visible = ui.legend, accent = Color(system.def.color))
+        Hints(if (system.def.own && system.def.id != RECENT) S.HINTS_SHELF.s else S.HINTS_SYSTEMS.s, visible = ui.legend, accent = Color(system.def.color))
     }
 }
 
@@ -1114,7 +1117,8 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val index = ui.indexOf(system)
     val game = games[index]
     val title = favTitle(game.title, ui.isFavorite(system, game))
-    val sortLabel = ui.sort.label.uppercase()
+    // Los recientes van siempre por fecha: ahí dice de qué sistema es el juego.
+    val sortLabel = if (system.def.id == RECENT) (game.home ?: system.def).short else ui.sort.label.uppercase()
     // Con dos pantallas, «Jugar» dice en cuál se abrirá (▲ principal, ▼ la otra) y qué hace mantener A.
     val hints = S.HINTS_GAMES.s.let { all ->
         if (!Dual.available) return@let all

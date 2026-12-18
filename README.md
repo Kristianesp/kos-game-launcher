@@ -110,7 +110,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
-- **Fast start.** With the in-game menu turned on, the emulator starts loading as soon as you press **A**, underneath the animation: when the cartridge clicks in, the game is already on screen (around 1.3 seconds with RetroArch on a Retroid Pocket Classic). If another game was still open in RetroArch or WatermelonDS, K'Os closes it first, out of sight; anything you had not saved in it is lost.
+- **Fast start.** With the in-game menu turned on, the emulator starts loading as soon as you press **A**, underneath the animation: when the cartridge clicks in, the game is already on screen (around 1.3 seconds with RetroArch on a Retroid Pocket Classic). If another game was still open in RetroArch or WatermelonDS, K'Os closes it first, out of sight; in RetroArch it is saved where it was, in WatermelonDS anything you had not saved is lost.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. Game Boy and Game Boy Color carry the embossed «Nintendo GAME BOY™» on the plastic, and Game Boy Advance «GAME BOY ADVANCE», as on the originals. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
 
   ![Cartridges redrawn from photos: Nintendo 64, DS, Mega Drive, 32X, Master System and the back of the Mega Drive](docs/cartuchos-fotos.png)
@@ -120,6 +120,13 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Background music player** with the songs in your `Music` folder: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
 - **Shell colours per game.** Cartridges that were sold in a special colour come out in it: Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, Donkey Kong Land, the Game Boy Advance Pokémon games, Famicom Mini, the golden Zeldas and several dozen more, recognised by file name and region, in French, German and Italian too. The shades are taken from photos of the originals and the plastic has its finish: Gold and Silver carry glitter, Crystal is translucent blue with glitter and the Game Boy Advance Pokémon games are translucent. On Game Boy Color the ROM header says the rest: clear shell for games that only run on the Color, black for those that also run on the original Game Boy; when the ROM is compressed and cannot be read, the name decides. Finishes are drawn once per cartridge, so they cost no smoothness. The stock Game Boy cartridge is the neutral grey of the original and the Game Boy Color one, anthracite.
+- **Recent games, and resuming where you left off.** The **Recent** card, first in the list, holds the last
+  ten games you opened, from any system. In RetroArch, leaving a game from K'Os's menu saves the exact spot by
+  itself, and opening it again takes you back there; *Restart game*, in the menu, starts over. Your own save
+  slots are not touched. Turn them off in **Settings › Systems › Recent games** and **Settings › Games ›
+  Resume where you left off**.
+
+  ![The latest games, from any system](docs/recientes.png)
 - **Collections and favourites.** Games marked with **SELECT** form the **Favourites** collection on
   their own, first in the system list. **Settings › Systems › New collection** creates others with games
   from any system: type a name and pick the games with a search and K'Os' own keyboard, driven with
@@ -254,7 +261,7 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
   RetroArch reopened: *Apply changes* shows up then and reopens it at the same point in a couple of
   seconds.
 - **Restart game** — closes it and opens it again from the beginning.
-- **Exit to K'Os** — closes the game and returns to the launcher.
+- **Exit to K'Os** — saves where you were (in RetroArch), closes the game and returns to the launcher.
 
 Keep both buttons held about a second to exit directly, skipping the menu.
 
@@ -301,8 +308,8 @@ not added there.
 
 Android does not let an app press buttons in another one, and RetroArch for Android takes no
 commands from outside. What an accessibility service can do is touch the screen, so K'Os gives
-RetroArch an invisible touch layer with four tiny zones in the corners (save top left, load top
-right, reload the picture bottom left, turbo bottom right) and taps them for you. Touching exactly there with a finger
+RetroArch an invisible touch layer with five tiny zones in the corners (save top left, load top
+right, reload the picture bottom left, turbo bottom right and exit, next to the reload one, which needs two taps in a row) and taps them for you. Touching exactly there with a finger
 does the same.
 
 Filter and framing are a shader: K'Os writes the new one and asks RetroArch to load it, which is
@@ -328,11 +335,14 @@ Android's language; on PlayStation 2 it is chosen inside the BIOS itself. Game B
 
 ### Limits worth knowing
 
+- Resuming where you left off needs you to leave from K'Os's menu (SELECT + START). If you leave with the home
+  button, the game stays behind and is saved when you open another; if the console is turned off first, what
+  you saved inside the game is kept. A state older than that save is not loaded, so it never overwrites it.
 - RetroArch is really closed when you exit from the menu. Standalone emulators are not: since
   Android 14 no ordinary app may close another one, so they stay suspended in the background (using
   no CPU) until Android needs the memory or you open another game with them. Up to Android 13 K'Os
   closes them.
-- Save states, turbo and image options of standalone emulators are handled in their own menus: they do
+- Save states, resuming, turbo and image options of standalone emulators are handled in their own menus: they do
   not let another app trigger them.
 
 ## Installation
@@ -344,10 +354,11 @@ Android's language; on PlayStation 2 it is chosen inside the BIOS itself. Game B
 
 ### Updates
 
-Every time it starts, K'Os asks GitHub whether there is a newer release and tells you if so. To
-install it open **START → Update**: the APK is downloaded and handed to the Android installer, which
-asks for confirmation (the first time, also for permission to install apps from K'Os). You can
-check by hand from that same row. Android only accepts the update if it is signed with the same key
+Every time it starts, K'Os asks GitHub whether there is a newer release and, if so, offers to install it:
+**A** downloads the APK and hands it to the Android installer, which asks for confirmation (the first time,
+also for permission to install apps from K'Os); **B** leaves it for the next start. If the WiFi is not up yet
+it tries again, and coming back to K'Os hours later it checks once more. In **START → K'Os › Update** you can
+check by hand. Android only accepts the update if it is signed with the same key
 as the installed version. The 0.1 beta has no updater and was signed with a different key:
 uninstall it and install 0.2 by hand once (favourites and settings start from scratch).
 
@@ -448,7 +459,7 @@ running.
 | `GameMenu.kt` | In-game menu and the service that sees SELECT + START |
 | `Status.kt` | Status bar |
 | `Strings.kt` | Interface translations |
-| `Shelves.kt` | Favourites, collections, app systems and keyboard |
+| `Shelves.kt` | Recent games, favourites, collections, app systems and keyboard |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
 | `Dual.kt` | Second screen, showcase, videos and viewer |
 
