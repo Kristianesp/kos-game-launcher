@@ -91,6 +91,8 @@ private val PPSSPP_GOLD = Launch.App("PPSSPP Gold", "org.ppsspp.ppssppgold", "or
 private val FLYCAST = Launch.App("Flycast", "com.flycast.emulator", ".MainActivity")
 private val REDREAM = Launch.App("Redream", "io.recompiled.redream", ".MainActivity")
 private val MELONDS = Launch.App("melonDS", "me.magnum.melonds", ".ui.emulator.EmulatorActivity", "uri", "me.magnum.melonds.LAUNCH_ROM")
+// Derivado de melonDS (melonDualDS): otro paquete, con las clases del original.
+private val WATERMELONDS = Launch.App("WatermelonDS", "me.magnum.melondualds", "me.magnum.melonds.ui.emulator.EmulatorActivity", "uri", "me.magnum.melondualds.LAUNCH_ROM")
 private val AZAHAR = Launch.App("Azahar", "org.azahar_emu.azahar", "org.citra.citra_emu.activities.EmulationActivity")
 private val EDEN = Launch.App("Eden", "dev.eden.eden_emulator", "org.yuzu.yuzu_emu.activities.EmulationActivity")
 private val EDEN_NIGHTLY = Launch.App("Eden Nightly", "dev.eden.eden_emulator.nightly", "org.yuzu.yuzu_emu.activities.EmulationActivity")
@@ -112,7 +114,7 @@ val SYSTEMS = listOf(
     SystemDef("nes", "Nintendo Entertainment System", "NES", 0xFFC8343A, ra("fceumm"), cores("nestopia", "mesen")),
     SystemDef("snes", "Super Nintendo", "SNES", 0xFF6F62B5, ra("snes9x"), cores("snes9x2010", "bsnes")),
     SystemDef("n64", "Nintendo 64", "N64", 0xFF2E8B57, ra("mupen64plus_next_gles3"), cores("parallel_n64") + M64PLUS),
-    SystemDef("nds", "Nintendo DS", "NDS", 0xFF8C9199, ra("melondsds"), cores("melonds", "desmume") + MELONDS),
+    SystemDef("nds", "Nintendo DS", "NDS", 0xFF8C9199, ra("melondsds"), cores("melonds", "desmume") + MELONDS + WATERMELONDS),
     SystemDef("n3ds", "Nintendo 3DS", "3DS", 0xFFB9BCC2, AZAHAR),
     SystemDef("gc", "GameCube", "GC", 0xFF6A5ACD, DOLPHIN, cores("dolphin")),
     SystemDef("wii", "Wii", "Wii", 0xFF3AA0D8, DOLPHIN, cores("dolphin")),

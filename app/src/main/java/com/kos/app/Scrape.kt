@@ -163,6 +163,8 @@ class ScrapeWorker(private val context: Context) {
                     val (def, game) = pair
                     ensureActive()
                     if (i % 10 == 0) withContext(Dispatchers.Main) { done = i }
+                    // Lo que no se encuentra se apunta sobre la marcha: si Android cierra K'Os, no se vuelve a pedir.
+                    if (i % 50 == 49) misses.save()
                     if (Session.inGame || offline >= 3) break
                     val key = CartLabels.key(def.id, game)
                     val useSs = account != null && !ssStopped && screenScraperCovers(def)

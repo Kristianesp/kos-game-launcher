@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.Display
 import android.view.KeyEvent
+import androidx.compose.runtime.derivedStateOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -95,6 +96,15 @@ object Dual {
 
     /** Cambia con cada botón o toque: la pantalla en reposo vuelve a encenderse. */
     var wake by mutableStateOf(0)
+
+    /** Segundos sin tocar nada para que, descargando, las pantallas pasen a negro sin que la consola se duerma; 0, nunca. */
+    var saver by mutableStateOf(20)
+
+    /** En negro ya, pedido a mano en los ajustes, se descargue o no. */
+    var black by mutableStateOf(false)
+
+    /** Las pantallas están en negro por [saver]: el primer botón solo las despierta. */
+    var dozing = false
 
     /** Los vídeos de los juegos se reproducen solos en el sitio de la carátula. */
     var videos by mutableStateOf(true)
@@ -267,13 +277,36 @@ class SecondActivity : ComponentActivity() {
 fun Rested(display: Int, content: @Composable () -> Unit) {
     val idle = Dual.playing.let { it != null && it != display }
     var level by remember { mutableStateOf(0) }
-    LaunchedEffect(idle, Dual.wake) {
+    val worker = remember { Dual.main?.scrapeWorker }
+    val saving by remember { derivedStateOf { Dual.saver > 0 && (worker?.total ?: 0) > 0 } }
+    val seen = remember { intArrayOf(Dual.wake) }
+    LaunchedEffect(idle, saving, Dual.wake, Dual.black) {
+        val woken = Dual.wake != seen[0]
+        seen[0] = Dual.wake
+        // En negro por la descarga, sigue así aunque termine, hasta que se toque algo: no se enciende sola.
+        if (!woken && !idle && Dual.dozing && level == 2) return@LaunchedEffect
+        if (Dual.black) {
+            level = 2
+            Dual.dozing = true
+            return@LaunchedEffect
+        }
         level = 0
-        if (!idle) return@LaunchedEffect
-        delay(4000)
+        Dual.dozing = false
+        if (!idle && !saving) return@LaunchedEffect
+        delay(if (idle) 4000L else Dual.saver * 1000L)
         level = 1
         delay(6000)
         level = 2
+        if (!idle) Dual.dozing = true
+    }
+    // Descargando no se duerme, que la pararía; con poca batería y sin enchufar, sí.
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(saving) {
+        while (saving) {
+            view.keepScreenOn = enoughPower(view.context)
+            delay(120_000)
+        }
+        view.keepScreenOn = false
     }
     val dark by animateFloatAsState(if (level == 0) 0f else if (level == 1) 0.72f else 1f, tween(900), label = "rest")
     // Si ningún servicio de accesibilidad puede leer la pantalla, la interfaz no publica su árbol: con uno
@@ -288,8 +321,28 @@ fun Rested(display: Int, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black).then(if (reader) Modifier else Modifier.clearAndSetSemantics { })) {
         if (dark < 1f) content()
         if (dark > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dark)))
-        if (idle) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Dual.wake++ } })
+        if (!idle && level == 2 && display == Display.DEFAULT_DISPLAY) Progress(worker)
+        if (idle || level > 0) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Dual.black = false; Dual.wake++ } })
     }
+}
+
+/** Por dónde va la descarga, muy tenue y cambiando de sitio cada medio minuto para no marcar la pantalla. */
+@Composable
+private fun Progress(worker: ScrapeWorker?) {
+    if (worker == null || worker.total == 0) return
+    var turn by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); turn++ } }
+    val x = ((turn * 37 + 20) % 100) / 100f
+    val y = ((turn * 61 + 45) % 100) / 100f
+    Box(Modifier.fillMaxSize().padding(40.dp), contentAlignment = androidx.compose.ui.BiasAlignment(x * 2 - 1, y * 2 - 1)) {
+        androidx.compose.foundation.text.BasicText(S.SCRAPE_RUNNING.s(worker.done, worker.total), style = text(12, color = Color(0xFF4A4A4A)))
+    }
+}
+
+/** Enchufada o con más del 15 % de batería. */
+private fun enoughPower(context: Context): Boolean {
+    val battery = context.getSystemService(android.os.BatteryManager::class.java)
+    return battery.isCharging || battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) > 15
 }
 
 /** Cómo ocupa el vídeo su hueco: entero, llenándolo, lo que menos estropee, o solo una de sus dos mitades. */

@@ -29,6 +29,9 @@ val CART_ROWS = listOf(17, 18, 19, 22, 20)
 /** Segundos de espera que se pueden elegir para el vídeo de un juego. */
 val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 
+/** Segundos que se pueden elegir para la pantalla en negro al descargar; 0, apagada. */
+val SAVER_DELAYS = listOf(0, 10, 20, 30, 60, 120, 300)
+
 /** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. */
 fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
 
@@ -306,6 +309,7 @@ class MainActivity : ComponentActivity() {
         Dual.listSize = prefs.getInt("list_size", 2)
         Dual.gamesSize = prefs.getInt("games_size", 2)
         Dual.videoSound = prefs.getBoolean("video_sound", true)
+        Dual.saver = prefs.getInt("saver_delay", 20)
         Dual.videos = prefs.getBoolean("videos", true)
         Dual.videoDelay = prefs.getInt("video_delay", 2)
         Dual.main = this
@@ -664,6 +668,8 @@ class MainActivity : ComponentActivity() {
             Dual.wake++
             // La tecla de la leyenda que coincide destella (Hints).
             pressCap(code)?.let { Press.cap = it; Press.count++ }
+            // Con las pantallas en negro por la descarga, el primer botón solo las despierta.
+            if (Dual.dozing) { Dual.dozing = false; Dual.black = false; ignoreKeysUntil = android.os.SystemClock.uptimeMillis() + 400 }
         }
         if (android.os.SystemClock.uptimeMillis() < ignoreKeysUntil) return true
         if (event.action == KeyEvent.ACTION_DOWN && onKey(code, event.repeatCount)) return true
@@ -1152,6 +1158,14 @@ class MainActivity : ComponentActivity() {
             49 -> {
                 ui.systemsSize = (ui.systemsSize + delta + 3) % 3
                 prefs.edit().putInt("systems_size", ui.systemsSize).apply()
+            }
+            52 -> {
+                Dual.saver = step(SAVER_DELAYS, Dual.saver, delta)
+                prefs.edit().putInt("saver_delay", Dual.saver).apply()
+            }
+            53 -> if (delta > 0) {
+                ui.settingsOpen = false
+                Dual.black = true
             }
             51 -> {
                 Dual.videoSound = !Dual.videoSound

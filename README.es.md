@@ -185,7 +185,7 @@ por defecto y, donde tiene sentido, alternativas: pulsa **Y** sobre un sistema y
 | NES | RetroArch · FCEUmm | Nestopia, Mesen |
 | Super Nintendo | RetroArch · Snes9x | Snes9x 2010, bsnes |
 | Nintendo 64 | RetroArch · Mupen64Plus-Next | ParaLLEl N64, Mupen64Plus FZ |
-| Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app) |
+| Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app), WatermelonDS |
 | Nintendo 3DS | Azahar | — |
 | Nintendo Switch | Eden | Eden Nightly |
 | Nintendo Switch 2 | nx2arm (abre la app; el juego se elige allí) | — |
@@ -356,6 +356,9 @@ de la máquina, así que no se instala encima de una versión oficial. Para usar
   botones **Buscar ahora**, para el sistema en el que estás o para todos.
 - **Región preferida** de las imágenes cuando un juego tiene varias: automática (la de tu archivo),
   Europa, EE. UU., Japón o España.
+- **Pantalla en negro al descargar**: si no tocas nada en el tiempo que elijas en **Ajustes › Aspecto › Pantalla en negro** (20 segundos, o nunca), las pantallas pasan a negro (apagadas, en una OLED) y la descarga sigue sin que la consola se duerma, salvo con menos del 15 % de batería sin enchufar. El primer botón solo las despierta. **Activar ahora** las pone en negro al momento, se descargue o no.
+
+  ![Ajustes de la pantalla en negro: cuándo se activa al descargar y activarla ahora](docs/ajustes-negro.png)
 - **Un juego concreto**: mantén **X** en la lista de juegos. Si no aparece, escribe su título con
   el teclado de K'Os y elige el correcto entre los resultados.
 

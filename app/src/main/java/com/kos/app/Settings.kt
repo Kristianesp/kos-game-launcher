@@ -75,7 +75,7 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 
 /** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
-    Section.Look -> listOf(group(null, 23), group(null, 30, 21, 7))
+    Section.Look -> listOf(group(null, 23), group(null, 30, 21, 7), group(S.SAVER, 52, 53))
     Section.Systems -> listOf(group(null, 48, 49, 2, 24), group(S.GROUP_CREATE, 27, 28))
     Section.Games -> listOf(group(null, 3, 50, 6), group(null, 15, 51, 33))
     Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
@@ -156,6 +156,11 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         47 -> act(S.SCRAPE_NOW_ALL, S.HELP_SCRAPE_ALL, running ?: S.SCRAPE_EVERYWHERE.s)
         48 -> pick(S.SYSTEMS_LAYOUT, S.HELP_SYSTEMS_LAYOUT, listOf(S.LAYOUT_CAROUSEL.s, S.LAYOUT_GRID.s), ui.systemsLayout.ordinal)
         49 -> size(S.SIZE, S.HELP_SYSTEMS_SIZE, ui.systemsSize)
+        52 -> pick(
+            S.SAVER_WHEN, S.HELP_SCRAPE_SAVER,
+            SAVER_DELAYS.map { if (it == 0) S.SAVER_NEVER.s else if (it < 60) S.SAVER_SECONDS.s(it) else S.SAVER_MINUTES.s(it / 60) }, SAVER_DELAYS.indexOf(Dual.saver),
+        )
+        53 -> act(S.SAVER_NOW, S.HELP_SAVER_NOW, S.SAVER_GO.s)
         51 -> flip(S.VIDEO_SOUND, S.HELP_VIDEO_SOUND, Dual.videoSound)
         50 -> size(S.SIZE, S.HELP_GAMES_SIZE, Dual.gamesSize)
         else -> MediaKind.entries[id - 37].let { kind ->

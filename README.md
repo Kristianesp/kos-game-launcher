@@ -194,7 +194,7 @@ emulator and, where it makes sense, alternatives: press **Y** on a system and ch
 | NES | RetroArch · FCEUmm | Nestopia, Mesen |
 | Super Nintendo | RetroArch · Snes9x | Snes9x 2010, bsnes |
 | Nintendo 64 | RetroArch · Mupen64Plus-Next | ParaLLEl N64, Mupen64Plus FZ |
-| Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app) |
+| Nintendo DS | RetroArch · melonDS DS | melonDS (core), DeSmuME, melonDS (app), WatermelonDS |
 | Nintendo 3DS | Azahar | — |
 | Nintendo Switch | Eden | Eden Nightly |
 | Nintendo Switch 2 | nx2arm (opens the app; pick the game there) | — |
@@ -364,6 +364,9 @@ machine's debug key, so it will not install over an official release. To use you
   **Search now** buttons, for the system you are on or for all of them.
 - **Preferred region** for the images when a game has several: automatic (from your file),
   Europe, USA, Japan or Spain.
+- **Black screen while downloading**: if you touch nothing for the time set in **Settings › Look › Black screen** (20 seconds, or never), the screens go black (off, on an OLED) and the download goes on without the console going to sleep, except below 15 % battery when unplugged. The first button only wakes them. **Turn on now** blacks them out at once, downloading or not.
+
+  ![Black screen settings: when it starts while downloading, and turn it on now](docs/ajustes-negro.png)
 - **One game**: hold **X** in the game list. If it is not found, type its title with K'Os' keyboard
   and pick the right one from the results.
 
