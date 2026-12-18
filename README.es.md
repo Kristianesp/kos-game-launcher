@@ -101,7 +101,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 
   ![Más cartuchos redibujados a partir de fotos: Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-2, CPS-1, CPS-3, Naomi, Atomiswave y la bartop de Arcade con su marquesina](docs/cartuchos-fotos-2.png)
 
-- **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada.
+- **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada. Las líneas del CRT se adaptan a la resolución de cada pantalla, para que salgan parejas también en las pequeñas.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla (**Ajustes › K'Os › Marcos**).
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Sistemas › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y cuántos juegos tiene, en la línea de arriba, entre la hora y la batería.
 

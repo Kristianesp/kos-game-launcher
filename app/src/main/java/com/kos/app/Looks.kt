@@ -397,19 +397,28 @@ void main() {$FRAME
 }
 """
 
-/** Líneas de barrido y máscara suave en una sola pasada y una sola lectura de textura. */
+/**
+ * Líneas de barrido y máscara suave en una sola pasada y una sola lectura de textura. Cada píxel
+ * lleva la media del haz en lo que ocupa, no su valor en el centro: así las líneas salen parejas
+ * aunque no quepan en un número entero de píxeles (640 de alto para 224 líneas, por ejemplo).
+ */
 private const val CRT_BODY = """
+float beamSum(float y) {
+    float t = fract(y) - 0.5;
+    return floor(y) / 3.0 + 4.0 / 3.0 * t * t * t;
+}
 void main() {$FRAME
-    float scale = size.x / IN_SIZE.x;
-    // Bilineal nítido en horizontal: solo mezcla en el borde entre dos píxeles.
-    float fx = fract(texel.x) - 0.5;
-    float region = 0.5 - 0.5 / scale;
-    float x = floor(texel.x) + 0.5 + (fx - clamp(fx, -region, region)) * scale;
-    float line = fract(texel.y);
-    vec3 color = SAMPLE(vec2(x, floor(texel.y) + 0.5) / TEX_SIZE).rgb;
+    vec2 scale = max(size / IN_SIZE, vec2(1.0));
+    // Bilineal nítido: solo mezcla en el borde entre dos píxeles.
+    vec2 f = fract(texel) - 0.5;
+    vec2 region = 0.5 - 0.5 / scale;
+    vec2 point = floor(texel) + 0.5 + (f - clamp(f, -region, region)) * scale;
+    vec3 color = SAMPLE(point / TEX_SIZE).rgb;
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
-    float d = abs(line - 0.5) * 2.0;
-    float beam = 1.0 - 0.62 * d * d * (1.0 - 0.4 * lum);
+    // Con dos píxeles por línea el haz se corre un cuarto: centrado, los dos brillarían igual y no habría líneas.
+    float y = fract(texel.y) + (scale.y < 2.5 ? 0.25 : 0.0);
+    float gap = (beamSum(y + 0.5 / scale.y) - beamSum(y - 0.5 / scale.y)) * scale.y;
+    float beam = 1.0 - 0.62 * gap * (1.0 - 0.4 * lum);
     float m = mod(gl_FragCoord.x, 3.0);
     vec3 mask = vec3(0.93);
     if (m < 1.0) mask.r = 1.07; else if (m < 2.0) mask.g = 1.07; else mask.b = 1.07;

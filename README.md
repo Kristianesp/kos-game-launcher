@@ -101,7 +101,7 @@ The screenshots show the app with a personal collection; box art and console ima
   the default for every view in **Settings › Games › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be
   shown upright or lying down as the original.
-- **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image.
+- **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image. The CRT scanlines adapt to each screen's resolution, so they come out even on small ones too.
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › K'Os › Bezels**).
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Systems › Card background**) and show just the drawing. The logo of the selected system sits above the cards, and its game count on the top line, between the time and the battery.
 
