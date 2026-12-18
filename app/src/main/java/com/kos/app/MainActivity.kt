@@ -119,6 +119,9 @@ class UiState {
     var settingsRow by mutableStateOf(-1)
     var settingsSection by mutableStateOf(Section.Look)
 
+    /** El mando está en la columna de secciones de los ajustes generales, no en sus opciones. */
+    var settingsRail by mutableStateOf(false)
+
     /** Valor señalado en la lista desplegada de una opción; -1 sin lista. */
     var settingsPick by mutableStateOf(-1)
 
@@ -794,7 +797,7 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
                 KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == RECENT) { ui.settingsSection = Section.Systems; ui.settingsRow = 55; openSettings(general = true) } else if (system.def.own) openShelf(system) else openSettings(general = false) }
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == RECENT) { ui.settingsSection = Section.Systems; ui.settingsRow = 55; openSettings(general = true); ui.settingsRail = false } else if (system.def.own) openShelf(system) else openSettings(general = false) }
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -1057,13 +1060,14 @@ class MainActivity : ComponentActivity() {
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
         options[(options.indexOf(current) + delta + options.size) % options.size]
 
-    /** Abre los ajustes donde se dejaron: los generales recuerdan su sección y su opción. */
+    /** Abre los ajustes donde se dejaron: los generales, en la columna de secciones, recuerdan la suya y su opción. */
     private fun openSettings(general: Boolean) {
         ui.settingsGeneral = general
         ui.settingsPick = -1
         ui.scrapeAccount = screenScraperAccount(applicationContext) != null
         if (ui.settingsSection !in Section.shown()) ui.settingsSection = Section.Look
         ui.settingsOpen = true
+        ui.settingsRail = general
         tuneSystem()
     }
 
@@ -1090,8 +1094,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Panel de ajustes: arriba y abajo van de línea en línea y dan la vuelta; los lados cambian el valor o, donde hay
-     * varias opciones en una línea, pasan de una a otra. A cambia, o despliega los valores si son muchos.
+     * Panel de ajustes: arriba y abajo van de línea en línea y dan la vuelta; A cambia el valor, o despliega todos si
+     * son muchos. En los generales los lados solo mueven: a la izquierda están las secciones. En los de un sistema,
+     * que no tienen secciones, también cambian el valor.
      */
     private fun onSettingsKey(system: GameSystem, code: Int, repeat: Int) {
         if (ui.settingsPick >= 0) {
@@ -1109,13 +1114,25 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (ui.settingsGeneral && ui.settingsRail) {
+            val sections = Section.shown()
+            val here = sections.indexOf(ui.settingsSection)
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_L1 -> if (repeat == 0 || here > 0) turnSection(-1)
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0 || here < sections.lastIndex) turnSection(1)
+                KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> if (repeat == 0) ui.settingsRail = false
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.settingsOpen = false
+            }
+            return
+        }
         val lines = settingsGroups(ui, system.def).flatMap { it.lines }
         val at = lines.indexOfFirst { ui.settingsRow in it }.coerceAtLeast(0)
         val column = lines[at].indexOf(ui.settingsRow)
         fun toLine(step: Int) { ui.settingsRow = lines[(at + step + lines.size) % lines.size].let { it[column.coerceIn(0, it.lastIndex)] } }
         fun side(step: Int) {
-            if (lines[at].size > 1) ui.settingsRow = lines[at][(column + step).coerceIn(0, lines[at].lastIndex)]
-            else if (repeat == 0) changeSetting(system, step)
+            if (ui.settingsGeneral && step < 0 && column <= 0) { if (repeat == 0) ui.settingsRail = true }
+            else if (lines[at].size > 1) ui.settingsRow = lines[at][(column + step).coerceIn(0, lines[at].lastIndex)]
+            else if (repeat == 0 && !ui.settingsGeneral) changeSetting(system, step)
         }
         when (code) {
             // Mantenida se para en el extremo; dar la vuelta pide una pulsación nueva.
@@ -1129,17 +1146,21 @@ class MainActivity : ComponentActivity() {
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0) {
                 val step = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
-                if (ui.settingsGeneral) {
-                    ui.settingsSection = step(Section.shown(), ui.settingsSection, step)
-                } else {
+                if (ui.settingsGeneral) turnSection(step) else {
                     // Al sistema de al lado, sin salir de los ajustes; las colecciones tienen su propio cuadro.
                     val count = ui.systems.size
                     (1..count).map { (ui.systemIndex + step * it).mod(count) }.firstOrNull { !ui.systems[it].def.own }?.let { ui.systemIndex = it }
+                    tuneSystem()
                 }
-                tuneSystem()
             }
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.settingsOpen = false
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) { if (ui.settingsGeneral) ui.settingsRail = true else ui.settingsOpen = false }
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) ui.settingsOpen = false
         }
+    }
+
+    private fun turnSection(delta: Int) {
+        ui.settingsSection = step(Section.shown(), ui.settingsSection, delta)
+        tuneSystem()
     }
 
     /** Abre el cuadro del cartucho del juego elegido. */

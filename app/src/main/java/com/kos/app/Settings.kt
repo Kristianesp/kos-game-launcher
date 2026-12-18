@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Secciones de los ajustes generales (START): L1 y R1 pasan de una a otra. */
+/** Secciones de los ajustes generales (START): la columna de la izquierda. L1 y R1 también pasan de una a otra. */
 enum class Section(val title: S) {
     Look(S.TAB_LOOK), Systems(S.TAB_SYSTEMS), Games(S.TAB_GAMES), Dual(S.TAB_DUAL), Scraper(S.TAB_SCRAPER), App(S.TAB_APP);
 
@@ -181,6 +181,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     val panel = Panel
     val groups = settingsGroups(ui, system.def)
     val current = settingOf(context, ui, system, ui.settingsRow)
+    val rail = ui.settingsGeneral && ui.settingsRail
     Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
     BoxWithConstraints(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 22.dp)) {
         val side = (maxWidth * 0.27f).coerceIn(150.dp, 220.dp)
@@ -189,19 +190,21 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f)) {
                 Column(Modifier.width(side).fillMaxHeight(), horizontalAlignment = if (ui.settingsGeneral) Alignment.Start else Alignment.CenterHorizontally) {
-                    if (ui.settingsGeneral) Rail(ui.settingsSection, panel, accent) else Preview(ui, system, accent, side)
+                    if (ui.settingsGeneral) Rail(ui.settingsSection, rail, panel, accent) else Preview(ui, system, accent, side)
                 }
                 Spacer(Modifier.width(gap))
                 Groups(ui, system, groups, width, accent)
             }
             // Para qué sirve la opción elegida.
             Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-                BasicText(current.help, style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!rail) BasicText(current.help, style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val base = S.HINTS_SETTINGS.s.split("     ")
             Hints(
                 (if (ui.settingsPick >= 0) listOf(base[0], S.HINT_ACCEPT.s, base[2])
-                else base.dropLast(1) + listOfNotNull(S.HINT_ALL.s.takeIf { current.list }, "L1 / R1  " + if (ui.settingsGeneral) S.SECTION.s else S.HINT_OTHER_SYSTEM.s, base[2])).joinToString("     "),
+                else if (rail) S.HINTS_RAIL.s.split("     ")
+                else if (ui.settingsGeneral) S.HINTS_OPTIONS.s(if (current.list) S.HINT_ALL.s else S.HINT_ACCEPT.s).split("     ")
+                else base.dropLast(1) + listOfNotNull(S.HINT_ALL.s.takeIf { current.list }, "L1 / R1  " + S.HINT_OTHER_SYSTEM.s, base[2])).joinToString("     "),
                 accent = accent,
             )
         }
@@ -209,16 +212,16 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     if (ui.settingsPick >= 0) Choices(current, ui.settingsPick, accent)
 }
 
-/** Las secciones, con su icono. */
+/** Las secciones, con su icono. Con el mando en las opciones, la suya queda marcada sin encender. */
 @Composable
-private fun Rail(chosen: Section, panel: Color, accent: Color) {
+private fun Rail(chosen: Section, focused: Boolean, panel: Color, accent: Color) {
     BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 6.dp), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1)
     Spacer(Modifier.height(14.dp))
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (section in Section.shown()) {
             val on = section == chosen
             Row(
-                Modifier.fillMaxWidth().selectedRow(on, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val tint = if (on) Paper else Muted
@@ -304,12 +307,12 @@ private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>,
             ) {
                 for (line in group.lines) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (id in line) key(id) {
-                        val selected = id == ui.settingsRow
+                        val selected = id == ui.settingsRow && !(ui.settingsGeneral && ui.settingsRail)
                         val view = remember { BringIntoViewRequester() }
                         LaunchedEffect(selected, system.def.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView() }
                         val setting = settingOf(context, ui, system, id)
                         Box(Modifier.weight(1f).bringIntoViewRequester(view)) {
-                            if (tiles) Tile(setting, selected, accent) else Option(setting, selected, width - 8.dp, accent)
+                            if (tiles) Tile(setting, selected, accent) else Option(setting, selected, width - 8.dp, accent, arrows = !ui.settingsGeneral)
                         }
                     }
                 }
@@ -318,9 +321,9 @@ private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>,
     }
 }
 
-/** Una opción en su fila: con sitio enseña todos sus valores; si no, el elegido. */
+/** Una opción en su fila: con sitio enseña todos sus valores; si no, el elegido. [arrows]: lo cambian las flechas. */
 @Composable
-private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color) {
+private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color, arrows: Boolean) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Se miran los anchos una vez por texto: hasta tres valores, si caben junto al nombre.
@@ -343,7 +346,7 @@ private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color
             segments -> Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Paper.copy(alpha = 0.08f)).padding(3.dp)) {
                 setting.options.forEachIndexed { index, option ->
                     val on = index == setting.at
-                    // En la fila elegida, el valor puesto va en negativo: es lo que cambian las flechas.
+                    // En la fila elegida, el valor puesto va en negativo: es lo que se cambia.
                     val fill = if (!on) Color.Transparent else if (selected) Paper else Paper.copy(alpha = 0.16f)
                     BasicText(
                         option, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(fill).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -355,7 +358,7 @@ private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color
                 val value = if (setting.options.isEmpty()) setting.value else setting.options.getOrElse(setting.at) { "" }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     BasicText(
-                        if (selected && setting.options.size > 1) "‹  $value  ›" else value,
+                        if (arrows && selected && setting.options.size > 1) "‹  $value  ›" else value,
                         modifier = Modifier.valuePulse(selected, value, TransformOrigin(1f, 0.5f)),
                         style = text(15, color = if (selected) Paper else Muted, align = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )

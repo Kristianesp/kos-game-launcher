@@ -243,7 +243,7 @@ probably missing.
 
 With the systems menu as a grid, the d-pad moves through the tiles in every direction.
 
-Settings take the whole screen. The general ones (**START**) have their sections on the left (*Look*, *Systems*, *Games*, *Scraper* and *K'Os*, plus *Two screens* on consoles that have them), switched with **L1 / R1**. Those of a system (**Y**) show its logo and the cartridge of the selected game, which changes at once with each option, and **L1 / R1** go to the next system without leaving. Each option shows its values at a glance: **← →** change it, **A** opens the list when there are many, and the bottom line explains what it does.
+Settings take the whole screen. The general ones (**START**) have their sections on the left (*Look*, *Systems*, *Games*, *Scraper* and *K'Os*, plus *Two screens* on consoles that have them), and need only the d-pad: **↑ ↓** pick a section, **→** enters its options, **A** changes the selected one and **←** or **B** go back to the sections (**L1 / R1** still jump between them). Those of a system (**Y**) show its logo and the cartridge of the selected game, which changes at once with each option, and **L1 / R1** go to the next system without leaving. Each option shows its values at a glance (in those of a system **← →** change them too), **A** opens the list when there are many, and the bottom line explains what it does.
 
 In the music player: **A** play/pause, **← →** previous/next, **X** shuffle, **Y** rescan,
 **START** equalizer (**L1 / R1** preset, **← →** band, **↑ ↓** gain).

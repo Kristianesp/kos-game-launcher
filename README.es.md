@@ -234,7 +234,7 @@ recuerda qué núcleo falta seguramente.
 
 Con el menú de sistemas en cuadrícula, la cruceta recorre las baldosas en todas las direcciones.
 
-Los ajustes ocupan toda la pantalla. Los generales (**START**) llevan a la izquierda sus secciones (*Aspecto*, *Sistemas*, *Juegos*, *Scraper* y *K'Os*, y *Dos pantallas* en las consolas que las tienen), que se cambian con **L1 / R1**. Los de un sistema (**Y**) enseñan su logo y el cartucho del juego elegido, que cambia al momento con cada opción, y **L1 / R1** pasan al sistema de al lado sin salir. Cada opción enseña sus valores a la vista: **← →** cambian, **A** despliega la lista cuando hay muchos, y al pie se explica para qué sirve.
+Los ajustes ocupan toda la pantalla. Los generales (**START**) llevan a la izquierda sus secciones (*Aspecto*, *Sistemas*, *Juegos*, *Scraper* y *K'Os*, y *Dos pantallas* en las consolas que las tienen), y se recorren solo con la cruceta: **↑ ↓** eligen sección, **→** entra en sus opciones, **A** cambia la elegida y **←** o **B** vuelven a las secciones (**L1 / R1** siguen saltando de una a otra). Los de un sistema (**Y**) enseñan su logo y el cartucho del juego elegido, que cambia al momento con cada opción, y **L1 / R1** pasan al sistema de al lado sin salir. Cada opción enseña sus valores a la vista (en los de un sistema **← →** también los cambian), **A** despliega la lista cuando hay muchos, y al pie se explica para qué sirve.
 
 En el reproductor de música: **A** reproducir/pausa, **← →** anterior/siguiente, **X** aleatorio,
 **Y** volver a buscar, **START** ecualizador (**L1 / R1** preajuste, **← →** banda, **↑ ↓** ganancia).

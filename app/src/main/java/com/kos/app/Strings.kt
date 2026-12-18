@@ -387,6 +387,14 @@ enum class S(private vararg val t: String) {
     GROUP_SCREEN("Picture", "Imagen del juego", "Image du jeu", "Spielbild", "Immagine del gioco", "Imagem do jogo"),
     SIZE("Size", "Tamaño", "Taille", "Größe", "Dimensione", "Tamanho"),
     SCRAPE_EVERYWHERE("All systems", "Todos los sistemas", "Tous les systèmes", "Alle Systeme", "Tutti i sistemi", "Todos os sistemas"),
+    HINTS_RAIL(
+        "↑ ↓  Section     →  Enter     B  Close", "↑ ↓  Sección     →  Entrar     B  Cerrar", "↑ ↓  Section     →  Entrer     B  Fermer",
+        "↑ ↓  Bereich     →  Öffnen     B  Schließen", "↑ ↓  Sezione     →  Entra     B  Chiudi", "↑ ↓  Secção     →  Entrar     B  Fechar",
+    ),
+    HINTS_OPTIONS(
+        "↑ ↓  Choose     {0}     ←  Sections     START  Close", "↑ ↓  Elegir     {0}     ←  Secciones     START  Cerrar", "↑ ↓  Choisir     {0}     ←  Sections     START  Fermer",
+        "↑ ↓  Wählen     {0}     ←  Bereiche     START  Schließen", "↑ ↓  Scegli     {0}     ←  Sezioni     START  Chiudi", "↑ ↓  Escolher     {0}     ←  Secções     START  Fechar",
+    ),
     HINT_ALL("A  See all", "A  Ver todo", "A  Tout voir", "A  Alle", "A  Vedi tutto", "A  Ver tudo"),
     HINT_ACCEPT("A  Accept", "A  Aceptar", "A  Accepter", "A  Übernehmen", "A  Accetta", "A  Aceitar"),
     HINT_OTHER_SYSTEM("Other system", "Otro sistema", "Autre système", "Anderes System", "Altro sistema", "Outro sistema"),
@@ -409,7 +417,6 @@ enum class S(private vararg val t: String) {
     ),
     TAB_GAMES("Games", "Juegos", "Jeux", "Spiele", "Giochi", "Jogos"),
     TAB_APP("K'Os", "K'Os", "K'Os", "K'Os", "K'Os", "K'Os"),
-    SECTION("Section", "Sección", "Section", "Bereich", "Sezione", "Secção"),
     HELP_FILTER(
         "Screen effect drawn over the game: scanlines, LCD grid…", "Efecto de pantalla sobre el juego: líneas de tubo, rejilla LCD…",
         "Effet d'écran sur le jeu : lignes de tube, grille LCD…", "Bildschirmeffekt über dem Spiel: Scanlines, LCD-Raster…",
