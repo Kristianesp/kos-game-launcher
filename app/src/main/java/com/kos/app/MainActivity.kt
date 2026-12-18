@@ -37,7 +37,7 @@ val SAVER_DELAYS = listOf(0, 10, 20, 30, 60, 120, 300)
 /** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. */
 fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
 
-enum class Screen { Systems, Games, Music }
+enum class Screen { Systems, Games, Recent, Music }
 
 enum class ViewMode { Row, Column, Cube, Media }
 
@@ -153,9 +153,18 @@ class UiState {
     var favorites by mutableStateOf<Set<String>>(emptySet())
     var played by mutableStateOf<Map<String, Long>>(emptyMap())
 
-    /** La tarjeta de juegos recientes, y guardar la partida al salir para seguir ahí al volver a abrir el juego. */
-    var showRecent by mutableStateOf(true)
+    /** Guardar la partida al salir para seguir ahí al volver a abrir el juego, y adelantar la respuesta a los botones. */
     var keepGame by mutableStateOf(true)
+    var quickKeys by mutableStateOf(true)
+
+    /** Los últimos juegos abiertos (SELECT), el elegido y las fotos de donde se dejaron, por ruta del juego. */
+    var recent by mutableStateOf<List<Game>>(emptyList())
+    var recentIndex by mutableStateOf(0)
+    var snaps by mutableStateOf<Map<String, Snap>>(emptyMap())
+    val recentGame: Game? get() = recent.getOrNull(recentIndex)
+
+    /** El sistema que da color a la pantalla: en los recientes, el del juego elegido. */
+    val face: SystemDef? get() = if (screen == Screen.Recent) recentGame?.home else current?.def
 
     private var revision by mutableStateOf(0)
     private val ordered = HashMap<String, List<Game>>()
@@ -186,7 +195,7 @@ class UiState {
     fun games(system: GameSystem): List<Game> {
         revision
         return ordered.getOrPut(system.def.id) {
-            when (if (system.def.id == RECENT) Sort.Name else sort) {
+            when (sort) {
                 Sort.Name -> system.games
                 Sort.Favorites -> system.games.sortedByDescending { key(system, it) in favorites }
                 Sort.Recent -> system.games.sortedByDescending { played[key(system, it)] ?: 0L }
@@ -293,7 +302,7 @@ class MainActivity : ComponentActivity() {
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
-        ui.showRecent = prefs.getBoolean("show_recent", true)
+        ui.quickKeys = prefs.getBoolean("quick_keys", true)
         ui.keepGame = prefs.getBoolean("keep_game", true)
         Reflections = prefs.getBoolean("reflections", true)
         VisualEffects = prefs.getBoolean("vfx", true)
@@ -362,6 +371,35 @@ class MainActivity : ComponentActivity() {
         Dual.second?.finish()
         ui.music.release()
         super.onDestroy()
+    }
+
+    /** Los últimos juegos, con la foto de donde se dejó cada uno. */
+    private fun openRecent() {
+        loadRecent()
+        if (ui.recent.isEmpty()) { ui.message = S.NO_RECENT.s; return }
+        ui.screen = Screen.Recent
+    }
+
+    private fun loadRecent() {
+        val pool = ui.systems.filter { !it.def.own || Shelves.of(it.def.id)?.apps == true }
+        val games = recentGames(ui.played, pool)
+        ui.recent = games
+        ui.recentIndex = 0
+        lifecycleScope.launch { ui.snaps = withContext(Dispatchers.IO) { games.mapNotNull { game -> snapOf(game)?.let { game.file.path to it } }.toMap() } }
+    }
+
+    private fun onRecentKey(code: Int, repeat: Int) {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> ui.recentIndex = (ui.recentIndex - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> ui.recentIndex = (ui.recentIndex + 1).coerceAtMost(ui.recent.lastIndex)
+            KeyEvent.KEYCODE_BUTTON_L1 -> ui.recentIndex = 0
+            KeyEvent.KEYCODE_BUTTON_R1 -> ui.recentIndex = ui.recent.lastIndex
+            in CONFIRM -> if (repeat == 0) ui.recentGame?.let { game ->
+                ui.systems.firstOrNull { it.def.id == game.home?.id }?.let { play(it, game, other = false) }
+            }
+            KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.screen = Screen.Systems
+        }
     }
 
     private fun openMusic() {
@@ -467,6 +505,8 @@ class MainActivity : ComponentActivity() {
         Session.launcherVisible = true
         if (Session.inGame && Session.closing == null && Session.system?.active is Launch.RetroArch) Session.suspended = true
         Session.inGame = false
+        // Con la foto que acaba de dejar el juego.
+        if (ui.screen == Screen.Recent) loadRecent()
         if (!Session.resume) lifecycleScope.launch(Dispatchers.IO) { cleanKeptState(applicationContext) }
         closeGame()
         launchedCore?.let { core ->
@@ -778,26 +818,31 @@ class MainActivity : ComponentActivity() {
             onMusicKey(code, repeat)
             return true
         }
+        if (ui.screen == Screen.Recent) {
+            onRecentKey(code, repeat)
+            return true
+        }
         val vertical = ui.view == ViewMode.Column && ui.screen == Screen.Games
         val prev = if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT
         val next = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
 
         when (ui.screen) {
-            Screen.Music -> Unit
+            Screen.Music, Screen.Recent -> Unit
             Screen.Systems -> if (ui.systemsLayout == SystemsLayout.Grid && moveInGrid(code)) Unit else when (code) {
                 prev -> moveSystem(-1)
                 next -> moveSystem(1)
                 KeyEvent.KEYCODE_BUTTON_L1 -> moveSystem(-3)
                 KeyEvent.KEYCODE_BUTTON_R1 -> moveSystem(3)
                 in CONFIRM -> if (repeat == 0) {
+                    if (system.def.id == MUSIC) { openMusic(); return true }
                     if (system.games.isEmpty()) { ui.message = S.SHELF_EMPTY.s; return true }
                     prefs.edit().putString("system", system.def.id).apply()
                     ui.screen = Screen.Games
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
-                KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openMusic()
+                KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openRecent()
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == RECENT) { ui.settingsSection = Section.Systems; ui.settingsRow = 55; openSettings(general = true); ui.settingsRail = false } else if (system.def.own) openShelf(system) else openSettings(general = false) }
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == MUSIC) Unit else if (system.def.own) openShelf(system) else openSettings(general = false) }
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -881,14 +926,6 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
     }
 
-    /** El juego recién abierto pasa al principio de los recientes; en las demás listas se queda elegido. */
-    private fun refreshRecent(shown: GameSystem) {
-        if (ui.sort == Sort.Recent && shown.def.id != RECENT) reorder(shown) {}
-        if (!ui.showRecent) return
-        assemble()
-        ui.gameIndex[RECENT] = 0
-    }
-
     /** La carátula crece un instante antes de abrir el emulador. */
     private fun play(shown: GameSystem, game: Game, other: Boolean = Dual.other) {
         // En una colección el juego se abre con su sistema de verdad, y una app se abre sola.
@@ -903,7 +940,7 @@ class MainActivity : ComponentActivity() {
                     LaunchResult.Started -> {
                         markPlayed(system, game)
                         delay(1500)
-                        refreshRecent(shown)
+                        if (ui.sort == Sort.Recent) reorder(shown) {}
                         if (Dual.gameDisplay != null) ui.launching = false
                         return@launch
                     }
@@ -942,7 +979,7 @@ class MainActivity : ComponentActivity() {
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
             // Con el telón va por encima, y el emulador se abre ya.
-            delay(if (veiled) CURTAIN_MS else if (ui.shown == Covers.Media || Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else IRIS_MILLIS + 30)
+            delay(if (veiled) CURTAIN_MS else if (ui.screen != Screen.Recent && ui.shown == Covers.Media || ui.screen != Screen.Recent && Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else IRIS_MILLIS + 30)
             val notice = look.await()
             Session.resume = false
             Session.boxes.clear()
@@ -957,7 +994,7 @@ class MainActivity : ComponentActivity() {
                     markPlayed(system, game)
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
                     delay(1500)
-                    refreshRecent(shown)
+                    if (ui.sort == Sort.Recent) reorder(shown) {}
                     // Con dos pantallas la lista puede seguir a la vista: la carátula vuelve a su tamaño.
                     if (Dual.gameDisplay != null) ui.launching = false
                     return@launch
@@ -1009,8 +1046,22 @@ class MainActivity : ComponentActivity() {
      * mientras la lista se cierra en círculo en el de la suya.
      */
     private suspend fun raiseCurtain(def: SystemDef, game: Game): Boolean {
-        if (game.media == null && !hasMedia(def)) return false
         val second = Dual.second
+        if (ui.screen == Screen.Recent) {
+            // La foto crece hasta donde estará el juego; en la otra pantalla, o sin foto, se cierra en círculo.
+            val list = if (Dual.listOnSecond) second?.displayId ?: displayId else displayId
+            val snap = ui.snaps[game.file.path]?.takeIf { (Dual.target(this, def)?.displayId ?: displayId) == list }
+            val area = fraction(applicationContext, def, frameOf(def))
+            return lift(listOfNotNull(displayId, second?.displayId).map { screen ->
+                Curtain.Sheet(screen) { done ->
+                    if (snap != null && screen == list) SnapZoom(snap, area, done) else {
+                        Iris(true)
+                        androidx.compose.runtime.LaunchedEffect(Unit) { delay(IRIS_MILLIS); done() }
+                    }
+                }
+            })
+        }
+        if (game.media == null && !hasMedia(def)) return false
         val color = androidx.compose.ui.graphics.Color(def.color)
         val sheets = if (second == null) {
             val spot = Curtain.spot ?: return false
@@ -1029,6 +1080,10 @@ class MainActivity : ComponentActivity() {
                 },
             )
         }
+        return lift(sheets)
+    }
+
+    private suspend fun lift(sheets: List<Curtain.Sheet>): Boolean {
         Session.foreground = null
         return Curtain.raise(Session.service, sheets)
     }
@@ -1053,7 +1108,7 @@ class MainActivity : ComponentActivity() {
         Session.fresh = false
         return applyLook(
             applicationContext, system.def, Session.filter, Session.frame, folder, ui.oled,
-            nativeExit = !gameKeysEnabled(this), resume = resume, keep = ui.keepGame,
+            nativeExit = !gameKeysEnabled(this), resume = resume, keep = ui.keepGame, quick = ui.quickKeys,
         )
     }
 
@@ -1342,9 +1397,8 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putBoolean("keep_game", ui.keepGame).apply()
             }
             55 -> {
-                ui.showRecent = !ui.showRecent
-                prefs.edit().putBoolean("show_recent", ui.showRecent).apply()
-                assemble()
+                ui.quickKeys = !ui.quickKeys
+                prefs.edit().putBoolean("quick_keys", ui.quickKeys).apply()
             }
             50 -> {
                 Dual.gamesSize = (Dual.gamesSize + delta + 3) % 3
@@ -1484,7 +1538,7 @@ class MainActivity : ComponentActivity() {
 
     /** Aplica un cambio que altera el orden y deja la selección sobre el mismo juego. */
     private fun reorder(system: GameSystem, change: () -> Unit) {
-        val selected = ui.games(system)[ui.indexOf(system)]
+        val selected = ui.games(system).getOrNull(ui.indexOf(system))
         change()
         ui.reorder()
         ui.gameIndex[system.def.id] = ui.games(system).indexOf(selected).coerceAtLeast(0)
@@ -1525,7 +1579,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Lista de sistemas: recientes, favoritos, colecciones y sistemas propios delante; luego los encontrados. Deja elegido [keep]. */
+    /** Lista de sistemas: favoritos, colecciones y sistemas propios delante; luego los encontrados y, al final, la música. Deja elegido [keep]. */
     private fun assemble(keep: String? = ui.current?.def?.id) {
         val apps = Shelves.list.filter { it.apps }.map { GameSystem(shelfDef(it), appSystems[it.id]?.games.orEmpty()) }
         val pool = ui.library + apps
@@ -1533,13 +1587,13 @@ class MainActivity : ComponentActivity() {
             if (shelf.apps) apps.first { it.def.id == shelf.id } else GameSystem(shelfDef(shelf), shelfGames(shelf.items, pool))
         }
         val favorites = shelfGames(ui.favorites, pool).takeIf { it.isNotEmpty() }?.let { GameSystem(favoritesDef(), it) }
-        val recent = if (ui.showRecent) recentGames(ui.played, pool).takeIf { it.isNotEmpty() }?.let { GameSystem(recentDef(), it) } else null
-        val own = listOfNotNull(recent, favorites) + built
-        for (system in own) {
+        val own = listOfNotNull(favorites) + built
+        val music = listOf(GameSystem(musicDef(), emptyList())).filter { own.isNotEmpty() || ui.library.isNotEmpty() }
+        for (system in own + music) {
             val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
             for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
         }
-        ui.systems = own + ui.library
+        ui.systems = own + ui.library + music
         ui.reorder()
         val at = ui.systems.indexOfFirst { it.def.id == keep }
         if (at < 0 && ui.screen == Screen.Games) ui.screen = Screen.Systems
@@ -1730,7 +1784,7 @@ class MainActivity : ComponentActivity() {
      * signos cuentan como uno); en los demás órdenes, diez juegos.
      */
     private fun jumpGame(system: GameSystem, direction: Int) {
-        if (ui.sort != Sort.Name || system.def.id == RECENT) return moveGame(system, 10 * direction)
+        if (ui.sort != Sort.Name) return moveGame(system, 10 * direction)
         val games = ui.games(system)
         if (games.isEmpty()) return
         fun initial(i: Int) = games[i].title.trimStart().firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#'

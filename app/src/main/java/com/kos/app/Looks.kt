@@ -67,6 +67,20 @@ private fun folderOf(def: SystemDef): String? = (def.active as? Launch.RetroArch
 fun filtersFor(def: SystemDef): List<Filter> =
     if (folderOf(def) != null && (def.id in GEOMETRY || def.id in FILTER_ONLY)) Filter.entries else listOf(Filter.None)
 
+/**
+ * Sistemas en los que RetroArch puede adelantarse un fotograma a los botones («preemptive frames»): solo repite
+ * trabajo cuando se pulsa algo, así que apenas gasta. En los de 3D guardar el estado en cada fotograma sí cuesta.
+ */
+private fun canPreempt(def: SystemDef) = def.id in GEOMETRY || def.id in FILTER_ONLY
+
+/** Proporción con la que se ve en pantalla una imagen de [width] × [height] píxeles de ese sistema. */
+fun shownAspect(def: SystemDef, width: Int, height: Int): Float {
+    GEOMETRY[def.id]?.let { return it.aspect ?: (it.width.toFloat() / it.lines) }
+    // Las recreativas iban en un televisor, de pie o tumbado.
+    if (def.id in FILTER_ONLY) return if (width >= height) 4f / 3f else 3f / 4f
+    return (width.toFloat() / height).coerceIn(0.5f, 2.4f)
+}
+
 fun framesFor(def: SystemDef): List<Frame> = when {
     folderOf(def) == null -> listOf(Frame.Original)
     def.id in GEOMETRY -> Frame.entries
@@ -136,7 +150,7 @@ private val LIVE get() = File(ASSETS, "live")
  * geometría del sistema, RetroArch dibuja a pantalla completa y es el shader quien encaja la
  * imagen: así el encuadre se cambia en vivo igual que el filtro. null si lo decide RetroArch.
  */
-private fun fraction(context: Context, def: SystemDef, frame: Frame): PointF? {
+internal fun fraction(context: Context, def: SystemDef, frame: Frame): PointF? {
     val geometry = GEOMETRY[def.id] ?: return null
     if (frame == Frame.Stretch) return PointF(1f, 1f)
     val screen = screenSize(context, def)
@@ -186,11 +200,11 @@ fun prepareLive(context: Context, def: SystemDef, filter: Filter, frame: Frame, 
 
 /**
  * [resume]: al abrir, RetroArch carga el estado automático que haya, el de la última vez o el que K'Os dejó
- * al reiniciar el juego. [keep]: lo guarda al cerrarse.
+ * al reiniciar el juego. [keep]: lo guarda al cerrarse. [quick]: responde antes a los botones ([canPreempt]).
  */
 fun applyLook(
     context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String,
-    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false, keep: Boolean = false,
+    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false, keep: Boolean = false, quick: Boolean = false,
 ): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
@@ -205,16 +219,22 @@ fun applyLook(
         ASSETS.mkdirs()
         val lines = mutableListOf(MARK, "input_overlay_enable = \"true\"")
         lines += hotkeys(nativeExit)
-        // Del lanzador al juego sin carteles de RetroArch por medio.
-        lines += "notification_show_config_override_load = \"false\""
+        // Sin carteles de RetroArch: ni al abrir, ni al guardar o cargar.
+        lines += "video_font_enable = \"false\""
         // Al cerrar el juego anota lo jugado: por esa nota sabe K'Os que RetroArch se cerró y no sigue detrás.
         lines += "content_runtime_log = \"true\""
-        lines += "menu_show_load_content_animation = \"false\""
-        lines += "notification_show_remap_load = \"false\""
-        lines += "notification_show_autoconfig = \"false\""
         lines += "fastforward_ratio = \"$TURBO_SPEED.000000\""
         if (keep || resume) lines += "savestate_auto_load = \"$resume\""
-        if (keep) lines += "savestate_auto_save = \"true\""
+        if (keep) {
+            lines += "savestate_auto_save = \"true\""
+            // Con cada estado, la foto del momento: es la que enseñan los recientes.
+            lines += "savestate_thumbnail_enable = \"true\""
+        }
+        if (quick && canPreempt(def)) {
+            lines += "preemptive_frames_enable = \"true\""
+            lines += "run_ahead_enabled = \"false\""
+            lines += "run_ahead_frames = \"1\""
+        }
         lines += "video_shader_dir = \"${LIVE.path}\""
         var overlay = File(ASSETS, "touch.cfg")
         var opacity = "0.000000"

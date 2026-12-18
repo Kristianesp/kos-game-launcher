@@ -493,8 +493,8 @@ internal const val SETTLE_MILLIS = 140L
 @Composable
 fun Stage(ui: UiState) {
     val system = ui.current
-    val accent = system?.def?.color?.let { Color(it) } ?: Muted
-    BoxWithConstraints(Modifier.fillMaxSize().then(backdrop(system?.def))) {
+    val accent = ui.face?.color?.let { Color(it) } ?: Muted
+    BoxWithConstraints(Modifier.fillMaxSize().then(backdrop(ui.face))) {
         if (system == null || ui.intro) return@BoxWithConstraints
         val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
         val wide = constraints.maxWidth / scale
@@ -506,6 +506,17 @@ fun Stage(ui: UiState) {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val recent = ui.recentGame.takeIf { ui.screen == Screen.Recent }
+                if (recent != null) {
+                    // En los recientes la lista lleva la foto; aquí, el cartucho o la carátula del juego.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val home = recent.home ?: system.def
+                        val side = min(maxWidth.value, maxHeight.value / if (Dual.stageMedia) mediaHeight(home, recent) else 1f).coerceAtMost(390f).dp
+                        Cover(recent, accent, side, media = home.takeIf { Dual.stageMedia }, chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers == Covers.Flow })
+                    }
+                    BasicText(recent.title, style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    return@Column
+                }
                 if (ui.screen != Screen.Games) {
                     // Lo que no enseñan ya las tarjetas: la consola, o su mando si las tarjetas son de consolas.
                     val first = if (ui.cards == CardStyle.Console) CardStyle.Controller else CardStyle.Console
@@ -519,7 +530,7 @@ fun Stage(ui: UiState) {
                     }
                     BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(8.dp))
-                    BasicText(countOf(system), style = text(18, color = Muted, align = TextAlign.Center))
+                    BasicText(countOf(ui, system), style = text(18, color = Muted, align = TextAlign.Center))
                     return@Column
                 }
                 val games = ui.games(system)

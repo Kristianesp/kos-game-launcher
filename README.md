@@ -117,16 +117,20 @@ The screenshots show the app with a personal collection; box art and console ima
 
   ![More cartridges redrawn from photos: Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-2, CPS-1, CPS-3, Naomi, Atomiswave and the Arcade bartop with its marquee](docs/cartuchos-fotos-2.png)
 
-- **Background music player** with the songs in your `Music` folder: cover art (embedded or from
+- **Music player**, last in the system list, with the songs in your `Music` folder, which keep playing in the background: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
 - **Shell colours per game.** Cartridges that were sold in a special colour come out in it: Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, Donkey Kong Land, the Game Boy Advance Pokémon games, Famicom Mini, the golden Zeldas and several dozen more, recognised by file name and region, in French, German and Italian too. The shades are taken from photos of the originals and the plastic has its finish: Gold and Silver carry glitter, Crystal is translucent blue with glitter and the Game Boy Advance Pokémon games are translucent. On Game Boy Color the ROM header says the rest: clear shell for games that only run on the Color, black for those that also run on the original Game Boy; when the ROM is compressed and cannot be read, the name decides. Finishes are drawn once per cartridge, so they cost no smoothness. The stock Game Boy cartridge is the neutral grey of the original and the Game Boy Color one, anthracite.
-- **Recent games, and resuming where you left off.** The **Recent** card, first in the list, holds the last
-  ten games you opened, from any system. In RetroArch, leaving a game from K'Os's menu saves the exact spot by
+- **Recent games, and resuming where you left off.** **SELECT**, in the system list, shows the last ten
+  games you opened, from any system, each with a picture of the moment you closed it (in RetroArch; with other
+  emulators, its cover). Open it and the picture grows into the game, right where it was. In RetroArch, leaving a game from K'Os's menu saves the exact spot by
   itself, and opening it again takes you back there; *Restart game*, in the menu, starts over. Your own save
-  slots are not touched. Turn them off in **Settings › Systems › Recent games** and **Settings › Games ›
-  Resume where you left off**.
+  slots are not touched. Turn it off in **Settings › Games › Resume where you left off**.
 
-  ![The latest games, from any system](docs/recientes.png)
+  ![The latest games, with a picture of where you left them](docs/recientes.png)
+- **Faster buttons.** On 2D consoles, RetroArch runs one frame ahead of what you press (*preemptive frames*, a
+  single frame). It only repeats work when you press something, so it costs very little: on an AYN Thor it does not show on SNES or
+  Mega Drive and adds 12 % CPU use on Game Boy Advance. Turn it off in **Settings › Games › Faster buttons**.
+- **No RetroArch pop-ups.** Games opened from K'Os do not show its notices (saved, loaded, configuration…).
 - **Collections and favourites.** Games marked with **SELECT** form the **Favourites** collection on
   their own, first in the system list. **Settings › Systems › New collection** creates others with games
   from any system: type a name and pick the games with a search and K'Os' own keyboard, driven with
@@ -237,7 +241,7 @@ probably missing.
 | **X** | Rescan games | Show the video or cover full screen (held: search this game's media) |
 | **Y** | Emulator, filter and framing for that system | Change view |
 | **L1 / R1** | Jump 3 | Previous / next letter (in A–Z; otherwise jump 10) |
-| **SELECT** | Music | Favourite |
+| **SELECT** | Recent games | Favourite |
 | **START** | General settings | General settings |
 | **R3** | Swap the two screens | Swap the two screens |
 
@@ -254,8 +258,8 @@ In the music player: **A** play/pause, **← →** previous/next, **X** shuffle,
 
 - **Continue** — back to the game (B does the same).
 - **Save state** and **Load state** — in RetroArch, on the quick-save slot.
-- **Turbo** — in RetroArch, the game at four times its speed, to grind or skip waits; a ▶▶ icon reminds
-  you. Every game starts at normal speed.
+- **Turbo** — in RetroArch, the game at four times its speed, to grind or skip waits; the menu shows
+  whether it is on (×4). Every game starts at normal speed.
 - **Filter** and **Framing** — on RetroArch systems. They take effect at once when you return to
   the game, without restarting it. Adding or removing the bezel (and framing on arcade) needs
   RetroArch reopened: *Apply changes* shows up then and reopens it at the same point in a couple of
@@ -454,12 +458,13 @@ running.
 | `Update.kt` | Update check, download and install |
 | `Insert.kt` | Launch animation: the cartridge or disc going into the slot |
 | `CoreLanguage.kt` | Console language for the RetroArch cores that do not follow RetroArch's |
+| `Recent.kt` | Recent games with a picture of where you left them |
 | `Curtain.kt` | Curtain: the animation on top while the emulator loads underneath |
 | `Intro.kt` | Start-up animation |
 | `GameMenu.kt` | In-game menu and the service that sees SELECT + START |
 | `Status.kt` | Status bar |
 | `Strings.kt` | Interface translations |
-| `Shelves.kt` | Recent games, favourites, collections, app systems and keyboard |
+| `Shelves.kt` | Favourites, collections, app systems and keyboard |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
 | `Dual.kt` | Second screen, showcase, videos and viewer |
 

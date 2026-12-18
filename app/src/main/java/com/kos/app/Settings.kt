@@ -76,8 +76,8 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 /** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
     Section.Look -> listOf(group(null, 23), group(null, 30, 21, 7), group(S.SAVER, 52, 53))
-    Section.Systems -> listOf(group(null, 48, 49, 2, 24, 55), group(S.GROUP_CREATE, 27, 28))
-    Section.Games -> listOf(group(null, 3, 50, 6, 54), group(null, 15, 51, 33))
+    Section.Systems -> listOf(group(null, 48, 49, 2, 24), group(S.GROUP_CREATE, 27, 28))
+    Section.Games -> listOf(group(null, 3, 50, 6), group(null, 15, 51, 33), group(S.GROUP_PLAY, 54, 55))
     Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
     Section.Scraper -> listOf(
         group(null, 34, 35, 36),
@@ -164,7 +164,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         51 -> flip(S.VIDEO_SOUND, S.HELP_VIDEO_SOUND, Dual.videoSound)
         50 -> size(S.SIZE, S.HELP_GAMES_SIZE, Dual.gamesSize)
         54 -> flip(S.KEEP_GAME, S.HELP_KEEP_GAME, ui.keepGame)
-        55 -> flip(S.SHOW_RECENT, S.HELP_SHOW_RECENT, ui.showRecent)
+        55 -> flip(S.QUICK_KEYS, S.HELP_QUICK_KEYS, ui.quickKeys)
         else -> MediaKind.entries[id - 37].let { kind ->
             flip(kind.label, if (kind == MediaKind.Video) S.HELP_SCRAPE_VIDEO else S.HELP_SCRAPE_KIND, kind in ScrapeSettings.kinds)
         }

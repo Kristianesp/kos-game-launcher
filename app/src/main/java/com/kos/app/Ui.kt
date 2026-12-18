@@ -143,12 +143,12 @@ fun KosApp(ui: UiState) {
 @Composable
 private fun Screens(ui: UiState) {
     val accent by animateColorAsState(
-        targetValue = ui.current?.def?.color?.let { Color(it) } ?: Muted,
+        targetValue = ui.face?.color?.let { Color(it) } ?: Muted,
         animationSpec = tween(280),
         label = "accent",
     )
     val spot = remember { Spot().also { Curtain.spot = it } }
-    Box(Modifier.fillMaxSize().then(backdrop(ui.current?.def))) {
+    Box(Modifier.fillMaxSize().then(backdrop(ui.face))) {
         CompositionLocalProvider(LocalSpot provides spot) {
         when {
             !ui.hasAccess -> Notice(S.NEED_ACCESS.s, S.NEED_ACCESS_HOW.s)
@@ -166,6 +166,7 @@ private fun Screens(ui: UiState) {
                 when (screen) {
                     Screen.Systems -> SystemsScreen(ui)
                     Screen.Games -> ui.current?.let { GamesScreen(ui, it, accent) }
+                    Screen.Recent -> RecentScreen(ui)
                     Screen.Music -> MusicScreen(ui.music, accent, ui.legend)
                 }
             }
@@ -620,7 +621,7 @@ private const val FLOW_ANGLE = 52f
 private const val FLOW_GAP = 0.45f
 
 @Composable
-private fun Carousel(
+internal fun Carousel(
     count: Int,
     selected: Int,
     vertical: Boolean,
@@ -694,7 +695,8 @@ private fun Carousel(
 }
 
 /** Cuántos juegos (o apps) tiene un sistema, en singular si es uno. */
-internal fun countOf(system: GameSystem): String {
+internal fun countOf(ui: UiState, system: GameSystem): String {
+    if (system.def.id == MUSIC) return if (ui.music.tracks.isEmpty()) S.MUSIC_PLAYER.s else S.MUSIC_COUNT.s(ui.music.tracks.size)
     val apps = Shelves.of(system.def.id)?.apps == true
     val n = system.games.size
     return if (n == 1) (if (apps) S.APPS_ONE else S.GAMES_ONE).s else (if (apps) S.APPS_COUNT else S.GAMES_COUNT).s(n)
@@ -706,7 +708,7 @@ private fun SystemsScreen(ui: UiState) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Franja de la barra de estado (hora a un lado, batería al otro): en medio, la cuenta de juegos,
         // como texto discreto y espaciado, igual que la cabecera de la lista de juegos.
-        val count = countOf(system)
+        val count = countOf(ui, system)
         Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
             BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
         }
@@ -739,7 +741,7 @@ private fun SystemsScreen(ui: UiState) {
             }
         }
         Spacer(Modifier.height(34.dp))
-        Hints(if (system.def.own && system.def.id != RECENT) S.HINTS_SHELF.s else S.HINTS_SYSTEMS.s, visible = ui.legend, accent = Color(system.def.color))
+        Hints((if (system.def.id == MUSIC) S.HINTS_PLAYER else if (system.def.own) S.HINTS_SHELF else S.HINTS_SYSTEMS).s, visible = ui.legend, accent = Color(system.def.color))
     }
 }
 
@@ -1117,8 +1119,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
     val index = ui.indexOf(system)
     val game = games[index]
     val title = favTitle(game.title, ui.isFavorite(system, game))
-    // Los recientes van siempre por fecha: ahí dice de qué sistema es el juego.
-    val sortLabel = if (system.def.id == RECENT) (game.home ?: system.def).short else ui.sort.label.uppercase()
+    val sortLabel = ui.sort.label.uppercase()
     // Con dos pantallas, «Jugar» dice en cuál se abrirá (▲ principal, ▼ la otra) y qué hace mantener A.
     val hints = S.HINTS_GAMES.s.let { all ->
         if (!Dual.available) return@let all

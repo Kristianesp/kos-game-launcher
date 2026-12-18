@@ -106,17 +106,22 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Sistemas › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y cuántos juegos tiene, en la línea de arriba, entre la hora y la batería.
 
   ![Tarjetas de sistema sin recuadro de fondo](docs/tarjetas-sin-fondo.png)
-- **Reproductor de música** de fondo con las canciones de tu carpeta `Music`: carátula (incrustada o
+- **Reproductor de música**, al final de la lista de sistemas, con las canciones de tu carpeta `Music`, que siguen sonando de fondo: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
 - **Colores de carcasa por juego.** Los cartuchos que se vendieron en un color especial salen de ese color: Pokémon Rojo, Azul, Amarillo, Oro, Plata y Cristal, Donkey Kong Land, los Pokémon de Game Boy Advance, Famicom Mini, los Zelda dorados y varias decenas más, reconocidos por el nombre del archivo y su región, también en francés, alemán e italiano. Los tonos están sacados de fotos de los originales, y el plástico tiene su acabado: Oro y Plata llevan purpurina, Cristal es azul translúcido con purpurina y los Pokémon de Game Boy Advance son translúcidos. En Game Boy Color el resto lo dice la cabecera de la ROM: carcasa transparente si el juego solo va en la Color y negra si también va en la Game Boy clásica; si la ROM está comprimida y no se puede leer, se decide por el nombre. Los acabados se dibujan una vez por cartucho, así que no restan fluidez. El cartucho base de Game Boy es el gris neutro del original y el de Game Boy Color, antracita.
-- **Recientes y seguir donde lo dejaste.** La tarjeta **Recientes**, la primera de la lista, lleva los diez
-  últimos juegos que has abierto, de cualquier sistema. En RetroArch, al salir de un juego con el menú de
+- **Recientes y seguir donde lo dejaste.** **SELECT**, en la lista de sistemas, enseña los diez
+  últimos juegos que has abierto, de cualquier sistema, cada uno con la foto del momento en que lo cerraste (en
+  RetroArch; en los demás emuladores, su carátula). Al abrirlo, la foto crece y el juego sigue ahí mismo. En RetroArch, al salir de un juego con el menú de
   K'Os se guarda solo en el punto exacto, y al abrirlo otra vez sigues ahí; *Reiniciar juego*, en el menú, empieza de
-  cero. Tus ranuras de guardado no se tocan. Se desactivan en **Ajustes › Sistemas › Juegos recientes** y
-  **Ajustes › Juegos › Seguir donde lo dejaste**.
+  cero. Tus ranuras de guardado no se tocan. Se desactiva en **Ajustes › Juegos › Seguir donde lo
+  dejaste**.
 
-  ![Los últimos juegos, de cualquier sistema](docs/recientes.png)
+  ![Los últimos juegos, con la foto de donde se dejaron](docs/recientes.png)
+- **Botones más rápidos.** En las consolas 2D, RetroArch se adelanta un fotograma a lo que pulsas (*preemptive
+  frames*, con un solo fotograma). Solo repite trabajo al pulsar algo, así que apenas gasta: en una AYN Thor no se nota en SNES ni en
+  Mega Drive y sube un 12 % el uso de CPU en Game Boy Advance. Se apaga en **Ajustes › Juegos › Botones más rápidos**.
+- **Sin carteles de RetroArch.** Los juegos abiertos desde K'Os no enseñan sus avisos (guardado, cargado, configuración…).
 - **Colecciones y favoritos.** Los juegos marcados con **SELECT** forman solos la colección
   **Favoritos**, al principio de la lista de sistemas. En **Ajustes › Sistemas › Nueva colección** se
   crean otras con juegos de cualquier sistema: se escribe el nombre y se eligen los juegos con un
@@ -228,7 +233,7 @@ recuerda qué núcleo falta seguramente.
 | **X** | Volver a buscar juegos | Ver el vídeo o la carátula a pantalla completa (mantenida: buscar los recursos de ese juego) |
 | **Y** | Emulador, filtro y encuadre de ese sistema | Cambiar de vista |
 | **L1 / R1** | Saltar 3 | Letra anterior / siguiente (en A–Z; si no, saltar 10) |
-| **SELECT** | Música | Favorito |
+| **SELECT** | Juegos recientes | Favorito |
 | **START** | Ajustes generales | Ajustes generales |
 | **R3** | Intercambiar las dos pantallas | Intercambiar las dos pantallas |
 
@@ -245,8 +250,8 @@ En el reproductor de música: **A** reproducir/pausa, **← →** anterior/sigui
 
 - **Continuar** — vuelve al juego (también con B).
 - **Guardar estado** y **Cargar estado** — en RetroArch, sobre la ranura de guardado rápido.
-- **Turbo** — en RetroArch, el juego a cuatro veces su velocidad, para farmear o saltarse esperas; un
-  icono ▶▶ lo recuerda. Cada juego arranca a velocidad normal.
+- **Turbo** — en RetroArch, el juego a cuatro veces su velocidad, para farmear o saltarse esperas; el
+  menú dice si está puesto (×4). Cada juego arranca a velocidad normal.
 - **Filtro** y **Encuadre** — en los sistemas de RetroArch. Se aplican al momento al volver al
   juego, sin reiniciarlo. Poner o quitar el marco (y el encuadre en arcade) necesita reabrir
   RetroArch: ahí aparece *Aplicar cambios*, que lo reabre en el mismo punto en un par de segundos.
@@ -446,12 +451,13 @@ los juegos más cercanos al elegido. Se para al abrir un juego y no deja nada en
 | `Update.kt` | Búsqueda, descarga e instalación de actualizaciones |
 | `Insert.kt` | Animación al abrir un juego: el cartucho o disco entrando en la ranura |
 | `CoreLanguage.kt` | Idioma de la consola en los núcleos de RetroArch que no siguen al suyo |
+| `Recent.kt` | Juegos recientes con la foto de donde se dejaron |
 | `Curtain.kt` | Telón: la animación por encima mientras el emulador carga debajo |
 | `Intro.kt` | Animación de entrada |
 | `GameMenu.kt` | Menú dentro del juego y servicio que ve SELECT + START |
 | `Status.kt` | Barra de estado |
 | `Strings.kt` | Traducciones de la interfaz |
-| `Shelves.kt` | Recientes, favoritos, colecciones, sistemas de apps y teclado |
+| `Shelves.kt` | Favoritos, colecciones, sistemas de apps y teclado |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
 | `Dual.kt` | Segunda pantalla, escaparate, vídeos y visor |
 

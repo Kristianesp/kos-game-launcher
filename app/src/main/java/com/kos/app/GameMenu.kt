@@ -194,6 +194,17 @@ fun staleState(def: SystemDef, game: Game): Boolean {
     return isStale(state, saved)
 }
 
+/** Foto que RetroArch dejó con el estado automático, la más nueva; sin el estado no vale. */
+internal fun snapFile(def: SystemDef, game: Game): File? {
+    val core = (def.active as? Launch.RetroArch ?: return null).let { coreFolder(it.core) }
+    val name = game.file.nameWithoutExtension + ".state.auto"
+    return listOfNotNull(STATES, core?.let { File(STATES, it) })
+        .filter { File(it, name).exists() }.map { File(it, "$name.png") }.filter { it.length() > BLANK_BYTES }.maxByOrNull { it.lastModified() }
+}
+
+/** Una foto de un solo color (un fundido a negro) ocupa menos que esto: es mejor enseñar la carátula. */
+private const val BLANK_BYTES = 600L
+
 /** Al cerrarse, RetroArch escribe el guardado justo después del estado: esa diferencia no cuenta. Sin estado es 0. */
 internal fun isStale(state: Long, saved: Long): Boolean = state > 0 && saved > state + 10_000
 
@@ -244,6 +255,8 @@ private suspend fun keepState(game: Game, service: GameKeys): File? = withContex
         if (auto.exists()) auto.copyTo(File(auto.path + BACKUP), overwrite = true)
         state.copyTo(auto, overwrite = true)
         backups[state]?.copyTo(state, overwrite = true) ?: state.delete()
+        // Si la ranura estaba vacía, tampoco debe quedar la foto de este guardado.
+        if (!state.exists()) File(state.path + ".png").delete()
         auto
     } finally {
         backups.values.forEach { it.delete() }

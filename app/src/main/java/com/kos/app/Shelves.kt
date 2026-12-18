@@ -23,9 +23,11 @@ data class Shelf(val id: String, val name: String, val apps: Boolean, val items:
 /** La colección de favoritos: la arman sola los juegos marcados con SELECT. */
 const val FAVORITES = "kos-favorites"
 
-/** Los últimos juegos abiertos, del más reciente al más antiguo. */
-const val RECENT = "kos-recent"
+/** Cuántos juegos guarda la lista de recientes (SELECT). */
 const val RECENT_COUNT = 10
+
+/** El reproductor de música, que va como un sistema más al final de la lista. */
+const val MUSIC = "kos-music"
 
 /** Colores que se van dando a los estantes nuevos; se cambian en su cuadro. */
 val SHELF_COLORS = listOf(0xFFE0A526, 0xFF3FA7D6, 0xFF4CB87A, 0xFFE0584A, 0xFF9C6ADE, 0xFFEE8A3C, 0xFF2BB3A6, 0xFFD6589C)
@@ -67,11 +69,11 @@ val SystemDef.own: Boolean get() = launch is Launch.Own
 
 fun shelfDef(shelf: Shelf) = SystemDef(shelf.id, shelf.name, if (shelf.apps) "APP" else "COL", shelf.color, Launch.Own)
 
-fun recentDef() = SystemDef(RECENT, S.SORT_RECENT.s, "↺", SHELF_COLORS[1], Launch.Own)
-
 /** Los [RECENT_COUNT] últimos juegos de [played] (clave de juego -> cuándo) que siguen en [systems]. */
 fun recentGames(played: Map<String, Long>, systems: List<GameSystem>): List<Game> =
     shelfGames(played.keys, systems).distinctBy { it.file }.sortedByDescending { played["${it.home?.id}/${it.file.name}"] ?: 0L }.take(RECENT_COUNT)
+
+fun musicDef() = SystemDef(MUSIC, S.MUSIC_CARD.s, "♪", SHELF_COLORS[3], Launch.Own)
 
 fun favoritesDef() = SystemDef(FAVORITES, S.FAVORITES.s, "★", SHELF_COLORS[0], Launch.Own)
 
@@ -143,12 +145,12 @@ fun appGames(context: Context, shelf: Shelf): List<Game> = shelf.items.mapNotNul
 
 /** Dibujo propio de la tarjeta del estante, en el estilo plano de las demás. Lo escribe una vez. */
 fun shelfArt(context: Context, def: SystemDef, apps: Boolean): File? = runCatching {
-    val kind = when { def.id == FAVORITES -> "star"; def.id == RECENT -> "clock"; apps -> "apps"; else -> "stack" }
+    val kind = when { def.id == FAVORITES -> "star"; def.id == MUSIC -> "player"; apps -> "apps"; else -> "stack" }
     val file = File(appsDir(context), "shelf-$kind-${(def.color and 0xFFFFFF).toString(16)}-kos1.svg")
     if (!file.isFile) file.writeText(
         when (kind) {
             "star" -> starArt(def.color)
-            "clock" -> clockArt(def.color)
+            "player" -> playerArt(def.color)
             "apps" -> tilesArt(def.color)
             else -> stackArt(def.color)
         },
@@ -181,18 +183,21 @@ private fun starArt(color: Long): String {
     return out.append("</svg>").toString()
 }
 
-/** Reloj con su canto, dentro de una flecha que vuelve atrás. */
-private fun clockArt(color: Long): String {
+/** Reproductor de música de bolsillo: pantalla con una nota y rueda de botones. */
+private fun playerArt(color: Long): String {
     val main = hex(color, 0f)
     val deep = hex(color, 0.35f)
     val light = hex(color, -0.8f)
-    val out = StringBuilder(SVG_OPEN.format(300, 300))
-    for ((y, fill) in listOf(12 to deep, 0 to main)) {
-        out.append("<path d=\"M 60 ${84 + y} A 112 112 0 1 1 38 ${150 + y}\" fill=\"none\" stroke=\"$fill\" stroke-width=\"30\" stroke-linecap=\"round\"/>")
-        out.append("<path d=\"M 44 ${30 + y} L 50 ${98 + y} L 116 ${92 + y} Z\" fill=\"$fill\" stroke=\"$fill\" stroke-width=\"14\" stroke-linejoin=\"round\"/>")
-    }
-    out.append("<circle cx=\"150\" cy=\"150\" r=\"78\" fill=\"$light\"/>")
-    out.append("<path d=\"M 150 100 L 150 152 L 186 174\" fill=\"none\" stroke=\"$deep\" stroke-width=\"17\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>")
+    val out = StringBuilder(SVG_OPEN.format(240, 320))
+    out.append("<rect x=\"24\" y=\"16\" width=\"192\" height=\"300\" rx=\"34\" fill=\"$deep\"/>")
+    out.append("<rect x=\"24\" y=\"4\" width=\"192\" height=\"300\" rx=\"34\" fill=\"$main\"/>")
+    out.append("<rect x=\"46\" y=\"28\" width=\"148\" height=\"108\" rx=\"12\" fill=\"#15171c\"/>")
+    out.append("<path d=\"M 104 104 L 104 58 L 142 50 L 142 96\" fill=\"none\" stroke=\"$light\" stroke-width=\"8\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>")
+    out.append("<ellipse cx=\"93\" cy=\"105\" rx=\"14\" ry=\"11\" fill=\"$light\"/><ellipse cx=\"131\" cy=\"97\" rx=\"14\" ry=\"11\" fill=\"$light\"/>")
+    out.append("<circle cx=\"120\" cy=\"218\" r=\"62\" fill=\"$light\"/><circle cx=\"120\" cy=\"218\" r=\"23\" fill=\"$main\"/>")
+    for (x in listOf(78, 162)) out.append("<path d=\"M ${if (x < 120) x + 6 else x - 6} 209 L ${if (x < 120) x - 7 else x + 7} 218 L ${if (x < 120) x + 6 else x - 6} 227 Z\" fill=\"$deep\" stroke=\"$deep\" stroke-width=\"4\" stroke-linejoin=\"round\"/>")
+    out.append("<path d=\"M 114 168 L 114 184 L 128 176 Z\" fill=\"$deep\" stroke=\"$deep\" stroke-width=\"4\" stroke-linejoin=\"round\"/>")
+    out.append("<path d=\"M 115 253 L 115 267 M 125 253 L 125 267\" stroke=\"$deep\" stroke-width=\"5\" stroke-linecap=\"round\"/>")
     return out.append("</svg>").toString()
 }
 
