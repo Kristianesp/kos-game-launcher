@@ -72,6 +72,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.draw.drawBehind
@@ -222,6 +223,7 @@ private fun Screens(ui: UiState) {
         if (ui.settingsOpen) Settings(ui, ui.current, accent)
         if (ui.cartOpen) CartPanel(ui, accent)
         if (ui.shelfOpen) ui.current?.let { ShelfPanel(ui, it, accent) }
+        if (ui.screen == Screen.Games) ui.details?.let { DetailsPanel(ui, it, accent) }
         ui.picker?.let { PickerPanel(it, accent) }
         if (ui.askKeys != 0 && !ui.intro) AskPanel(S.IN_GAME_MENU.s, if (ui.askKeys == 2) S.IN_GAME_ASK_OFF.s else S.IN_GAME_ASK.s, S.IN_GAME_ASK_HINTS.s, accent)
         if (ui.askUpdate && !ui.intro) ui.update?.let { new ->
@@ -1416,6 +1418,59 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
     }
 }
 
+/**
+ * Ficha del juego (X): su imagen, el título, los datos de ES-DE que tenga y la descripción, que baja y sube
+ * con la cruceta. Sin datos, un aviso de cómo conseguirlos en vez de una ficha vacía.
+ */
+@Composable
+private fun DetailsPanel(ui: UiState, game: Game, accent: Color) {
+    val info = ui.detailsInfo
+    val panel = Panel
+    val shape = RoundedCornerShape(22.dp)
+    // Sin vídeo ni carátula, X no tiene nada que enseñar a pantalla completa: no se ofrece.
+    val hints = S.HINTS_DETAILS.s.let { all -> if (game.video != null || game.cover != null) all else all.split("     ").filterNot { it.startsWith("X ") }.joinToString("     ") }
+    val facts = listOfNotNull(
+        info?.year?.let { S.INFO_YEAR.s to it },
+        info?.genre?.let { S.INFO_GENRE.s to it },
+        info?.developer?.let { S.INFO_DEVELOPER.s to it },
+        info?.publisher?.let { S.INFO_PUBLISHER.s to it },
+        info?.players?.let { S.INFO_PLAYERS.s to it },
+        info?.stars?.let { S.INFO_RATING.s to starText(it) },
+    )
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(horizontal = 18.dp, vertical = 34.dp).widthIn(max = 760.dp).fillMaxSize().clip(shape)
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
+                .border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(20.dp),
+        ) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.width(180.dp), contentAlignment = Alignment.TopCenter) { Cover(game, accent, 180.dp) }
+                Spacer(Modifier.width(20.dp))
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    BasicText((ui.detailsDef?.name ?: "").uppercase(), style = text(12, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    BasicText(game.title, style = text(21, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(10.dp))
+                    for ((name, value) in facts) Row(Modifier.padding(vertical = 1.dp)) {
+                        BasicText(name, modifier = Modifier.width(112.dp), style = text(13, color = Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(value, style = text(13, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (facts.isNotEmpty()) Spacer(Modifier.height(10.dp))
+                    val desc = info?.desc ?: S.INFO_NONE.s.takeIf { info == null }
+                    if (desc != null) BasicText(
+                        desc,
+                        // Solo la cruceta mueve el texto (desde MainActivity); el dedo no.
+                        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(ui.detailsScroll, enabled = false),
+                        style = text(14, color = if (info == null) Muted else Paper.copy(alpha = 0.9f)),
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Hints(hints, Modifier.fillMaxWidth(), accent = accent)
+        }
+    }
+}
+
 /** Teclado de K'Os con la lista de juegos o apps al lado: se escribe con la cruceta y A, y se marca con A. */
 @Composable
 private fun PickerPanel(picker: Picker, accent: Color) {
@@ -1506,11 +1561,14 @@ private fun PickList(picker: Picker, accent: Color, modifier: Modifier) {
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(20.dp).keycap(if (on) accent else Color.Black.copy(alpha = 0.3f), if (on) Color.White.copy(alpha = 0.45f) else Paper.copy(alpha = 0.24f), 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) { if (on) BasicText("✓", style = text(12, FontWeight.Bold, Color.White)) }
-                Spacer(Modifier.width(10.dp))
+                // En la búsqueda para jugar se elige uno y se salta a él: sin casilla que marcar.
+                if (picker.mode != Pick.Play) {
+                    Box(
+                        Modifier.size(20.dp).keycap(if (on) accent else Color.Black.copy(alpha = 0.3f), if (on) Color.White.copy(alpha = 0.45f) else Paper.copy(alpha = 0.24f), 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { if (on) BasicText("✓", style = text(12, FontWeight.Bold, Color.White)) }
+                    Spacer(Modifier.width(10.dp))
+                }
                 if (apps) {
                     val icon = remember(item.id) {
                         runCatching { context.packageManager.getApplicationIcon(item.id).toBitmap(72, 72).asImageBitmap() }.getOrNull()

@@ -449,7 +449,8 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
  */
 @Composable
 internal fun clipOf(ui: UiState, game: Game, on: Boolean): Clip? {
-    val video = game.video.takeIf { on && Dual.videos && ui.viewer == null }
+    // Con la ficha (X) abierta encima, el vídeo de detrás se para.
+    val video = game.video.takeIf { on && Dual.videos && ui.viewer == null && ui.details == null }
     var ready by remember(game) { mutableStateOf(false) }
     LaunchedEffect(game, video, Dual.videoDelay) {
         ready = false

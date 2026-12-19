@@ -153,7 +153,7 @@ on taste or screen size can be adjusted from the controller:
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
 - **Systems menu as a carousel or a grid** (**Settings › Systems › Layout**). **Logo position** moves the system logo up or down above the cards, and **Game count** puts the number of games at the top, under the cards or on each card's colour strip. The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED, white in the light one and in the system's bright colour in Pop. **Size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four). **Settings › Games › Size** does the same with the cartridges, discs and covers of the games list, in every view (small, medium or large).
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: any of the pictures above; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
-- **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
+- **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** on a game opens its sheet and **X** again shows the video full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Fast start.** With the in-game menu turned on, the emulator starts loading as soon as you press **A**, underneath the animation: when the cartridge clicks in, the game is already on screen (around 1.3 seconds with RetroArch on a Retroid Pocket Classic). If another game was still open in RetroArch or WatermelonDS, K'Os closes it first, out of sight; in RetroArch it is saved where it was, in WatermelonDS anything you had not saved is lost.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. Game Boy and Game Boy Color carry the embossed «Nintendo GAME BOY™» on the plastic, and Game Boy Advance «GAME BOY ADVANCE», as on the originals. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
@@ -172,6 +172,8 @@ on taste or screen size can be adjusted from the controller:
   slots are not touched. Turn it off in **Settings › Emulation › Resume where you left off**.
 
   ![The latest games, with a picture of where you left them](docs/recientes.png)
+- **Find a game by name.** Hold **SELECT** in the system list or the game list, or press **Y** in the recent games, and type part of the title with K'Os' keyboard: it searches every game of every system you have not hidden, regardless of accents and capitals, and stays fast with thousands of games. Pick one and K'Os jumps to it in its system's list, ready to play with **A**. With nothing played yet, **SELECT** opens the search straight away.
+- **Game sheet.** **X** on a game shows its sheet: the picture, the title and, if ES-DE has scraped them into its `gamelist.xml`, year, genre, developer, publisher, players, rating and the description, which scrolls with **↑ ↓**. **A** plays and **X** shows the video or cover full screen. Without that information it says so and suggests scraping the game with ES-DE. K'Os reads the information only the first time you open a sheet of each system, so it does not slow down the library scan.
 - **Faster buttons.** On 2D consoles, RetroArch runs one frame ahead of what you press (*preemptive frames*, a
   single frame). It only repeats work when you press something, so it costs very little: on an AYN Thor it does not show on SNES or
   Mega Drive and adds 12 % CPU use on Game Boy Advance. Turn it off in **Settings › Emulation › Faster buttons**.
@@ -385,11 +387,11 @@ The letters are Android's and Xbox's (A below, B on the right). If your handheld
 | --- | --- | --- |
 | **A** | Open system | Play (held, with two screens: on the other screen) |
 | **B** | — | Back |
-| **X** | Rescan games | Show the video or cover full screen (held: search this game's media) |
+| **X** | Rescan games | Game sheet; **X** again shows the video or cover full screen (held: search this game's media) |
 | **Y** | Emulator, filter and framing for that system | Change view |
 | **L1 / R1** | Jump 3 | Previous / next letter (in A–Z; otherwise jump 10) |
 | **L2 / R2** | — | Previous / next picture (cover, 3D box, mix, screenshot…) |
-| **SELECT** | Recent games | Favourite |
+| **SELECT** | Recent games (held: find a game) | Favourite (held: find a game) |
 | **START** | General settings | General settings |
 | **R3** | Swap the two screens | Swap the two screens |
 
@@ -399,6 +401,8 @@ Settings take the whole screen. The general ones (**START**) have their sections
 
 In the music player: **A** play/pause, **← →** previous/next, **X** shuffle, **Y** rescan,
 **START** equalizer (**L1 / R1** preset, **← →** band, **↑ ↓** gain).
+
+In the recent games, **Y** finds a game by name. In the game sheet: **↑ ↓** scroll the description, **A** play, **X** video or cover full screen, **B** back.
 
 ## In-game controls
 
@@ -598,6 +602,7 @@ running.
 | File | Contents |
 | --- | --- |
 | `Library.kt` | Supported systems and library scanning |
+| `GameInfo.kt` | Game sheet: information read from ES-DE's `gamelist.xml` |
 | `LibraryCache.kt` | Copy of the last scan, to show the library at once on start-up |
 | `Launcher.kt` | Opening games in each emulator |
 | `Recipes.kt` | Your own emulators: `emulators.json` and launch commands from other frontends |

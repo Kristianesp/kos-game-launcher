@@ -241,7 +241,7 @@ private fun tilesArt(color: Long): String {
 fun shelfRows(id: String): List<Int> = if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)
 
 /** Qué se escribe o elige en el [Picker]. */
-enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden }
+enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden, Play }
 
 /** Fila del selector: [id] es la clave del juego o el paquete de la app. */
 data class PickItem(val id: String, val title: String, val detail: String)
@@ -252,21 +252,28 @@ const val KEY_SPACE = 40
 const val KEY_DELETE = 41
 const val KEY_OK = 42
 
+/** Marcas de acento que deja la descomposición: se compila una vez, no en cada llamada. */
+private val MARKS = Regex("\\p{M}+")
+
 /** Minúsculas y sin acentos, para buscar sin que importe cómo se escriba. */
-fun plain(text: String): String = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+fun plain(text: String): String = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
 
 /**
  * Teclado con la lista de juegos o apps al lado, para el mando. [items] ya vienen ordenados (los
- * elegidos primero); al escribir se filtran. [single]: elegir uno cierra el selector.
+ * elegidos primero); al escribir se filtran. [single]: elegir uno cierra el selector. [plains]: los títulos
+ * de [items] ya pasados por [plain], si se tienen de antes (la búsqueda de juegos los guarda por biblioteca).
  */
-class Picker(val mode: Pick, val target: String?, val title: String, val items: List<PickItem>, chosen: Set<String>, text: String = "") {
+class Picker(val mode: Pick, val target: String?, val title: String, val items: List<PickItem>, chosen: Set<String>, text: String = "", plains: List<String>? = null) {
     var text by mutableStateOf(text)
     var key by mutableStateOf(10)
     var inList by mutableStateOf(false)
     var row by mutableStateOf(0)
     var chosen by mutableStateOf(chosen)
     val listed: Boolean get() = mode != Pick.NewGames && mode != Pick.NewApps && mode != Pick.Rename && mode != Pick.ScrapeTitle
-    val single: Boolean get() = mode == Pick.Emulator || mode == Pick.ScrapeResult || mode == Pick.Template
+    val single: Boolean get() = mode == Pick.Emulator || mode == Pick.ScrapeResult || mode == Pick.Template || mode == Pick.Play
+
+    // Cada título se normaliza una vez por selector, no en cada tecla.
+    private val titles: List<String> by lazy { plains ?: items.map { plain(it.title) } }
 
     private var cachedText: String? = null
     private var cached: List<PickItem> = emptyList()
@@ -274,7 +281,7 @@ class Picker(val mode: Pick, val target: String?, val title: String, val items: 
     fun results(): List<PickItem> {
         if (cachedText != text) {
             val words = plain(text).split(' ').filter { it.isNotEmpty() }
-            cached = if (words.isEmpty()) items else items.filter { item -> plain(item.title).let { t -> words.all { it in t } } }
+            cached = if (words.isEmpty()) items else items.filterIndexed { i, _ -> titles[i].let { t -> words.all { it in t } } }
             cachedText = text
         }
         return cached

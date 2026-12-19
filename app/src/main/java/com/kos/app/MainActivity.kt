@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +120,12 @@ class UiState {
 
     /** El vídeo del visor trae dos pantallas apiladas y se reparte entre las dos de la consola. */
     var viewerSplit = false
+
+    /** Ficha del juego abierta (X): el juego, su sistema de verdad, lo que trae su gamelist.xml (null si nada) y el scroll de la descripción. */
+    var details by mutableStateOf<Game?>(null)
+    var detailsDef by mutableStateOf<SystemDef?>(null)
+    var detailsInfo by mutableStateOf<GameInfo?>(null)
+    val detailsScroll = androidx.compose.foundation.ScrollState(0)
     val music = MusicPlayer()
     var message by mutableStateOf<String?>(null)
     val gameIndex = mutableStateMapOf<String, Int>()
@@ -268,8 +275,15 @@ class MainActivity : ComponentActivity() {
     /** Juego del que se está buscando el título a mano. */
     private var scrapeTarget: Pair<SystemDef, Game>? = null
 
-    /** X está pulsada en la lista de juegos: al soltar abre la vista; mantenida busca el juego. */
+    /** X está pulsada en la lista de juegos: al soltar abre la ficha; mantenida busca el juego. */
     private var mediaArmed = false
+
+    /** SELECT está pulsada en sistemas o juegos: al soltar, recientes o favorito; mantenida, buscar un juego. */
+    private var selectArmed = false
+
+    /** Lista de la búsqueda de juegos con sus títulos ya normalizados, para la biblioteca y los ocultos con que se hizo. */
+    private var searchFor: Pair<List<GameSystem>, Set<String>>? = null
+    private var searchItems: Pair<List<PickItem>, List<String>> = emptyList<PickItem>() to emptyList()
 
     /** Núcleo y momento del último juego abierto en RetroArch, para avisar si se cierra al instante. */
     private var launchedCore: String? = null
@@ -438,7 +452,8 @@ class MainActivity : ComponentActivity() {
     /** Los últimos juegos, con la foto de donde se dejó cada uno. */
     private fun openRecent() {
         loadRecent()
-        if (ui.recent.isEmpty()) { ui.message = S.NO_RECENT.s; return }
+        // Sin nada jugado aún, lo útil es buscar a qué jugar.
+        if (ui.recent.isEmpty()) { openSearch(); return }
         ui.screen = Screen.Recent
     }
 
@@ -459,6 +474,7 @@ class MainActivity : ComponentActivity() {
             in CONFIRM -> if (repeat == 0) ui.recentGame?.let { game ->
                 ui.systems.firstOrNull { it.def.id == game.home?.id }?.let { play(it, game, other = false) }
             }
+            KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) openSearch()
             KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.screen = Screen.Systems
         }
@@ -915,7 +931,16 @@ class MainActivity : ComponentActivity() {
         }
         if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_X && mediaArmed) {
             mediaArmed = false
-            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { view(ui.games(it)[ui.indexOf(it)]) }
+            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { openDetails(it, ui.games(it)[ui.indexOf(it)]) }
+            return true
+        }
+        if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_SELECT && selectArmed) {
+            selectArmed = false
+            if (!ui.settingsOpen && !ui.launching && ui.picker == null) when (ui.screen) {
+                Screen.Systems -> openRecent()
+                Screen.Games -> ui.current?.let { toggleFavorite(it) }
+                else -> Unit
+            }
             return true
         }
         if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_Y && viewArmed) {
@@ -967,6 +992,10 @@ class MainActivity : ComponentActivity() {
         }
         ui.picker?.let { picker ->
             onPickerKey(picker, code, repeat)
+            return true
+        }
+        if (ui.details != null) {
+            onDetailsKey(code, repeat)
             return true
         }
         // Sin ningún sistema (biblioteca vacía) quedan volver a buscar (X) y los ajustes generales (START).
@@ -1026,7 +1055,8 @@ class MainActivity : ComponentActivity() {
                     ui.screen = Screen.Games
                 }
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
-                KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) openRecent()
+                // SELECT al soltarla abre los recientes; mantenida, la búsqueda de juegos.
+                KeyEvent.KEYCODE_BUTTON_SELECT -> holdSelect(repeat)
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
                 KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == MUSIC) Unit else if (system.def.own) openShelf(system) else openSettings(general = false) }
                 KeyEvent.KEYCODE_BACK -> return false
@@ -1050,7 +1080,7 @@ class MainActivity : ComponentActivity() {
                         play(system, ui.games(system)[ui.indexOf(system)], other = true)
                     }
                 }
-                // X al soltarla abre la vista; mantenida busca el juego en ScreenScraper.
+                // X al soltarla abre la ficha; mantenida busca el juego en ScreenScraper.
                 KeyEvent.KEYCODE_BUTTON_X -> when {
                     repeat == 0 -> mediaArmed = true
                     mediaArmed -> {
@@ -1069,7 +1099,8 @@ class MainActivity : ComponentActivity() {
                         if (app != null) { imageFor = app; runCatching { pickAppImage.launch(arrayOf("image/*")) } } else openCart()
                     }
                 }
-                KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) toggleFavorite(system)
+                // SELECT al soltarla marca el favorito; mantenida, la búsqueda de juegos.
+                KeyEvent.KEYCODE_BUTTON_SELECT -> holdSelect(repeat)
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
             }
@@ -1885,6 +1916,83 @@ class MainActivity : ComponentActivity() {
         ui.picker = Picker(Pick.Games, target, S.PICK_GAMES.s(name), items, chosen)
     }
 
+    /** SELECT en sistemas o juegos: se arma al pulsar y, si se mantiene, abre la búsqueda (al soltar, lo de siempre). */
+    private fun holdSelect(repeat: Int) {
+        when {
+            repeat == 0 -> selectArmed = true
+            selectArmed -> { selectArmed = false; openSearch() }
+        }
+    }
+
+    /** Teclado para buscar por nombre entre los juegos de todos los sistemas no ocultos; al elegir uno, salta a él. */
+    private fun openSearch() {
+        val library = ui.library
+        val hidden = ui.hidden
+        lifecycleScope.launch {
+            // La lista y sus títulos normalizados se hacen una vez por biblioteca, fuera del hilo: escribir solo filtra.
+            val fresh = searchFor?.let { it.first === library && it.second == hidden } == true
+            if (!fresh) {
+                searchItems = withContext(Dispatchers.Default) {
+                    val items = library.filter { it.def.id !in hidden }
+                        .flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.path}", it.title, system.def.name) } }
+                        .sortedBy { it.title.lowercase() }
+                    items to items.map { plain(it.title) }
+                }
+                searchFor = library to hidden
+            }
+            val (items, plains) = searchItems
+            if (items.isEmpty() || ui.picker != null || ui.settingsOpen || ui.launching) return@launch
+            ui.picker = Picker(Pick.Play, null, S.SEARCH_GAME.s, items, emptySet(), plains = plains)
+        }
+    }
+
+    /** Deja elegido en la lista de su sistema el juego [id] («sistema/ruta») de la búsqueda, listo para jugar con A. */
+    private fun showGame(id: String) {
+        val systemId = id.substringBefore('/')
+        val path = id.substringAfter('/')
+        val at = ui.systems.indexOfFirst { it.def.id == systemId && !it.def.own }
+        val system = ui.systems.getOrNull(at) ?: return
+        val index = ui.games(system).indexOfFirst { it.file.path == path }
+        if (index < 0) return
+        ui.systemIndex = at
+        ui.gameIndex[systemId] = index
+        prefs.edit().putString("system", systemId).apply()
+        ui.screen = Screen.Games
+    }
+
+    /**
+     * Ficha del juego (X): lo que trae su gamelist.xml de ES-DE, leído la primera vez que se abre una de su
+     * sistema y fuera del hilo de la interfaz. Las apps no tienen ficha: van al visor, como antes.
+     */
+    private fun openDetails(system: GameSystem, game: Game) {
+        if (game.app != null) return view(game)
+        val def = game.home ?: system.def
+        lifecycleScope.launch {
+            val info = withContext(Dispatchers.IO) { GameInfos.of(applicationContext, def)[game.file.name] }
+            if (ui.screen != Screen.Games || ui.picker != null || ui.settingsOpen || ui.launching) return@launch
+            ui.detailsDef = def
+            ui.detailsInfo = info
+            ui.detailsScroll.scrollTo(0)
+            ui.details = game
+        }
+    }
+
+    private fun onDetailsKey(code: Int, repeat: Int) {
+        val game = ui.details ?: return
+        when (code) {
+            // La descripción baja y sube de media página en media página.
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                val scroll = ui.detailsScroll
+                val step = scroll.viewportSize * 0.6f * (if (code == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+                lifecycleScope.launch { scroll.animateScrollBy(step) }
+            }
+            in CONFIRM -> if (repeat == 0) { ui.details = null; ui.current?.let { play(it, game, other = false) } }
+            // El vídeo o la carátula a pantalla completa, encima de la ficha.
+            KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) view(game)
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.details = null
+        }
+    }
+
     /** Sistemas encontrados, con los ocultos marcados: lo que quede marcado al salir se oculta. */
     private fun pickHidden() {
         if (ui.library.isEmpty()) return
@@ -1999,6 +2107,8 @@ class MainActivity : ComponentActivity() {
             Pick.Emulator -> offerTemplates(target ?: return, picker.chosen.firstOrNull() ?: return)
             Pick.Hidden -> setHidden(picker.chosen)
             Pick.Template -> useTemplate(target ?: return, picker.chosen.firstOrNull()?.toIntOrNull()?.let { templates.getOrNull(it) } ?: return)
+            // Con OK o START sin elegir en la lista, el primero de lo escrito.
+            Pick.Play -> (picker.chosen.firstOrNull() ?: picker.results().firstOrNull()?.id?.takeIf { name.isNotEmpty() })?.let { showGame(it) }
         }
     }
 
