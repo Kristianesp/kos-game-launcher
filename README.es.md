@@ -100,6 +100,9 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
   ![Tema Pop: fondo de dos colores por consola, con mandos o con baldosas de color](docs/tema-pop.png)
 - **Letras de los botones a tu mando** (**Ajustes › Aspecto › Letras de los botones**): Xbox (A abajo) o Nintendo (B abajo), para que la leyenda diga la letra que lleva tu consola. Solo cambian las letras; cada botón hace lo mismo.
 - **Seis estilos de tarjeta** de sistema (texto, logo, mando, consola, **baldosa de color** o **realista**), con o sin recuadro de fondo.
+
+  ![Estilo Realista: mandos y consolas con volumen, aquí la Game Boy Color morada transparente](docs/tarjetas-realistas.png)
+
 - **Reloj y batería** arriba; cada uno se puede ocultar (**Ajustes › Aspecto**).
 - **Ocultar sistemas** que no usas (**Y** › *Ocultar este sistema*); **Ajustes › Sistemas › Sistemas ocultos** los devuelve. Sus juegos no se tocan.
 - **Cuatro vistas** de juegos y **diez clases de imagen** (carátula, caja 3D, cartucho o disco, imagen mixta, captura, título, marquesina…), que se cambian al vuelo con **Y** y **L2 / R2**.

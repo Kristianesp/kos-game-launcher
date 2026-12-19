@@ -99,6 +99,9 @@ on taste or screen size can be adjusted from the controller:
 - **Four themes**: dark, light, OLED (pure black, which costs nothing on OLED panels) and **Pop**, with a bright two-colour background for each console; and in-game bezels in colour or black.
   ![Pop theme: a two-colour background per console, with controllers or colour tiles](docs/tema-pop.png)
 - **Six system card styles** (text, logo, controller, console, **colour tile** or **realistic**), with or without the background box.
+
+  ![Realistic style: controllers and consoles with volume, here the clear purple Game Boy Color](docs/tarjetas-realistas.png)
+
 - **Clock and battery** at the top, each one can be hidden (**Settings › Look**).
 - **Hide systems** you don't use (**Y** › *Hide this system*); **Settings › Systems › Hidden systems** brings them back. Their games are not touched.
 - **Button letters to match your pad** (**Settings › Look › Button letters**): Xbox (A below) or Nintendo (B below), so the legend shows the letter printed on your handheld. Only the letters change; every button does the same.
