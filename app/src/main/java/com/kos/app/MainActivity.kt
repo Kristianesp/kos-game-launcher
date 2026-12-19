@@ -511,6 +511,29 @@ class MainActivity : ComponentActivity() {
         checkUpdate(silent = true)
         offerUpdate()
         if (access && !ui.loading) findLabels(force = false)
+        readRecipes()
+    }
+
+    /** Fecha del emulators.json leído: al volver a K'Os solo se relee si ha cambiado (lo editan a mano). */
+    private var recipesRead = -1L
+    private var readingRecipes = false
+
+    private fun readRecipes() {
+        val file = recipesFile(applicationContext) ?: return
+        if (readingRecipes) return
+        readingRecipes = true
+        val known = recipesRead
+        lifecycleScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                fun stamp() = if (file.isFile) file.lastModified() else 0L
+                if (stamp() == known) null else loadRecipes(file) to stamp()
+            }
+            readingRecipes = false
+            if (read == null) return@launch
+            Emulators.recipes = read.first.recipes
+            recipesRead = read.second
+            read.first.problem?.let { ui.message = it }
+        }
     }
 
     /**
@@ -1499,10 +1522,12 @@ class MainActivity : ComponentActivity() {
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
             }
-            29 -> if (def == null) Unit else if (delta > 0) pickEmulator(def) else Emulators.extra.remove(def.id)?.let { app ->
-                if (Emulators.chosen[def.id] == app.label) { Emulators.chosen.remove(def.id); prefs.edit().remove("emu_${def.id}").apply() }
-                prefs.edit().remove("emu_app_${def.id}").apply()
-                readLook(def)
+            29 -> if (def == null) Unit else if (delta > 0) pickEmulator(def) else forgetEmulator(def)
+            60 -> if (system != null && delta > 0) ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
+                // Se prueba como se juega: desde su lista, con el emulador elegido ahora.
+                ui.settingsOpen = false
+                ui.screen = Screen.Games
+                play(system, game)
             }
             10 -> if (ui.gameKeys) {
                 ui.message = S.IN_GAME_READY.s
@@ -1647,8 +1672,8 @@ class MainActivity : ComponentActivity() {
             8 -> if (def != null) {
                 if (def.options.size < 2) { ui.message = S.ONLY_EMULATOR.s(def.name); return }
                 val choice = step(def.options, def.active, delta)
-                Emulators.chosen[def.id] = choice.label
-                prefs.edit().putString("emu_${def.id}", choice.label).apply()
+                Emulators.chosen[def.id] = choice.key
+                prefs.edit().putString("emu_${def.id}", choice.key).apply()
                 readLook(def)
                 if (!installed(applicationContext, choice)) ui.message = S.EMULATOR_MISSING.s(choice.label.substringBefore(" · "))
             }
@@ -1843,7 +1868,7 @@ class MainActivity : ComponentActivity() {
     private fun pickEmulator(def: SystemDef) {
         lifecycleScope.launch {
             val apps = withContext(Dispatchers.IO) { launchableApps(applicationContext) }
-            val chosen = setOfNotNull(Emulators.extra[def.id]?.pkg)
+            val chosen = setOfNotNull((def.active as? Launch.User)?.recipe?.pkg ?: Emulators.extra[def.id]?.pkg)
             val items = apps.map { PickItem(it.pkg, it.label, it.pkg) }.sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
             ui.settingsOpen = false
             ui.picker = Picker(Pick.Emulator, def.id, S.PICK_EMULATOR.s(def.name), items, chosen)
@@ -1924,15 +1949,82 @@ class MainActivity : ComponentActivity() {
             }
             Pick.ScrapeTitle -> searchTitle(name)
             Pick.ScrapeResult -> picker.chosen.firstOrNull()?.let { scrapePicked(it) }
-            Pick.Emulator -> {
-                val pkg = picker.chosen.firstOrNull() ?: return
-                val id = target ?: return
-                val app = Launch.App(appLabel(this, pkg) ?: pkg, pkg, "")
-                Emulators.extra[id] = app
-                Emulators.chosen[id] = app.label
-                prefs.edit().putString("emu_app_$id", "$pkg|${app.label}").putString("emu_$id", app.label).apply()
+            Pick.Emulator -> offerTemplates(target ?: return, picker.chosen.firstOrNull() ?: return)
+            Pick.Template -> useTemplate(target ?: return, picker.chosen.firstOrNull()?.toIntOrNull()?.let { templates.getOrNull(it) } ?: return)
+        }
+    }
+
+    /** Formas de abrir los juegos que se ofrecen para la app recién elegida en «Otra app». */
+    private var templates: List<Recipe> = emptyList()
+
+    /** Tras elegir la app: cómo darle los juegos. Primero las recetas suyas de emulators.json, luego las de siempre. */
+    private fun offerTemplates(systemId: String, pkg: String) {
+        lifecycleScope.launch {
+            val (name, made) = withContext(Dispatchers.IO) {
+                val name = appLabel(applicationContext, pkg) ?: pkg
+                name to appTemplates(applicationContext, pkg, name, systemId)
+            }
+            val own = Emulators.recipes.filter { it.pkg == pkg && !it.id.startsWith(PAD) }
+            templates = own + made.map { it.second }
+            val items = own.mapIndexed { at, recipe -> PickItem("$at", recipe.name, "emulators.json  ·  ${recipe.summary}") } +
+                made.mapIndexed { at, (title, recipe) -> PickItem("${own.size + at}", title.s, recipe.summary) }
+            ui.picker = Picker(Pick.Template, systemId, S.PICK_TEMPLATE.s(name), items, emptySet()).apply { inList = true }
+        }
+    }
+
+    /**
+     * Guarda la forma elegida como receta en emulators.json, la deja como emulador del sistema y vuelve a sus
+     * opciones, en «Probar con un juego». Una receta del usuario no se copia: solo se le añade el sistema.
+     */
+    private fun useTemplate(systemId: String, recipe: Recipe) {
+        val file = recipesFile(applicationContext) ?: return
+        lifecycleScope.launch {
+            val read = withContext(Dispatchers.IO) {
+                val saved = if (recipe.id.startsWith(PAD)) saveRecipe(file, recipe) else systemId in recipe.systems || addRecipeSystem(file, recipe.id, systemId)
+                if (saved) loadRecipes(file) to file.lastModified() else null
+            }
+            if (read == null) { ui.message = S.RECIPES_NOT_SAVED.s; return@launch }
+            Emulators.recipes = read.first.recipes
+            recipesRead = read.second
+            // La app elegida a mano antes de las recetas deja su sitio a esta.
+            if (Emulators.extra.remove(systemId) != null) prefs.edit().remove("emu_app_$systemId").apply()
+            val key = recipe.launch.key
+            Emulators.chosen[systemId] = key
+            prefs.edit().putString("emu_$systemId", key).apply()
+            SYSTEMS.firstOrNull { it.id == systemId }?.let { readLook(it) }
+            ui.message = S.TEMPLATE_SAVED.s
+            if (ui.current?.def?.id == systemId) {
+                ui.settingsRow = 60
+                openSettings(general = false)
             }
         }
+    }
+
+    /**
+     * ← en «Otra app»: quita el emulador hecho a mano que esté en uso, la app de antes o la receta hecha con el
+     * mando. Las recetas escritas por el usuario en emulators.json no se borran nunca desde aquí.
+     */
+    private fun forgetEmulator(def: SystemDef) {
+        val active = def.active
+        val made = (active as? Launch.User)?.recipe?.takeIf { it.id.startsWith(PAD) }
+        val legacy = Emulators.extra[def.id]
+        if (made == null && legacy == null) return
+        if (made != null || active == legacy) {
+            Emulators.chosen.remove(def.id)
+            prefs.edit().remove("emu_${def.id}").apply()
+        }
+        if (made == null) {
+            Emulators.extra.remove(def.id)
+            prefs.edit().remove("emu_app_${def.id}").apply()
+        } else recipesFile(applicationContext)?.let { file ->
+            lifecycleScope.launch {
+                val read = withContext(Dispatchers.IO) { if (removeRecipe(file, made.id)) loadRecipes(file) to file.lastModified() else null }
+                if (read == null) { ui.message = S.RECIPES_NOT_SAVED.s; return@launch }
+                Emulators.recipes = read.first.recipes
+                recipesRead = read.second
+            }
+        }
+        readLook(def)
     }
 
     private fun moveSystem(delta: Int) {

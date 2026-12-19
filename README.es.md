@@ -192,6 +192,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Atajos dentro del juego**: salir al lanzador, guardar y cargar estado, y un menú sobre los emuladores independientes.
 - **Actualizaciones desde la propia app.** K'Os mira en GitHub si hay una versión nueva y la instala desde ajustes.
 - **Emulador a elegir por sistema**, con aviso cuando el elegido no está instalado.
+- **Cualquier emulador, sin esperar a una actualización.** Elige con el mando cualquier app instalada, cómo darle el juego y pruébala con un juego; o pega en `emulators.json` una orden publicada para ES-DE, Daijishō, Pegasus o Beacon (ver [Tus propios emuladores](#tus-propios-emuladores-emulatorsjson)).
 - **Barra de estado** con hora, batería, wifi y bluetooth.
 - **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
 - **Leyenda de botones** dibujada como teclas al pie de cada pantalla; se puede ocultar en ajustes.
@@ -260,9 +261,98 @@ por defecto y, donde tiene sentido, alternativas: pulsa **Y** sobre un sistema y
 | Neo Geo / Arcade / CPS | RetroArch · FinalBurn Neo | MAME 2003-Plus |
 | PICO-8 | RetroArch · Retro8 | — |
 
-¿Un emulador que K'Os no conoce? En la fila **Otra app** eliges cualquier app instalada y
-pasa a ser el emulador de ese sistema; K'Os le da el juego y, si la app no acepta juegos de otras apps,
-la abre sin él y lo avisa. **←** la quita.
+¿Un emulador que K'Os no conoce? En la fila **Otra app** añades cualquier app instalada como
+emulador de ese sistema, todo con el mando y sin escribir:
+
+1. Eliges la app en la lista de apps instaladas.
+2. Eliges cómo le da K'Os el juego: **Abrir el juego (normal)** (lo de siempre: el juego como
+   documento de la carpeta a la que diste acceso), **Enviar como contenido compartido** (un enlace de
+   solo lectura que hace K'Os para ese juego; no hace falta permiso de carpeta, solo juegos de un
+   archivo), **Enviar la ruta del archivo** (la ruta en un extra `ROM`, para apps con acceso a todos
+   los archivos) o **Solo abrir la app** (el juego se elige dentro). Primero salen las recetas de esa
+   app que haya en `emulators.json`. K'Os busca la pantalla de la app que abre documentos y la usa si
+   la hay.
+3. K'Os guarda la elección en `emulators.json`, la deja como emulador del sistema y te lleva a
+   **Probar con un juego**, que abre con ella el juego elegido. Si no arranca, vuelve a **Otra app**,
+   elige la misma app y prueba otra forma.
+
+**←** en **Otra app** quita la que esté en uso si se hizo ahí (las recetas que escribas tú en
+`emulators.json` nunca se borran desde K'Os). Si la app no acepta juegos de otras apps, K'Os la abre
+sin él y lo avisa. El emulador elegido se recuerda por un identificador fijo, no por su nombre, así
+que dos emuladores que se llamen igual ya no se confunden.
+
+#### Tus propios emuladores: emulators.json
+
+Cada receta de apertura está en `Android/data/com.kos.app/files/emulators.json`, un archivo de texto
+que puedes editar y compartir. K'Os lo lee al arrancar y otra vez al volver a él si ha cambiado. Si el
+archivo tiene un error, K'Os no lo usa y nunca lo pisa: lo renombra a
+`emulators-broken-<número>.json` y te lo dice; corrígelo y devuélvele el nombre. Una entrada que K'Os
+no entiende se salta con un aviso que dice qué no admite, y las demás siguen funcionando.
+
+Cada entrada lleva un `name`, los `systems` donde se ofrece (los nombres de carpeta, como `psp` o
+`nes`), el `package`, y o bien campos sueltos o bien una sola `command`:
+
+- Campos sueltos: `activity` (relativa como `.Main` o completa; vacía deja elegir a Android), `action`
+  (`android.intent.action.VIEW` por defecto cuando hay `data`), `data`, `mime`, `categories`,
+  `extras` (texto, `true`/`false`, números enteros o listas) y `clearTask` (por defecto `true`),
+  `clearTop`, `noHistory`. Un `id` opcional conserva tu elección si renombras la entrada.
+- `command`: una línea copiada de otro lanzador. Valen los dos estilos. Estilo *am start* (con o sin
+  `am start`): `-n paquete/activity`, `-a`, `-d`, `-t`, `-c`, `-e`/`--es`, `--ez`, `--ei`, `--el`,
+  `--eu`, `--esa`, `--activity-clear-task`, `--activity-clear-top`, `--activity-no-history`
+  (`--user` y `-W` se ignoran). Estilo ES-DE: `%ACTION%=`, `%DATA%=`, `%CATEGORY%=`, `%MIMETYPE%=`,
+  `%EXTRA_nombre%=`, `%EXTRABOOL_nombre%=`, `%EXTRAINTEGER_nombre%=`, `%EXTRAARRAY_nombre%=` y
+  `%ACTIVITY_CLEAR_TASK%`, `%ACTIVITY_CLEAR_TOP%`, `%ACTIVITY_NO_HISTORY%`; `%EMULATOR_...%` se salta,
+  así que pon `package` y `activity` como campos. Con una orden, la tarea solo se vacía si ella lo pide.
+- `core` sin `package` añade un núcleo de RetroArch a los sistemas indicados, con estados y menú en el
+  juego como los de serie.
+
+Lo que pone K'Os en lugar de cada marcador al abrir un juego:
+
+| Marcador | También se escribe | Se convierte en |
+| --- | --- | --- |
+| `{rom}` | `%ROM%`, `{file.path}`, `{file_path}` | Ruta completa del juego (solo para apps con acceso a todos los archivos) |
+| `{romsaf}` | `%ROMSAF%`, `{file.uri}`, `{file_uri}` | El juego como documento de la carpeta a la que diste acceso a K'Os; la pide la primera vez |
+| `{romprovider}` | `%ROMPROVIDER%` | Un enlace de solo lectura que hace K'Os solo para ese juego; sin carpeta, juegos de un archivo |
+| `{name}` / `{basename}` / `{romdir}` | `%FILENAME%`, `{file.name}` / `%BASENAME%`, `{file.basename}` / `%GAMEDIR%`, `{file.dir}` | Nombre del archivo, nombre sin extensión, carpeta |
+| `{pkg}` | `%ANDROIDPACKAGE%` | El paquete del emulador |
+
+`%INTERNALDATA%` y `%EXTERNALDATA%` pasan a ser `/data/user/0` y `/storage/emulated/0`. No se admiten,
+y se avisa al encontrarlos: `%INJECT%`, `%FILEINJECT%`, `%ANDROIDAPP%`, `%ROMPATH%`, las variables
+`...RAW`, las etiquetas de Daijishō (`{tags....}`), `{env....}` de Pegasus, las opciones de `am` que no
+están arriba (como `-S` o `-f`) y los enlaces `file://`, que Android no deja pasar de una app a otra.
+Al emulador solo se le cede el propio juego, y solo para leerlo.
+
+Ejemplo con los tres tipos de entrada:
+
+```json
+{
+  "version": 1,
+  "emulators": [
+    {
+      "id": "my-ppsspp",
+      "name": "PPSSPP (mi versión)",
+      "systems": ["psp"],
+      "package": "org.ppsspp.ppsspp",
+      "activity": ".PpssppActivity",
+      "action": "android.intent.action.VIEW",
+      "data": "{romsaf}",
+      "clearTask": true
+    },
+    {
+      "name": "DuckStation (orden de ES-DE)",
+      "systems": ["psx"],
+      "package": "com.github.stenzek.duckstation",
+      "activity": ".EmulationActivity",
+      "command": "%ACTIVITY_CLEAR_TASK% %ACTIVITY_CLEAR_TOP% %EXTRABOOL_resumeState%=false %EXTRA_bootPath%=%ROMSAF%"
+    },
+    {
+      "name": "NES con Nestopia (orden am start)",
+      "systems": ["nes"],
+      "command": "-n com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture -e ROM {file.path} -e LIBRETRO /data/data/com.retroarch.aarch64/cores/nestopia_libretro_android.so --activity-clear-task"
+    }
+  ]
+}
+```
 
 Si la aplicación elegida no está instalada, K'Os lo avisa en vez de fallar en silencio, y la fila de
 ajustes la marca como *no instalado*. Los núcleos de RetroArch se descargan desde el propio RetroArch
@@ -495,6 +585,7 @@ los juegos más cercanos al elegido. Se para al abrir un juego y no deja nada en
 | `Library.kt` | Sistemas admitidos y lectura de la biblioteca |
 | `LibraryCache.kt` | Copia de la última búsqueda, para enseñar la biblioteca al momento al arrancar |
 | `Launcher.kt` | Apertura de juegos en cada emulador |
+| `Recipes.kt` | Tus propios emuladores: `emulators.json` y órdenes de otros lanzadores |
 | `Scraper.kt`, `ScreenScraper.kt` | Descarga de carátulas |
 | `CartLabels.kt`, `RomHash.kt`, `NoIntroDat.kt`, `LabelMatch.kt` | Etiquetas reales: búsqueda, CRC32, listas No-Intro y emparejado por nombre |
 | `Settings.kt` | Panel de ajustes: secciones, opciones y sus valores |

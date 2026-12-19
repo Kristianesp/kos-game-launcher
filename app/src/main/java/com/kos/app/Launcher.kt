@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.content.FileProvider
 import java.io.File
 
 private const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
@@ -28,6 +29,7 @@ fun installed(context: Context, pkg: String): Boolean =
 fun installed(context: Context, launch: Launch): Boolean = when (launch) {
     is Launch.RetroArch -> RETROARCH_PACKAGES.any { installed(context, it) }
     is Launch.App -> installed(context, launch.pkg)
+    is Launch.User -> launch.recipe.pkg.isNotEmpty() && installed(context, launch.recipe.pkg)
     Launch.Own -> true
 }
 
@@ -56,6 +58,43 @@ private fun grantedDocumentUri(context: Context, docId: String): Uri? =
         }
         ?.let { DocumentsContract.buildDocumentUriUsingTree(it.uri, docId) }
 
+/** Falta el acceso a la carpeta: el selector se abre en la carpeta "Roms" que contiene la del sistema. */
+private fun needsFolder(game: Game, docId: String): LaunchResult {
+    val romsId = documentId(game.file.parentFile?.parentFile ?: game.file) ?: docId
+    return LaunchResult.NeedsFolder(DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, romsId))
+}
+
+/**
+ * URI del propio K'Os para el juego (FileProvider), cedida al abrirlo y solo para leer: el emulador no necesita
+ * permiso sobre ninguna carpeta. Sirve para juegos de un solo archivo.
+ */
+private fun providerUri(context: Context, file: File): Uri? =
+    runCatching { FileProvider.getUriForFile(context, "${context.packageName}.roms", file) }.getOrNull()
+
+private fun activityName(pkg: String, activity: String) = if (activity.startsWith(".")) pkg + activity else activity
+
+/**
+ * Formas de abrir juegos en [pkg] que se ofrecen al elegirla a mano, con su nombre. Se busca la pantalla que abre
+ * documentos (VIEW); sin ella, la elige Android al abrir. Mira el sistema: fuera del hilo de la interfaz.
+ */
+fun appTemplates(context: Context, pkg: String, name: String, systemId: String): List<Pair<S, Recipe>> {
+    val pm = context.packageManager
+    val probe = Uri.parse("content://$STORAGE_AUTHORITY/document/primary%3Agame")
+    val view = listOf("*/*", "application/octet-stream", null).firstNotNullOfOrNull { type ->
+        val intent = Intent(Intent.ACTION_VIEW).setPackage(pkg).apply { if (type != null) setDataAndType(probe, type) else data = probe }
+        runCatching { pm.queryIntentActivities(intent, 0) }.getOrNull()?.firstOrNull { it.activityInfo.exported }?.activityInfo?.name
+    }.orEmpty()
+    val main = pm.getLaunchIntentForPackage(pkg)?.component?.className
+    val base = Recipe(padId(systemId, pkg), name, pkg, view, Intent.ACTION_VIEW, systems = listOf(systemId))
+    return listOf(
+        S.TEMPLATE_STANDARD to base.copy(data = Mark.SAF),
+        S.TEMPLATE_SHARED to base.copy(data = Mark.PROVIDER),
+        S.TEMPLATE_PATH to base.copy(activity = main ?: view, action = Intent.ACTION_MAIN, extras = listOf(RecipeExtra("ROM", ExtraType.Text, Mark.ROM))),
+        // Para las que solo se abren: el juego se elige dentro. Sin vaciarle la tarea, que no pierda dónde estaba.
+        S.TEMPLATE_APP to base.copy(activity = "", action = null, clearTask = false),
+    )
+}
+
 private const val RETRO_ACTIVITY = "com.retroarch.browser.retroactivity.RetroActivityFuture"
 
 private fun retroArchIntent(context: Context, flags: Int) = Intent(Intent.ACTION_MAIN).apply {
@@ -80,6 +119,7 @@ fun quitRetroArch(context: Context): Boolean = runCatching {
 fun packageOf(context: Context, launch: Launch): String = when (launch) {
     is Launch.RetroArch -> retroArchPackage(context)
     is Launch.App -> launch.pkg
+    is Launch.User -> launch.recipe.pkg
     Launch.Own -> context.packageName
 }
 
@@ -110,11 +150,7 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
         is Launch.App -> {
             if (!installed(context, launch.pkg)) return LaunchResult.Failed(S.EMULATOR_MISSING.s(launch.label))
             val docId = documentId(game.file) ?: return LaunchResult.Failed(S.CANT_OPEN_FROM.s(game.file.parent ?: ""))
-            val uri = grantedDocumentUri(context, docId) ?: run {
-                // Abrimos el selector en la carpeta "Roms" que contiene la del sistema.
-                val romsId = documentId(game.file.parentFile?.parentFile ?: game.file) ?: docId
-                return LaunchResult.NeedsFolder(DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, romsId))
-            }
+            val uri = grantedDocumentUri(context, docId) ?: return needsFolder(game, docId)
             Intent(launch.action).apply {
                 // Una app elegida a mano: se le da el juego y Android busca la pantalla que lo abre.
                 if (launch.activity.isEmpty()) {
@@ -122,16 +158,83 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
                     setDataAndType(uri, context.contentResolver.getType(uri) ?: "*/*")
                     if (resolveActivity(context.packageManager) == null) setDataAndType(uri, "*/*")
                     if (resolveActivity(context.packageManager) == null) return openApp(context, launch.pkg, system, S.APP_NO_GAME.s(launch.label))
-                } else component = ComponentName(launch.pkg, if (launch.activity.startsWith(".")) launch.pkg + launch.activity else launch.activity)
+                } else component = ComponentName(launch.pkg, activityName(launch.pkg, launch.activity))
                 if (launch.activity.isNotEmpty()) data = uri
                 clipData = ClipData.newRawUri(null, uri)
                 launch.extra?.let { putExtra(it, uri.toString()) }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
+        is Launch.User -> {
+            val recipe = launch.recipe
+            if (!installed(context, launch)) return LaunchResult.Failed(S.EMULATOR_MISSING.s(recipe.name))
+            // Una receta compartida no abre pantallas internas de K'Os.
+            if (recipe.pkg == context.packageName) return LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))
+            val marks = HashMap(markValues(game.file.absolutePath, recipe.pkg))
+            // Cada URI solo se pide si la receta la usa: la de documento necesita el acceso a la carpeta.
+            if (recipe.uses(Mark.SAF)) {
+                val docId = documentId(game.file) ?: return LaunchResult.Failed(S.CANT_OPEN_FROM.s(game.file.parent ?: ""))
+                marks[Mark.SAF] = (grantedDocumentUri(context, docId) ?: return needsFolder(game, docId)).toString()
+            }
+            if (recipe.uses(Mark.PROVIDER)) marks[Mark.PROVIDER] = providerUri(context, game.file)?.toString() ?: return LaunchResult.Failed(S.CANT_OPEN_FROM.s(game.file.parent ?: ""))
+            // Lo único que se cede es el juego: un content:// escrito tal cual en la receta no viaja con el permiso.
+            val granted = listOfNotNull(marks[Mark.SAF], marks[Mark.PROVIDER]).map(Uri::parse)
+            val data = recipe.data?.let { Uri.parse(fill(it, marks)) }
+            if (data?.scheme == "content" && data !in granted) return LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))
+            Intent().apply {
+                recipe.action?.let { action = it }
+                when {
+                    recipe.activity.isNotEmpty() -> component = ComponentName(recipe.pkg, activityName(recipe.pkg, recipe.activity))
+                    // Sin pantalla ni juego en los datos: la de su icono, con los extras que lleve.
+                    data == null -> {
+                        component = context.packageManager.getLaunchIntentForPackage(recipe.pkg)?.component ?: return LaunchResult.Failed(S.EMULATOR_MISSING.s(recipe.name))
+                        if (action == null) action = Intent.ACTION_MAIN
+                    }
+                    else -> {
+                        setPackage(recipe.pkg)
+                        if (action == null) action = Intent.ACTION_VIEW
+                    }
+                }
+                when {
+                    data == null -> if (recipe.mime != null) type = recipe.mime
+                    recipe.mime != null -> setDataAndType(data, recipe.mime)
+                    recipe.activity.isNotEmpty() -> this.data = data
+                    // Como con una app elegida a mano: Android busca la pantalla que lo abre.
+                    else -> {
+                        setDataAndType(data, runCatching { context.contentResolver.getType(data) }.getOrNull() ?: "*/*")
+                        if (resolveActivity(context.packageManager) == null) setDataAndType(data, "*/*")
+                        if (resolveActivity(context.packageManager) == null) return openApp(context, recipe.pkg, system, S.APP_NO_GAME.s(recipe.name))
+                    }
+                }
+                for (category in recipe.categories) addCategory(category)
+                for (extra in recipe.extras) {
+                    val value = fill(extra.value, marks)
+                    when (extra.type) {
+                        ExtraType.Text -> putExtra(extra.key, value)
+                        ExtraType.Bool -> putExtra(extra.key, value == "true")
+                        ExtraType.Int -> putExtra(extra.key, value.toIntOrNull() ?: 0)
+                        ExtraType.Long -> putExtra(extra.key, value.toLongOrNull() ?: 0L)
+                        ExtraType.Uri -> putExtra(extra.key, Uri.parse(value))
+                        ExtraType.Texts -> putExtra(extra.key, extra.items.map { fill(it, marks) }.toTypedArray())
+                    }
+                }
+                // Se le cede leer el juego, vaya en los datos o en un extra; nunca escribir.
+                if (granted.isNotEmpty()) {
+                    clipData = ClipData.newRawUri(null, granted[0]).apply { for (uri in granted.drop(1)) addItem(ClipData.Item(uri)) }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                if (recipe.clearTop) addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                if (recipe.noHistory) addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+            }
+        }
     }
-    // Con [Launch.App.alone] no se le vacía la tarea: si tiene un juego, es él quien pregunta si se cambia.
-    val fresh = (system.active as? Launch.App)?.alone != true
+    // Con [Launch.App.alone] no se le vacía la tarea: si tiene un juego, es él quien pregunta si se cambia. Una
+    // receta lo dice ella.
+    val fresh = when (val active = system.active) {
+        is Launch.App -> !active.alone
+        is Launch.User -> active.recipe.clearTask
+        else -> true
+    }
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or if (fresh) Intent.FLAG_ACTIVITY_CLEAR_TASK else 0)
 
     return try {

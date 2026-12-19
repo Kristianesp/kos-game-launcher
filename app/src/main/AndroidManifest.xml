@@ -96,5 +96,15 @@
         </service>
 
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+
+        <!-- Juegos para los emuladores de emulators.json que los piden como contenido ({romprovider}): cada uno
+             se cede al abrirlo, solo para leer. No lo puede abrir ninguna otra app por su cuenta. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.roms"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/rom_paths" />
+        </provider>
     </application>
 </manifest>

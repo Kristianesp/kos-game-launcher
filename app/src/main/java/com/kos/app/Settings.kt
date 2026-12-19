@@ -92,7 +92,7 @@ fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
 fun systemGroups(def: SystemDef): List<SettingsGroup> = listOf(
-    group(S.GROUP_OPEN, 8, 29, 14.takeIf { Dual.available }),
+    group(S.GROUP_OPEN, 8, 29, 60, 14.takeIf { Dual.available }),
     group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
 ).filter { it.lines.isNotEmpty() }
@@ -150,7 +150,8 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         26 -> size(S.SIZE, S.HELP_STAGE_SIZE, Dual.stageSize)
         27 -> act(S.SHELF_NEW, S.HELP_SHELF_NEW, S.CREATE.s)
         28 -> act(S.SHELF_NEW_APPS, S.HELP_SHELF_NEW_APPS, S.CREATE.s)
-        29 -> if (def == null) none else act(S.EMU_APP, S.HELP_EMU_APP, Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
+        29 -> if (def == null) none else act(S.EMU_APP, S.HELP_EMU_APP, (def.active as? Launch.User)?.label ?: Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
+        60 -> if (system == null) none else act(S.EMU_TEST, S.HELP_EMU_TEST, ui.games(system).getOrNull(ui.indexOf(system))?.title ?: "—")
         30 -> flip(S.VISUAL_EFFECTS, S.HELP_VISUAL_EFFECTS, VisualEffects)
         31 -> look(S.STAGE_COVERS, S.HELP_STAGE_COVERS, Dual.stageCovers)
         32 -> size(S.LIST_SIZE, S.HELP_LIST_SIZE, Dual.listSize)
@@ -276,7 +277,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     23 -> Icon(G.Look, PURPLE); 30 -> Icon(G.Sparkle, ORANGE); 21 -> Icon(G.Reflect, BLUE); 7 -> Icon(G.Legend, GREY)
     52, 35 -> Icon(G.Clock, INDIGO); 53 -> Icon(G.Power, RED)
     48 -> Icon(G.Layout, BLUE); 49, 50, 32, 26 -> Icon(G.Size, TEAL); 2 -> Icon(G.Card, ORANGE); 24, 4 -> Icon(G.Frame, GREY)
-    27 -> Icon(G.Plus, GREEN); 28, 29 -> Icon(G.Apps, GREEN)
+    27 -> Icon(G.Plus, GREEN); 28, 29 -> Icon(G.Apps, GREEN); 60 -> Icon(G.Play, GREEN)
     56 -> Icon(G.View, BLUE); 3, 31 -> Icon(G.Image, PINK); 6 -> Icon(G.Sort, ORANGE)
     15 -> Icon(G.Play, RED); 51 -> Icon(G.Sound, GREEN); 33 -> Icon(G.Note, PURPLE); 54 -> Icon(G.Bookmark, BLUE); 55 -> Icon(G.Bolt, YELLOW)
     13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)

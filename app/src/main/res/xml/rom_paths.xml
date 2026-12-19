@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Memoria interna y tarjetas SD, donde están los juegos. FileProvider solo da lo que K'Os cede al abrir cada uno. -->
+<paths>
+    <root-path name="storage" path="storage" />
+</paths>

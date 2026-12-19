@@ -39,14 +39,36 @@ sealed interface Launch {
     data object Own : Launch {
         override val label: String get() = "K'Os"
     }
+
+    /** Emulador del usuario descrito por una receta: de emulators.json o hecha con el mando en «Otra app». */
+    data class User(val recipe: Recipe) : Launch {
+        override val label: String get() = recipe.name
+    }
 }
 
-/** Emulador elegido para cada sistema (por su [Launch.label]); sin elección, el primero. */
+/**
+ * Lo que identifica la elección guardada. No es el nombre, que se puede repetir (una app elegida a mano que se
+ * llame como un emulador conocido) y entonces se abría el otro.
+ */
+val Launch.key: String get() = when (this) {
+    is Launch.RetroArch -> "retroarch:$core"
+    is Launch.App -> "app:$pkg/$activity"
+    is Launch.User -> "user:${recipe.id}"
+    Launch.Own -> "own"
+}
+
+/** Un núcleo sin paquete es RetroArch con ese núcleo; lo demás, la app de la receta. */
+val Recipe.launch: Launch get() = if (core != null && pkg.isEmpty()) Launch.RetroArch(core) else Launch.User(this)
+
+/** Emulador elegido para cada sistema (por su [key]; antes, por su [Launch.label]); sin elección, el primero. */
 object Emulators {
     val chosen = mutableStateMapOf<String, String>()
 
     /** App cualquiera elegida a mano como emulador del sistema, para las que K'Os no conoce. */
     val extra = mutableStateMapOf<String, Launch.App>()
+
+    /** Recetas de emulators.json: cada una se ofrece en sus sistemas. */
+    var recipes by mutableStateOf<List<Recipe>>(emptyList())
 }
 
 data class SystemDef(
@@ -57,10 +79,11 @@ data class SystemDef(
     val launch: Launch,
     val alternatives: List<Launch> = emptyList(),
 ) {
-    val options: List<Launch> get() = listOf(launch) + alternatives + listOfNotNull(Emulators.extra[id])
+    val options: List<Launch> get() =
+        (listOf(launch) + alternatives + listOfNotNull(Emulators.extra[id]) + Emulators.recipes.filter { id in it.systems }.map { it.launch }).distinctBy { it.key }
 
-    /** El emulador con el que se abre ahora mismo el sistema. */
-    val active: Launch get() = options.firstOrNull { it.label == Emulators.chosen[id] } ?: launch
+    /** El emulador con el que se abre ahora mismo el sistema. Las elecciones de antes se guardaron por nombre. */
+    val active: Launch get() = Emulators.chosen[id].let { chosen -> options.let { all -> all.firstOrNull { it.key == chosen } ?: all.firstOrNull { it.label == chosen } } } ?: launch
 }
 
 /** [media]: imagen real del cartucho o disco, si el usuario la tiene. */
