@@ -423,8 +423,7 @@ Mantén los dos botones alrededor de un segundo para salir directamente sin pasa
 ### Hay que activarlo una vez
 
 Android solo deja que una app vea los botones mientras otra está delante a través de un servicio de
-accesibilidad, y ese permiso lo tiene que dar cada persona a mano: ninguna app puede activárselo
-sola. Si has descargado K'Os, hazlo una vez:
+accesibilidad, y ese permiso lo tiene que dar cada persona a mano. Si has descargado K'Os, hazlo una vez:
 
 ![Aviso de K'Os para activar el menú en el juego](docs/aviso-menu.png)
 
@@ -434,6 +433,23 @@ sola. Si has descargado K'Os, hazlo una vez:
 3. Si Android dice que el ajuste está restringido (Android 13 o superior con APK instalados a mano),
    abre la *Información de la aplicación* de K'Os, pulsa **⋮ → Permitir ajustes restringidos** y
    repite el paso 2.
+
+**Si K'Os no aparece en la lista** (pasa en la **Retroid Pocket Classic**, cuya pantalla de
+accesibilidad no enseña las apps instaladas), no se puede activar desde la consola. Hazlo una vez
+desde un ordenador:
+
+1. En la consola, activa la *Depuración USB* en las opciones de desarrollador y conéctala por USB.
+2. En el ordenador, con [ADB](https://developer.android.com/tools/releases/platform-tools), ejecuta:
+
+   ```
+   adb shell pm grant com.kos.app android.permission.WRITE_SECURE_SETTINGS
+   ```
+
+3. En K'Os, entra en **START → Menú en el juego** y pulsa **A**: se activa al momento.
+
+Con ese permiso, K'Os también recupera el menú solo cuando Android lo desactiva al forzar el cierre
+de la app (Android 11 o superior). No lo usa para nada más, no toca los otros servicios de accesibilidad y, si
+desactivas el menú a mano, no vuelve a encenderlo por su cuenta. El permiso se pierde al desinstalar.
 
 Qué hace y qué no hace el servicio: vigila SELECT y START y qué aplicación está delante, y toca
 puntos invisibles en las esquinas de RetroArch cuando eliges guardar, cargar, el turbo o cambiar la imagen. Nunca se

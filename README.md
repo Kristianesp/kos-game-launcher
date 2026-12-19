@@ -434,8 +434,7 @@ Keep both buttons held about a second to exit directly, skipping the menu.
 ### It has to be turned on once
 
 Android only lets an app see button presses while another app is in front through an accessibility
-service, and that permission must be granted by hand by each person: no app can enable it for
-itself. If you downloaded K'Os, do this once:
+service, and that permission must be granted by hand by each person. If you downloaded K'Os, do this once:
 
 ![K'Os prompt to turn on the in-game menu](docs/aviso-menu.png)
 
@@ -444,6 +443,23 @@ itself. If you downloaded K'Os, do this once:
 2. Turn on **K'Os** in the list and accept the warning.
 3. If Android says the setting is restricted (Android 13+ with APKs installed by hand), open the
    K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.
+
+**If K'Os is not in the list** (this happens on the **Retroid Pocket Classic**, whose accessibility
+screen does not show installed apps), it cannot be turned on from the console itself. Do it once
+from a computer:
+
+1. On the console, turn on *USB debugging* in the developer options and connect it over USB.
+2. On the computer, with [ADB](https://developer.android.com/tools/releases/platform-tools), run:
+
+   ```
+   adb shell pm grant com.kos.app android.permission.WRITE_SECURE_SETTINGS
+   ```
+
+3. In K'Os, open **START → In-game menu** and press **A**: it turns on right away.
+
+With that permission K'Os also brings the menu back by itself when Android turns it off after a force
+stop (Android 11 or later). It is used for nothing else, leaves other accessibility services alone and, if you turn
+the menu off by hand, does not switch it back on by itself. Uninstalling removes the permission.
 
 What the service does and does not do: it watches SELECT and START and which app is in front, and
 taps invisible spots in RetroArch's corners when you choose to save, load, turbo or change the picture. It never keeps

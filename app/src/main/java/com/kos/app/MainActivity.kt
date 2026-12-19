@@ -584,9 +584,14 @@ class MainActivity : ComponentActivity() {
     /**
      * El menú en el juego depende de un permiso que Android solo deja activar a mano en sus ajustes: se
      * ofrece una vez al empezar, y otra si estaba activado y Android lo ha quitado (al forzar el cierre).
+     * Con el permiso de ADB, tras un cierre forzado vuelve solo; si lo quitó la persona, se respeta.
      */
     private fun askGameKeys() {
         val was = prefs.getBoolean("in_game_on", false)
+        if (was && !ui.gameKeys && !Session.keysChecked && wasForceStopped(this)) ui.gameKeys = enableGameKeys(this)
+        Session.keysChecked = true
+        if (keysAsked && !ui.gameKeys) ui.message = S.IN_GAME_MISSING.s
+        keysAsked = false
         if (ui.gameKeys) {
             ui.askKeys = 0
             if (!was) prefs.edit().putBoolean("in_game_on", true).apply()
@@ -598,7 +603,20 @@ class MainActivity : ComponentActivity() {
     private fun answerGameKeys(accept: Boolean) {
         ui.askKeys = 0
         prefs.edit().putBoolean("in_game_asked", true).putBoolean("in_game_on", false).apply()
-        if (!accept) return
+        if (accept) turnOnGameKeys()
+    }
+
+    /** Se ha ido a los ajustes de accesibilidad: al volver sin activarlo, se explica la otra vía. */
+    private var keysAsked = false
+
+    private fun turnOnGameKeys() {
+        if (enableGameKeys(this)) {
+            ui.gameKeys = true
+            prefs.edit().putBoolean("in_game_on", true).apply()
+            ui.message = S.IN_GAME_READY.s
+            return
+        }
+        keysAsked = true
         runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
     }
@@ -1662,8 +1680,7 @@ class MainActivity : ComponentActivity() {
             10 -> if (ui.gameKeys) {
                 ui.message = S.IN_GAME_READY.s
             } else {
-                runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                android.widget.Toast.makeText(this, S.IN_GAME_HOW.s, android.widget.Toast.LENGTH_LONG).show()
+                turnOnGameKeys()
             }
             13 -> setDual((Dual.mode + delta + 3) % 3)
             26 -> {

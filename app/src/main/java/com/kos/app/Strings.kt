@@ -880,6 +880,14 @@ enum class S(private vararg val t: String) {
         "Activez « K'Os » dans cette liste pour utiliser SELECT + START dans les jeux", "Aktiviere «K'Os» in dieser Liste, um SELECT + START in Spielen zu nutzen",
         "Attiva «K'Os» in questo elenco per usare SELECT + START nei giochi", "Ativa «K'Os» nesta lista para usar SELECT + START nos jogos",
     ),
+    IN_GAME_MISSING(
+        "The in-game menu is still off. If K'Os is not in that list, it has to be turned on once from a computer: see «In-game menu» in the README.",
+        "El menú en el juego sigue desactivado. Si K'Os no sale en esa lista, hay que activarlo una vez desde un ordenador: mira «Menú en el juego» en el README.",
+        "Le menu en jeu est toujours désactivé. Si K'Os n'est pas dans cette liste, il faut l'activer une fois depuis un ordinateur : voir « In-game menu » dans le README.",
+        "Das Spielmenü ist weiterhin aus. Fehlt K'Os in dieser Liste, muss es einmal vom Computer aus aktiviert werden: siehe «In-game menu» im README.",
+        "Il menu di gioco è ancora disattivato. Se K'Os non è in quell'elenco, va attivato una volta da un computer: vedi «In-game menu» nel README.",
+        "O menu no jogo continua desativado. Se K'Os não aparece nessa lista, é preciso ativá-lo uma vez a partir de um computador: vê «In-game menu» no README.",
+    ),
     IN_GAME_READY(
         "In a game, SELECT + START opens the menu; hold them to exit", "En un juego, SELECT + START abre el menú; mantenlos para salir",
         "En jeu, SELECT + START ouvre le menu ; maintenez-les pour quitter", "Im Spiel öffnet SELECT + START das Menü; gedrückt halten zum Beenden",

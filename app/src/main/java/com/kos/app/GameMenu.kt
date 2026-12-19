@@ -110,11 +110,42 @@ object Session {
 
     /** El próximo arranque es desde el principio, aunque haya dónde seguir: se ha pedido reiniciar. */
     var fresh = false
+
+    /** Este proceso ya ha visto o recuperado el menú: si falta después, lo ha quitado la persona. */
+    var keysChecked = false
 }
 
 fun gameKeysEnabled(context: Context): Boolean =
     Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         .split(':').any { it.startsWith(context.packageName + "/") }
+
+/** La lista de servicios de accesibilidad de Android con [service] añadido, sin quitar los demás. */
+fun withService(enabled: String?, service: String): String =
+    (enabled.orEmpty().split(':').filter { it.isNotBlank() && it != "null" } + service).distinct().joinToString(":")
+
+/**
+ * Activa el menú sin pasar por los ajustes de Android. Solo con el permiso que se concede por ADB; sin él
+ * no hace nada. Es la única vía en consolas cuya pantalla de accesibilidad no enseña las apps instaladas.
+ */
+fun enableGameKeys(context: Context): Boolean {
+    if (context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+    return runCatching {
+        val resolver = context.contentResolver
+        val service = android.content.ComponentName(context, GameKeys::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        Settings.Secure.putString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, withService(enabled, service))
+        Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+        gameKeysEnabled(context)
+    }.getOrDefault(false)
+}
+
+/** Si el proceso anterior acabó con un cierre forzado, que es cuando Android desactiva el servicio. */
+fun wasForceStopped(context: Context): Boolean =
+    android.os.Build.VERSION.SDK_INT >= 30 && runCatching {
+        context.getSystemService(android.app.ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(context.packageName, 0, 1)
+            .firstOrNull()?.reason == android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+    }.getOrDefault(false)
 
 /** Vuelve al lanzador cerrando el juego; si se pide, el lanzador lo reabre, con [fresh] desde el principio. */
 fun exitGame(context: Context, relaunch: Boolean = false, fresh: Boolean = false) {
