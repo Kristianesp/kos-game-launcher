@@ -137,8 +137,22 @@ internal fun popColors(def: SystemDef): Pair<Color, Color> = POP.getOrPut("${def
     popPair(look?.first?.let(::argb) ?: def.color, look?.second?.let(::argb) ?: def.color, def.color).let { (top, bottom) -> Color(top) to Color(bottom) }
 }
 
-/** Color de un sistema en pantalla (acento, aura, tarjetas): el suyo o, en Pop, su versión viva. */
-internal fun colorOf(def: SystemDef): Color = if (skin.vivid) popColors(def).first else Color(def.color)
+/** Fondo y acento elegidos en los ajustes. */
+internal var backdropPick by mutableStateOf(Backdrop.Console)
+internal var accentPick by mutableStateOf(AccentPick.Auto)
+
+/** Lee el tema y sus colores de lo guardado: el lanzador al abrirse y el menú en el juego si el proceso se ha recreado. */
+internal fun loadSkin(prefs: android.content.SharedPreferences) {
+    skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
+    backdropPick = Backdrop.entries.firstOrNull { it.name == prefs.getString("backdrop", null) } ?: Backdrop.Console
+    accentPick = AccentPick.entries.firstOrNull { it.name == prefs.getString("accent", null) } ?: AccentPick.Auto
+}
+
+/** Acento de la pantalla en [def]: el elegido en los ajustes o el del sistema. */
+internal fun colorOf(def: SystemDef): Color = fixedAccent(accentPick, backdropPick, skin.vivid)?.let { Color(it) } ?: systemColor(def)
+
+/** Color de un sistema, se elija el acento que se elija (tarjetas, marquesinas): el suyo o, en Pop, su versión viva. */
+internal fun systemColor(def: SystemDef): Color = if (skin.vivid) popColors(def).first else Color(def.color)
 
 /** Blanco, o tinta oscura sobre los colores claros. */
 internal fun inkOn(color: Color): Color = if (darkInkOn(color.toArgb().toLong() and 0xFFFFFFFFL)) Color(DARK_INK) else Color.White
@@ -153,8 +167,10 @@ internal var VisualEffects by mutableStateOf(true)
 internal val Ink: Color get() = skin.ink
 internal val Paper: Color get() = skin.paper
 internal val Muted: Color get() = skin.muted
-internal val Panel: Color get() = skin.panel
-internal val Groove: Color get() = skin.track
+// En Pop con un fondo elegido, paneles y carriles salen de él: el morado del tema solo va con el de cada consola.
+private val tone: Color? get() = backdropPick.takeIf { skin.vivid && it != Backdrop.Console }?.let { Color(it.bottom) }
+internal val Panel: Color get() = tone?.let { lerp(it, Color.Black, 0.45f) } ?: skin.panel
+internal val Groove: Color get() = tone?.let { lerp(it, Color.White, 0.16f) } ?: skin.track
 private val Display = FontFamily.SansSerif
 
 internal fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Paper, align: TextAlign = TextAlign.Start) =
@@ -273,9 +289,10 @@ private val BACKDROPS = mapOf(
 /** Fondo de la pantalla: degradado del color del sistema hacia el negro, con iluminación de estudio cuando [VisualEffects] está activo. */
 @Composable
 internal fun backdrop(def: SystemDef?): Modifier {
-    val look = def?.let { BACKDROPS[it.id] }
+    val fixed = backdropPick.takeIf { it != Backdrop.Console }?.let { Color(it.top) to Color(it.bottom) }
+    val look = fixed ?: def?.let { BACKDROPS[it.id] }
     // En Pop, las dos puntas vivas de la paleta; sin sistema, el fondo liso del tema.
-    val pop = if (skin.vivid) def?.let { popColors(it) } ?: (Ink to Ink) else null
+    val pop = if (skin.vivid) fixed ?: def?.let { popColors(it) } ?: (Ink to Ink) else null
     val primary = pop?.first ?: look?.first ?: def?.color?.let { Color(it) } ?: Muted
     val secondary = pop?.second ?: look?.second ?: def?.color?.let { Color(it) } ?: Muted
     val top by animateColorAsState(primary, tween(280), label = "top")
@@ -857,7 +874,7 @@ private fun SystemsGrid(ui: UiState, modifier: Modifier) {
 /** Una baldosa: panel claro redondeado con el dibujo del sistema; la elegida crece un poco y se enmarca en su color. */
 @Composable
 private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?, logo: java.io.File?, size: Dp, chosen: Boolean) {
-    val color = colorOf(system.def)
+    val color = systemColor(system.def)
     // Baldosa de color: más redonda, como los iconos de los ajustes.
     val tiled = style == CardStyle.Tile
     val shape = RoundedCornerShape(size * if (tiled) 0.24f else 0.16f)
@@ -910,7 +927,7 @@ private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?,
 
 @Composable
 private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?, back: Boolean, chosen: Boolean = false, count: String? = null) {
-    val color = colorOf(system.def)
+    val color = systemColor(system.def)
     val shape = RoundedCornerShape(28.dp)
     val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (chosen && VisualEffects) 0.45f else 0.24f), color.copy(alpha = if (chosen && VisualEffects) 0.65f else 0.38f)))
     // El aura es la del carrusel (vfxStage); cada tarjeta solo levita, hace "pop" y recibe un barrido de luz.

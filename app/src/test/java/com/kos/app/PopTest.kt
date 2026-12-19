@@ -2,6 +2,7 @@ package com.kos.app
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,5 +47,20 @@ class PopTest {
         assertTrue(darkInkOn(0xFFFFE066))
         assertFalse(darkInkOn(0xFF2A6FD6))
         assertFalse(darkInkOn(0xFFA51E5C))
+    }
+
+    @Test
+    fun whiteReadsOnEveryBackdropAndAccent() {
+        for (back in Backdrop.entries - Backdrop.Console) {
+            assertTrue(back.name, contrast(back.top, white) >= 4.0 && contrast(back.bottom, white) >= 4.0)
+            assertTrue(back.name, washesStrong(fixedAccent(AccentPick.Auto, back, true)!!))
+        }
+        for (accent in AccentPick.entries - AccentPick.Auto - AccentPick.Console) assertTrue(accent.name, washesStrong(fixedAccent(accent, Backdrop.Console, true)!!))
+    }
+
+    @Test
+    fun consoleColoursUnlessSomethingIsChosen() {
+        assertNull(fixedAccent(AccentPick.Auto, Backdrop.Console, true))
+        assertNull(fixedAccent(AccentPick.Console, Backdrop.Ocean, true))
     }
 }

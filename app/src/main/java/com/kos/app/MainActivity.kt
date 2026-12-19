@@ -388,7 +388,7 @@ class MainActivity : ComponentActivity() {
         ui.cardBack = prefs.getBoolean("card_back", true)
         // Recién instalado empieza en Pop; quien ya usaba K'Os sin elegir tema sigue en el oscuro de antes.
         if (!prefs.contains("theme")) prefs.edit().putInt("theme", (if (prefs.all.isEmpty()) Theme.Pop else Theme.Dark).ordinal).apply()
-        skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
+        loadSkin(prefs)
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
         ui.music.preset = EqPreset.entries.getOrElse(prefs.getInt("eq", 0)) { EqPreset.Flat }
@@ -1804,6 +1804,14 @@ class MainActivity : ComponentActivity() {
                 ui.message = S.SYSTEM_HIDDEN.s(def.name)
             }
             64 -> if (delta > 0) pickHidden()
+            65 -> {
+                backdropPick = step(Backdrop.entries, backdropPick, delta)
+                prefs.edit().putString("backdrop", backdropPick.name).apply()
+            }
+            66 -> {
+                accentPick = step(AccentPick.entries, accentPick, delta)
+                prefs.edit().putString("accent", accentPick.name).apply()
+            }
             6 -> {
                 val sort = step(Sort.entries, ui.sort, delta)
                 prefs.edit().putInt("sort", sort.ordinal).apply()

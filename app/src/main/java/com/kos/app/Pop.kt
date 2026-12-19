@@ -99,3 +99,43 @@ fun popPair(primary: Long, secondary: Long, system: Long): Pair<Long, Long> {
     val bottom = vivid(secondary, system, primary).let { if (hueGap(top, it) >= 30f) it else hsv(top).let { t -> readable((t[0] + 40f) % 360f, t[1], t[2]) } }
     return top to bottom
 }
+
+/**
+ * Fondo a elegir: los colores de cada consola o una pareja fija, [top] arriba y [bottom] abajo, con el acento
+ * [accent] que le va. Todos dejan leer el blanco encima. Se guarda por su nombre.
+ */
+enum class Backdrop(private val text: S, val top: Long = 0, val bottom: Long = 0, val accent: Long = 0) {
+    Console(S.PER_CONSOLE),
+    Sunset(S.BACK_SUNSET, 0xFFC2410C, 0xFF9D174D, 0xFFE0562B),
+    Lava(S.BACK_LAVA, 0xFFB91C1C, 0xFFB45309, 0xFFD63A2E),
+    Honey(S.BACK_HONEY, 0xFFA16207, 0xFF9A3412, 0xFFC07F16),
+    Lime(S.BACK_LIME, 0xFF4D7C0F, 0xFF0F766E, 0xFF6A9A22),
+    Forest(S.BACK_FOREST, 0xFF15803D, 0xFF134E4A, 0xFF2A9450),
+    Aurora(S.BACK_AURORA, 0xFF0F766E, 0xFF6D28D9, 0xFF1A9488),
+    Ocean(S.BACK_OCEAN, 0xFF0E7490, 0xFF1E40AF, 0xFF1E8FB8),
+    Midnight(S.BACK_MIDNIGHT, 0xFF1E3A8A, 0xFF0F172A, 0xFF3F6BD0),
+    Galaxy(S.BACK_GALAXY, 0xFF5B21B6, 0xFF312E81, 0xFF7C4DDB),
+    Neon(S.BACK_NEON, 0xFF7E22CE, 0xFF0369A1, 0xFFA045E0),
+    Bubblegum(S.BACK_BUBBLEGUM, 0xFFBE185D, 0xFF7C3AED, 0xFFD6387E),
+    Graphite(S.BACK_GRAPHITE, 0xFF4B5563, 0xFF1F2937, 0xFF7A8799);
+
+    val label: String get() = text.s
+}
+
+/** Color de lo elegido, los interruptores y el aura. [Auto]: el del fondo, o el de cada consola si el fondo es suyo. */
+enum class AccentPick(private val text: S, val color: Long = 0) {
+    Auto(S.AUTOMATIC), Console(S.PER_CONSOLE),
+    Red(S.COLOR_RED, 0xFFE0403A), Orange(S.COLOR_ORANGE, 0xFFE07A1E), Yellow(S.COLOR_YELLOW, 0xFFD9A91A), Green(S.COLOR_GREEN, 0xFF34A853),
+    Turquoise(S.COLOR_TURQUOISE, 0xFF1FA79A), Blue(S.COLOR_BLUE, 0xFF2F7BEA), Purple(S.COLOR_PURPLE, 0xFF9450E0), Pink(S.COLOR_PINK, 0xFFE0488C),
+    Gray(S.COLOR_GRAY, 0xFF858C99);
+
+    val label: String get() = text.s
+}
+
+/** El acento fijo que sale de las dos elecciones, o null si lo pone cada consola. En Pop, oscurecido si el blanco no se leería encima. */
+fun fixedAccent(accent: AccentPick, back: Backdrop, vivid: Boolean): Long? = when {
+    accent == AccentPick.Console || accent == AccentPick.Auto && back == Backdrop.Console -> null
+    accent == AccentPick.Auto -> back.accent
+    vivid && accent != AccentPick.Gray -> vivid(accent.color)
+    else -> accent.color
+}

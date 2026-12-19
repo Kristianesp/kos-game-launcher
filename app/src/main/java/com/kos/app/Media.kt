@@ -2312,7 +2312,9 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     // El acento llega animado al cambiar de sistema: solo entra en la clave si la carcasa lo pinta, para
     // no repintarla en cada fotograma de la transición cuando da igual.
-    val tint = if (cart.tinted) accent.toArgb() else 0
+    // Con un acento fijo, la marquesina sigue siendo la del sistema: el acento es de la interfaz, no del cartucho.
+    val lit = if (fixedAccent(accentPick, backdropPick, skin.vivid) != null) systemColor(def) else accent
+    val tint = if (cart.tinted) lit.toArgb() else 0
     val face = remember(cart, px, tint, realTop) {
         FACES.getOrPut(FaceKey(cart, px, tint, realTop)) {
             ImageBitmap(px, px).also { img ->
@@ -2322,7 +2324,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
                     glossed(cart.color) {
                     if (cart.exact) drawPath(path, cart.color) else plastic(path, cart.color, b)
                     finish(cart, path, b)
-                    clipPath(path) { cart.details(this, b, accent) }
+                    clipPath(path) { cart.details(this, b, lit) }
                     if (!realTop && !cart.exact) well(b.part(cart.label).inflate(b.width * 0.012f), b.width * (cart.radius + 0.012f), depth = 0.5f, cut = if (cart.cut > 0f) b.width * (cart.cut + 0.005f) else 0f)
                     cart.mark?.let { engrave(measurer, def.id == "gba", b.part(it), cart.color) }
                     }
