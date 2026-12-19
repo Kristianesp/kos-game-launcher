@@ -423,6 +423,8 @@ class MenuActivity : ComponentActivity() {
         }
         if (I18n.choice == null) I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
         VisualEffects = prefs.getBoolean("vfx", true)
+        // El tema, por si el proceso se ha recreado mientras se jugaba.
+        skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         val def = Session.system
         if (def != null && Session.game != null) {
             filter = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }.takeIf { it in filtersFor(def) } ?: Filter.None
@@ -454,8 +456,9 @@ class MenuActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun Panel() {
-        val accent = Session.system?.let { Color(it.color) } ?: Muted
-        val panel = Color(0xFF1B1D24)
+        val accent = Session.system?.let { colorOf(it) } ?: Muted
+        // Panel oscuro de siempre; con el tema claro, claro (su texto es oscuro) y en Pop, el del tema.
+        val panel = if (skin.light || skin.vivid) Panel else Color(0xFF1B1D24)
         // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin efectos no hay capa.
         val enter = remember { Animatable(if (VisualEffects) 0f else 1f) }
         if (VisualEffects) LaunchedEffect(Unit) { enter.animateTo(1f, tween(200)) }
@@ -469,8 +472,8 @@ class MenuActivity : ComponentActivity() {
         Column(
             Modifier.then(entrance).width(430.dp).clip(shape)
                 .background(panel)
-                .background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel)))
-                .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+                .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel)))
+                .border(1.dp, (if (skin.light) Color.Black else Color.White).copy(alpha = 0.10f), shape)
                 .padding(horizontal = 26.dp, vertical = 24.dp),
         ) {
             BasicText(

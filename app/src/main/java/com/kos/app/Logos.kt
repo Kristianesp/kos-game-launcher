@@ -25,7 +25,9 @@ enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, v
     Console(
         S.CARD_CONSOLE, "console-only", true,
         listOf("$RECALBOX/%s/data/console.svg", "$RECALBOX/%s/data/eu/console.svg", "$RECALBOX/%s/data/us/console.svg", "$RECALBOX_V9/%s/data/console.svg", "$BATOCERA/%s.png"),
-    );
+    ),
+    // Baldosa de color con el logo en blanco encima: usa la imagen del logo (ver [artKey]).
+    Tile(S.CARD_TILE, null, false, emptyList());
 
     val label: String get() = text.s
 }

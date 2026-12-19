@@ -39,8 +39,8 @@ val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 /** Segundos que se pueden elegir para la pantalla en negro al descargar; 0, apagada. */
 val SAVER_DELAYS = listOf(0, 10, 20, 30, 60, 120, 300)
 
-/** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. */
-fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
+/** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. La baldosa de color lleva el logo: comparte su imagen. */
+fun artKey(style: CardStyle, def: SystemDef): String = "${(if (style == CardStyle.Tile) CardStyle.Logo else style).name}/${def.id}"
 
 /** Desde Android 11 los juegos se leen con «acceso a todos los archivos»; antes basta el permiso de almacenamiento. */
 @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
@@ -138,6 +138,13 @@ class UiState {
     val shown: Covers get() = if (view == ViewMode.Media) Covers.Media else covers
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
+
+    /** La hora y la batería, arriba. */
+    var clock by mutableStateOf(true)
+    var battery by mutableStateOf(true)
+
+    /** Sistemas ocultos, por id: no salen en la lista ni en las colecciones; sus juegos siguen donde estaban. */
+    var hidden by mutableStateOf<Set<String>>(emptySet())
     var settingsOpen by mutableStateOf(false)
 
     /** Animación de entrada: tapa la pantalla mientras se carga la biblioteca. */
@@ -353,6 +360,9 @@ class MainActivity : ComponentActivity() {
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
+        ui.clock = prefs.getBoolean("show_clock", true)
+        ui.battery = prefs.getBoolean("show_battery", true)
+        ui.hidden = prefs.getStringSet("hidden_systems", emptySet())!!.toSet()
         Pad.nintendo = prefs.getBoolean("pad_nintendo", false)
         ui.quickKeys = prefs.getBoolean("quick_keys", true)
         ui.keepGame = prefs.getBoolean("keep_game", true)
@@ -1707,6 +1717,21 @@ class MainActivity : ComponentActivity() {
                 ui.legend = !ui.legend
                 prefs.edit().putBoolean("legend", ui.legend).apply()
             }
+            61 -> {
+                ui.clock = !ui.clock
+                prefs.edit().putBoolean("show_clock", ui.clock).apply()
+            }
+            62 -> {
+                ui.battery = !ui.battery
+                prefs.edit().putBoolean("show_battery", ui.battery).apply()
+            }
+            63 -> if (def != null && delta > 0) {
+                // Se cierra el panel: el sistema ya no está en la lista y el aviso dice dónde volver a verlo.
+                ui.settingsOpen = false
+                setHidden(ui.hidden + def.id)
+                ui.message = S.SYSTEM_HIDDEN.s(def.name)
+            }
+            64 -> if (delta > 0) pickHidden()
             6 -> {
                 val sort = step(Sort.entries, ui.sort, delta)
                 prefs.edit().putInt("sort", sort.ordinal).apply()
@@ -1723,7 +1748,7 @@ class MainActivity : ComponentActivity() {
         val wanted = ui.cards
         // El logo hace falta siempre: es el nombre del sistema elegido, sobre las tarjetas.
         val styles = (listOf(wanted, CardStyle.Logo) + if (Dual.available) listOf(CardStyle.Console, CardStyle.Controller) else emptyList())
-            .distinct().filter { it != CardStyle.Text }
+            .distinct().filter { it.art != null }
         val systems = ui.systems.map { it.def }.filter { !it.own }
         val gate = kotlinx.coroutines.sync.Semaphore(4)
         lifecycleScope.launch {
@@ -1732,7 +1757,7 @@ class MainActivity : ComponentActivity() {
                 for (style in styles) for (def in systems) launch {
                     val file = ui.arts[artKey(style, def)] ?: gate.withPermit { downloadArt(applicationContext, def, style) } ?: return@launch
                     ui.arts[artKey(style, def)] = file
-                    if (style == wanted) found++
+                    if (artKey(style, def) == artKey(wanted, def)) found++
                 }
             }
             if (found == 0 && wanted != CardStyle.Text && systems.isNotEmpty() && ui.cards == wanted) ui.message = S.ART_FAILED.s
@@ -1792,7 +1817,9 @@ class MainActivity : ComponentActivity() {
     /** Lista de sistemas: favoritos, colecciones y sistemas propios delante; luego los encontrados y, al final, la música. Deja elegido [keep]. */
     private fun assemble(keep: String? = ui.current?.def?.id) {
         val apps = Shelves.list.filter { it.apps }.map { GameSystem(shelfDef(it), appSystems[it.id]?.games.orEmpty()) }
-        val pool = ui.library + apps
+        // Los sistemas ocultos no salen, ni sus juegos en favoritos y colecciones; sus archivos siguen ahí.
+        val found = ui.library.filter { it.def.id !in ui.hidden }
+        val pool = found + apps
         val built = Shelves.list.map { shelf ->
             if (shelf.apps) apps.first { it.def.id == shelf.id } else GameSystem(shelfDef(shelf), shelfGames(shelf.items, pool))
         }
@@ -1803,7 +1830,7 @@ class MainActivity : ComponentActivity() {
             val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
             for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
         }
-        ui.systems = own + ui.library + music
+        ui.systems = own + found + music
         ui.reorder()
         val at = ui.systems.indexOfFirst { it.def.id == keep }
         if (at < 0 && ui.screen == Screen.Games) ui.screen = Screen.Systems
@@ -1851,9 +1878,23 @@ class MainActivity : ComponentActivity() {
     private fun pickGames(target: String) {
         val chosen = if (target == FAVORITES) ui.favorites else Shelves.of(target)?.items?.toSet() ?: return
         val name = if (target == FAVORITES) S.FAVORITES.s else Shelves.of(target)!!.name
-        val items = ui.library.flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.name}", it.title, system.def.name) } }
+        val items = ui.library.filter { it.def.id !in ui.hidden }.flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.name}", it.title, system.def.name) } }
             .sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
         ui.picker = Picker(Pick.Games, target, S.PICK_GAMES.s(name), items, chosen)
+    }
+
+    /** Sistemas encontrados, con los ocultos marcados: lo que quede marcado al salir se oculta. */
+    private fun pickHidden() {
+        if (ui.library.isEmpty()) return
+        val items = ui.library.map { PickItem(it.def.id, it.def.name, countOf(ui, it)) }.sortedBy { it.id !in ui.hidden }
+        ui.settingsOpen = false
+        ui.picker = Picker(Pick.Hidden, null, S.PICK_HIDDEN.s, items, ui.hidden).apply { inList = true }
+    }
+
+    private fun setHidden(ids: Set<String>) {
+        ui.hidden = ids
+        prefs.edit().putStringSet("hidden_systems", ids).apply()
+        assemble()
     }
 
     private fun pickApps(shelf: Shelf) {
@@ -1950,6 +1991,7 @@ class MainActivity : ComponentActivity() {
             Pick.ScrapeTitle -> searchTitle(name)
             Pick.ScrapeResult -> picker.chosen.firstOrNull()?.let { scrapePicked(it) }
             Pick.Emulator -> offerTemplates(target ?: return, picker.chosen.firstOrNull() ?: return)
+            Pick.Hidden -> setHidden(picker.chosen)
             Pick.Template -> useTemplate(target ?: return, picker.chosen.firstOrNull()?.toIntOrNull()?.let { templates.getOrNull(it) } ?: return)
         }
     }

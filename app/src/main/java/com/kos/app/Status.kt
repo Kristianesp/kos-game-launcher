@@ -65,12 +65,15 @@ private fun readStatus(context: Context, battery: Intent?): DeviceStatus {
     )
 }
 
-/** HUD de cápsulas: hora a la izquierda; bluetooth, wifi (solo si están encendidos) y batería a la derecha. */
+/**
+ * HUD de cápsulas: hora a la izquierda; bluetooth, wifi (solo si están encendidos) y batería a la derecha.
+ * Cada lado se puede ocultar ([showClock], [showBattery]); sin ninguno no se escucha ningún aviso del sistema.
+ */
 @Composable
-fun StatusBar(modifier: Modifier = Modifier, color: Color) {
+fun StatusBar(modifier: Modifier = Modifier, color: Color, showClock: Boolean = true, showBattery: Boolean = true) {
     val context = LocalContext.current
     var status by remember { mutableStateOf(DeviceStatus()) }
-    DisposableEffect(context) {
+    if (showClock || showBattery) DisposableEffect(context, showClock, showBattery) {
         var battery: Intent? = null
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(received: Context, intent: Intent) {
@@ -78,13 +81,18 @@ fun StatusBar(modifier: Modifier = Modifier, color: Color) {
                 status = readStatus(context, battery)
             }
         }
+        // Sin reloj sobra el aviso de cada minuto; sin batería, el de batería y los de las conexiones.
         val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_BATTERY_CHANGED)
-            addAction(Intent.ACTION_TIME_TICK)
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
-            addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
-            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            if (showBattery) {
+                addAction(Intent.ACTION_BATTERY_CHANGED)
+                addAction(WifiManager.WIFI_STATE_CHANGED_ACTION)
+                addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
+            }
+            if (showClock) {
+                addAction(Intent.ACTION_TIME_TICK)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            }
         }
         // La batería es un aviso permanente: registrar el receptor ya devuelve el último valor.
         battery = ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -100,9 +108,9 @@ fun StatusBar(modifier: Modifier = Modifier, color: Color) {
         .border(1.dp, Paper.copy(alpha = 0.08f), shape)
         .padding(horizontal = 12.dp, vertical = 4.dp)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (status.time.isNotEmpty()) Row(pill, verticalAlignment = Alignment.CenterVertically) { BasicText(status.time, style = style) }
+        if (showClock && status.time.isNotEmpty()) Row(pill, verticalAlignment = Alignment.CenterVertically) { BasicText(status.time, style = style) }
         Spacer(Modifier.weight(1f))
-        if (status.bluetooth || status.wifi || status.battery >= 0) Row(pill, verticalAlignment = Alignment.CenterVertically) {
+        if (showBattery && (status.bluetooth || status.wifi || status.battery >= 0)) Row(pill, verticalAlignment = Alignment.CenterVertically) {
             if (status.bluetooth) BluetoothIcon(color)
             if (status.wifi) {
                 if (status.bluetooth) Spacer(Modifier.width(14.dp))

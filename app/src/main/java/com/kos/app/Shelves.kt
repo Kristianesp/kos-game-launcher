@@ -241,7 +241,7 @@ private fun tilesArt(color: Long): String {
 fun shelfRows(id: String): List<Int> = if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)
 
 /** Qué se escribe o elige en el [Picker]. */
-enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template }
+enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden }
 
 /** Fila del selector: [id] es la clave del juego o el paquete de la app. */
 data class PickItem(val id: String, val title: String, val detail: String)

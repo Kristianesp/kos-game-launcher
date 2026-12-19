@@ -81,7 +81,7 @@ private fun cardSize(aspect: Float): DpSize {
 internal fun RecentScreen(ui: UiState) {
     val game = ui.recentGame ?: return
     val def = game.home ?: return
-    val accent = Color(def.color)
+    val accent = colorOf(def)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.BottomCenter) {
             GamesHeader(S.SORT_RECENT.s.uppercase(), "${ui.recentIndex + 1} / ${ui.recent.size}", def.short, accent)
@@ -106,11 +106,11 @@ internal fun RecentScreen(ui: UiState) {
 
 @Composable
 private fun RecentCard(game: Game, snap: Snap?, chosen: Boolean) {
-    val accent = game.home?.let { Color(it.color) } ?: Muted
+    val accent = game.home?.let { colorOf(it) } ?: Muted
     val shape = RoundedCornerShape(14.dp)
     Box(
         Modifier.size(cardSize(snap?.aspect ?: (4f / 3f))).shadow(if (chosen) 18.dp else 6.dp, shape).clip(shape)
-            .background(lerp(Panel, accent, 0.18f))
+            .background(lerp(Panel, accent, wash(0.18f)))
             .border(if (chosen) 3.dp else 1.dp, if (chosen) lerp(accent, Color.White, 0.25f) else Paper.copy(alpha = 0.12f), shape),
         contentAlignment = Alignment.Center,
     ) {

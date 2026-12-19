@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -102,14 +103,40 @@ import coil.memory.MemoryCache
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Tema del lanzador: el oscuro de siempre, uno claro y uno de negro puro para pantallas OLED. */
-enum class Theme(private val text: S, val ink: Color, val paper: Color, val muted: Color, val panel: Color, val track: Color, val tint: Float) {
+/**
+ * Tema del lanzador: el oscuro de siempre, uno claro, uno de negro puro para pantallas OLED y Pop, de
+ * colores vivos. Se guarda por su número: los nuevos, al final. [light]: fondo claro y texto oscuro;
+ * [pure]: negro puro; [vivid]: fondo en degradado vivo de dos colores por consola y paneles teñidos del acento.
+ */
+enum class Theme(
+    private val text: S, val ink: Color, val paper: Color, val muted: Color, val panel: Color, val track: Color, val tint: Float,
+    val light: Boolean = false, val pure: Boolean = false, val vivid: Boolean = false,
+) {
     Dark(S.THEME_DARK, Color(0xFF0E1014), Color(0xFFEDEBE6), Color(0xFF9A9DA6), Color(0xFF1B1D24), Color(0xFF2A2D36), 0.42f),
-    Light(S.THEME_LIGHT, Color(0xFFECEBE7), Color(0xFF1A1C21), Color(0xFF5E626C), Color(0xFFE2E1DC), Color(0xFFCBCAC4), 0.34f),
-    Oled(S.THEME_OLED, Color.Black, Color(0xFFEDEBE6), Color(0xFF9A9DA6), Color.Black, Color(0xFF1A1B1F), 0f);
+    Light(S.THEME_LIGHT, Color(0xFFECEBE7), Color(0xFF1A1C21), Color(0xFF5E626C), Color(0xFFE2E1DC), Color(0xFFCBCAC4), 0.34f, light = true),
+    Oled(S.THEME_OLED, Color.Black, Color(0xFFEDEBE6), Color(0xFF9A9DA6), Color.Black, Color(0xFF1A1B1F), 0f, pure = true),
+    Pop(S.THEME_POP, Color(0xFF1C1338), Color.White, Color(0xFFF0ECF8), Color(0xFF261A4C), Color(0xFF4A3D7A), 1f, vivid = true);
 
     val label: String get() = text.s
 }
+
+/** Cuánto tiñe el acento paneles y cuadros: lo de siempre ([usual]) o, en Pop, mucho. */
+internal fun wash(usual: Float): Float = if (skin.vivid) 0.55f else usual
+
+private val POP = HashMap<String, Pair<Color, Color>>()
+
+/** Las dos puntas del fondo Pop de un sistema, de su paleta; la primera es también su color vivo. Se calculan una vez. */
+internal fun popColors(def: SystemDef): Pair<Color, Color> = POP.getOrPut("${def.id}/${def.color}") {
+    val look = BACKDROPS[def.id]
+    fun argb(color: Color) = color.toArgb().toLong() and 0xFFFFFFFFL
+    popPair(look?.first?.let(::argb) ?: def.color, look?.second?.let(::argb) ?: def.color, def.color).let { (top, bottom) -> Color(top) to Color(bottom) }
+}
+
+/** Color de un sistema en pantalla (acento, aura, tarjetas): el suyo o, en Pop, su versión viva. */
+internal fun colorOf(def: SystemDef): Color = if (skin.vivid) popColors(def).first else Color(def.color)
+
+/** Blanco, o tinta oscura sobre los colores claros. */
+internal fun inkOn(color: Color): Color = if (darkInkOn(color.toArgb().toLong() and 0xFFFFFFFFL)) Color(DARK_INK) else Color.White
 
 /** El tema elegido. Los colores de abajo lo leen: al cambiarlo se repinta todo. */
 internal var skin by mutableStateOf(Theme.Dark)
@@ -143,7 +170,7 @@ fun KosApp(ui: UiState) {
 @Composable
 private fun Screens(ui: UiState) {
     val accent by animateColorAsState(
-        targetValue = ui.face?.color?.let { Color(it) } ?: Muted,
+        targetValue = ui.face?.let { colorOf(it) } ?: Muted,
         animationSpec = tween(280),
         label = "accent",
     )
@@ -172,7 +199,7 @@ private fun Screens(ui: UiState) {
             }
         }
         }
-        StatusBar(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 24.dp, end = 22.dp, top = 12.dp), Muted)
+        StatusBar(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 24.dp, end = 22.dp, top = 12.dp), Muted, ui.clock, ui.battery)
         if (ui.screen != Screen.Music) ui.music.now?.let { NowPlaying(it, ui.music.playing) }
         // Al abrir un juego, su cartucho o disco entra en la ranura; con escaparate, lo hace allí.
         val system = ui.current
@@ -241,8 +268,10 @@ private val BACKDROPS = mapOf(
 @Composable
 internal fun backdrop(def: SystemDef?): Modifier {
     val look = def?.let { BACKDROPS[it.id] }
-    val primary = look?.first ?: def?.color?.let { Color(it) } ?: Muted
-    val secondary = look?.second ?: def?.color?.let { Color(it) } ?: Muted
+    // En Pop, las dos puntas vivas de la paleta; sin sistema, el fondo liso del tema.
+    val pop = if (skin.vivid) def?.let { popColors(it) } ?: (Ink to Ink) else null
+    val primary = pop?.first ?: look?.first ?: def?.color?.let { Color(it) } ?: Muted
+    val secondary = pop?.second ?: look?.second ?: def?.color?.let { Color(it) } ?: Muted
     val top by animateColorAsState(primary, tween(280), label = "top")
     val touch by animateColorAsState(secondary.copy(alpha = 0.45f), tween(280), label = "touch")
     val vfx = VisualEffects
@@ -251,9 +280,11 @@ internal fun backdrop(def: SystemDef?): Modifier {
         .drawBehind {
             // El tema dice cuánto tiñe el color del sistema: nada en OLED, que es negro puro. El color
             // animado se lee aquí, al dibujar, para que su transición no recomponga la pantalla entera.
-            drawRect(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
+            // Pop va de un color vivo al otro, sin pasar por el fondo del tema.
+            if (skin.vivid) drawRect(Brush.verticalGradient(listOf(top, touch.copy(alpha = 1f))))
+            else drawRect(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
             if (skin.tint > 0f) {
-                if (touch.alpha > 0f) {
+                if (touch.alpha > 0f && !skin.vivid) {
                     val corner = Offset(size.width, size.height)
                     drawRect(Brush.radialGradient(listOf(touch.copy(alpha = touch.alpha * skin.tint * 1.35f), Color.Transparent), center = corner, radius = size.minDimension * 0.85f))
                 }
@@ -269,7 +300,7 @@ internal fun backdrop(def: SystemDef?): Modifier {
                     // Viñeta perimetral suave: oscurece los bordes y centra la mirada.
                     drawRect(
                         Brush.radialGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = if (skin == Theme.Light) 0.10f else 0.32f)),
+                            listOf(Color.Transparent, Color.Black.copy(alpha = if (skin.light) 0.10f else 0.32f)),
                             center = center,
                             radius = size.maxDimension * 0.75f,
                         ),
@@ -560,7 +591,7 @@ internal fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolea
             // La tecla A toma el acento del sistema solo con efectos y si hay acento.
             val tint = accent?.takeIf { vfx && (cap == "A" || cap.startsWith("A ")) }
             val primary = tint != null
-            val textColor = if (primary && skin != Theme.Light) Color.White else Paper
+            val textColor = if (primary && !skin.light) Color.White else Paper
             // La letra que se lee puede ser la de Nintendo; el acento sigue al botón de aceptar.
             val shown = Pad.caps(cap)
             if (vfx) HintKey(shown, tint, accent, textColor)
@@ -736,7 +767,7 @@ private fun SystemsScreen(ui: UiState) {
         Spacer(Modifier.height(18.dp))
         // El nombre arriba, pegado a las tarjetas. Es el logo del sistema cuando lo hay y la tarjeta
         // no lo enseña ya; si no, el texto.
-        val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo && !system.def.own }
+        val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo && ui.cards != CardStyle.Tile && !system.def.own }
         // Sin recuadro, el dibujo deja aire en su hueco: el nombre baja a buscarlo.
         val loose = ui.cards.dark && !ui.cardBack
         // El carrusel encoge las tarjetas hacia su centro: el nombre se acerca lo mismo.
@@ -756,7 +787,7 @@ private fun SystemsScreen(ui: UiState) {
             vertical = false,
             spacing = 250.dp * k,
             // El aura va detrás del centro del carrusel, antes de su recorte: nunca se corta.
-            modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(Color(system.def.color), 200.dp * k, key = ui.systemIndex)),
+            modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(colorOf(system.def), 200.dp * k, key = ui.systemIndex)),
         ) { index ->
             // Más pequeños: la misma tarjeta a escala, sin rehacer su dibujo.
             Box(Modifier.graphicsLayer { scaleX = k; scaleY = k }) {
@@ -766,7 +797,7 @@ private fun SystemsScreen(ui: UiState) {
         Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
             if (below) BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
         }
-        Hints((if (system.def.id == MUSIC) S.HINTS_PLAYER else if (system.def.own) S.HINTS_SHELF else S.HINTS_SYSTEMS).s, visible = ui.legend, accent = Color(system.def.color))
+        Hints((if (system.def.id == MUSIC) S.HINTS_PLAYER else if (system.def.own) S.HINTS_SHELF else S.HINTS_SYSTEMS).s, visible = ui.legend, accent = colorOf(system.def))
     }
 }
 
@@ -820,8 +851,10 @@ private fun SystemsGrid(ui: UiState, modifier: Modifier) {
 /** Una baldosa: panel claro redondeado con el dibujo del sistema; la elegida crece un poco y se enmarca en su color. */
 @Composable
 private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?, logo: java.io.File?, size: Dp, chosen: Boolean) {
-    val color = Color(system.def.color)
-    val shape = RoundedCornerShape(size * 0.16f)
+    val color = colorOf(system.def)
+    // Baldosa de color: más redonda, como los iconos de los ajustes.
+    val tiled = style == CardStyle.Tile
+    val shape = RoundedCornerShape(size * if (tiled) 0.24f else 0.16f)
     val grow by animateFloatAsState(if (chosen) 1.08f else 1f, spring(dampingRatio = 0.6f, stiffness = 600f), label = "tile")
     val shine = vfxShine(chosen)
     // El dibujo de las tarjetas elegido en Ajustes; si no lo hay, el logo; si tampoco, el nombre corto.
@@ -829,18 +862,22 @@ private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?,
     val picture = if (style == CardStyle.Text) null else art ?: logo
     val pictureStyle = if (art != null) style else CardStyle.Logo
     // La baldosa sigue al tema: antracita teñida del sistema en el oscuro, casi negra en OLED, blanca en el
-    // claro. Los logos, pensados para fondo claro, conservan una placa clara en todos (como en el carrusel).
-    val lightFace = skin == Theme.Light || (picture != null && !pictureStyle.dark)
+    // claro y de su color vivo en Pop. Los logos, pensados para fondo claro, conservan una placa clara en todos
+    // (como en el carrusel), salvo en la baldosa de color, que los pinta en blanco.
+    val lightFace = !tiled && (skin.light || (picture != null && !pictureStyle.dark))
     val face = when {
+        tiled -> tileFace(system.def)
         picture == null -> Brush.linearGradient(listOf(lerp(color, Color.White, 0.18f), lerp(color, Color.Black, 0.48f)))
         lightFace -> Brush.verticalGradient(listOf(Color(0xFFFBFBFA), Color(0xFFE6E7EA)))
-        skin == Theme.Oled -> Brush.verticalGradient(listOf(lerp(Color(0xFF111215), color, 0.08f), Color(0xFF050506)))
+        skin.pure -> Brush.verticalGradient(listOf(lerp(Color(0xFF111215), color, 0.08f), Color(0xFF050506)))
+        skin.vivid -> Brush.verticalGradient(listOf(lerp(color, Color.White, 0.10f), lerp(color, Color.Black, 0.40f)))
         else -> Brush.verticalGradient(listOf(lerp(Color(0xFF3A3E49), color, 0.18f), lerp(Color(0xFF1E2027), color, 0.08f)))
     }
     val rim = when {
+        tiled -> Color.White.copy(alpha = if (chosen) 0.9f else 0.16f)
         chosen -> color
         lightFace -> Color.Black.copy(alpha = 0.10f)
-        else -> Color.White.copy(alpha = if (skin == Theme.Oled) 0.14f else 0.10f)
+        else -> Color.White.copy(alpha = if (skin.pure) 0.14f else 0.10f)
     }
     Box(
         Modifier
@@ -854,7 +891,8 @@ private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?,
             .then(shine),
         contentAlignment = Alignment.Center,
     ) {
-        if (picture != null) SystemArt(picture, system.def, pictureStyle, Modifier.padding(size * 0.12f).fillMaxSize())
+        if (tiled) TileMark(system.def, picture, inkOn(popColors(system.def).first), size, Modifier.padding(size * 0.16f).fillMaxSize())
+        else if (picture != null) SystemArt(picture, system.def, pictureStyle, Modifier.padding(size * 0.12f).fillMaxSize())
         else BasicText(
             system.def.short,
             style = text(10, FontWeight.Black, Color.White, TextAlign.Center)
@@ -866,7 +904,7 @@ private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?,
 
 @Composable
 private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?, back: Boolean, chosen: Boolean = false, count: String? = null) {
-    val color = Color(system.def.color)
+    val color = colorOf(system.def)
     val shape = RoundedCornerShape(28.dp)
     val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (chosen && VisualEffects) 0.45f else 0.24f), color.copy(alpha = if (chosen && VisualEffects) 0.65f else 0.38f)))
     // El aura es la del carrusel (vfxStage); cada tarjeta solo levita, hace "pop" y recibe un barrido de luz.
@@ -874,6 +912,30 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
     val shine = vfxShine(chosen)
     // Mandos y consolas pueden ir sueltos, sin recuadro: el dibujo solo, algo mayor, en el mismo hueco.
     // El nombre ya lo dice el título de debajo. Los logos necesitan su fondo claro y lo conservan.
+    if (style == CardStyle.Tile) {
+        // Baldosa de color: un cuadrado redondeado de su color con el logo en blanco; la cuenta, si va dentro, debajo.
+        val ink = inkOn(popColors(system.def).first)
+        val square = RoundedCornerShape(64.dp)
+        Box(
+            Modifier
+                .size(270.dp)
+                .then(focus)
+                .shadow(24.dp, square)
+                .then(shine)
+                .clip(square)
+                .background(tileFace(system.def))
+                .border(if (chosen) 3.dp else 1.dp, Color.White.copy(alpha = if (chosen) 0.7f else 0.2f), square),
+        ) {
+            TileMark(system.def, art, ink, 270.dp, Modifier.align(Alignment.Center).padding(horizontal = 40.dp).padding(bottom = if (count != null) 24.dp else 0.dp).fillMaxSize())
+            if (count != null) BasicText(
+                count.uppercase(),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
+                style = text(12, FontWeight.Bold, ink.copy(alpha = 0.85f)).copy(letterSpacing = 1.6.sp),
+                maxLines = 1,
+            )
+        }
+        return
+    }
     if (art != null && style.dark && !back) {
         Box(Modifier.size(width = 270.dp, height = 320.dp).then(focus).then(shine), contentAlignment = Alignment.Center) {
             SystemArt(art, system.def, style, Modifier.size(254.dp))
@@ -883,7 +945,9 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
     if (art != null) {
         // Los logos están pensados para fondo claro: tarjeta clara con una franja del color del sistema.
         // Consolas y mandos llevan un acabado anodizado oscuro teñido sutilmente con el color del sistema.
-        val cardBrush = if (style.dark) {
+        val cardBrush = if (style.dark && skin.vivid) {
+            Brush.verticalGradient(listOf(lerp(color, Color.White, 0.10f), lerp(color, Color.Black, 0.40f)))
+        } else if (style.dark) {
             Brush.verticalGradient(listOf(lerp(Color(0xFF424754), color, 0.22f), lerp(Color(0xFF21242C), color, 0.10f)))
         } else {
             Brush.verticalGradient(listOf(Color(0xFFF7F6F2), Color(0xFFE8E6E0)))
@@ -946,6 +1010,44 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
     }
 }
 
+/** Cara de la baldosa de color: el degradado de los iconos de los ajustes con el color vivo del sistema. */
+private fun tileFace(def: SystemDef): Brush = popColors(def).first.let { Brush.verticalGradient(listOf(lerp(it, Color.White, 0.2f), it)) }
+
+/**
+ * Lo que lleva encima una baldosa de color: el logo pintado en [ink]. Sin logo, o si teñido queda en una
+ * mancha (logos de bloque, de varios colores), el nombre corto. Se mide una vez por imagen ([Coverage]).
+ */
+@Composable
+private fun TileMark(def: SystemDef, logo: java.io.File?, ink: Color, side: Dp, modifier: Modifier) {
+    // null mientras no se sabe: el logo se carga invisible para no enseñar la mancha ni un momento.
+    var solid by remember(logo) { mutableStateOf(if (logo == null) true else SOLID[logo.path]) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (logo != null && solid != true) {
+            SystemArt(logo, def, CardStyle.Logo, Modifier.fillMaxSize().graphicsLayer { alpha = if (solid == false) 1f else 0f }, tint = ink) { solid = it }
+        }
+        if (solid == true) BasicText(
+            def.short,
+            style = text(10, FontWeight.Black, ink, TextAlign.Center).copy(fontSize = (side.value * if (def.short.length > 3) 0.22f else 0.30f).sp),
+            maxLines = 1,
+        )
+    }
+}
+
+/** Logos que, pintados de un solo color, quedan en una mancha, por ruta. Se mide al cargarlos la primera vez. */
+private val SOLID = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+/** Mide, sin cambiarla, cuánto del recuadro del logo ya recortado es opaco: si casi todo, teñido no se leería. */
+private class Coverage(private val path: String) : coil.transform.Transformation {
+    override val cacheKey = "coverage"
+
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val pixels = IntArray(input.width * input.height)
+        input.getPixels(pixels, 0, input.width, 0, 0, input.width, input.height)
+        SOLID[path] = pixels.count { it ushr 24 > 128 } > pixels.size * 0.62f
+        return input
+    }
+}
+
 /**
  * El logo del sistema, suelto sobre el fondo. Están dibujados para fondo claro, con letras oscuras: en los
  * temas oscuros llevan un filo blanco alrededor, la misma silueta pintada en blanco un poco hacia cada lado.
@@ -965,7 +1067,7 @@ internal fun SystemLogo(art: java.io.File, name: String, scale: Float = 1f) {
     }
     // Todos centrados a la misma altura: los altos crecen por igual hacia arriba y hacia abajo.
     Box(Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true).size((w * scale).dp, (h * scale).dp), contentAlignment = Alignment.Center) {
-        if (skin != Theme.Light) AsyncImage(
+        if (!skin.light) AsyncImage(
             model = request, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Fit,
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White),
             modifier = Modifier.fillMaxSize().drawWithContent {
@@ -1015,10 +1117,13 @@ private const val ART_WEIGHT = 0.74f
  * que una consola no se vea el doble que otra. Los mandos que el tema dibuja de pie se giran.
  */
 @Composable
-internal fun SystemArt(art: java.io.File, def: SystemDef, style: CardStyle, modifier: Modifier) {
+internal fun SystemArt(art: java.io.File, def: SystemDef, style: CardStyle, modifier: Modifier, tint: Color? = null, solid: ((Boolean) -> Unit)? = null) {
     val context = LocalContext.current
     var aspect by remember(art) { mutableStateOf(1f) }
-    val request = remember(art) { coil.request.ImageRequest.Builder(context).data(art).transformations(Trim).allowHardware(false).build() }
+    // Teñido de un color, además se mide si queda en una mancha; [solid] lo cuenta al cargar.
+    val request = remember(art, tint != null) {
+        coil.request.ImageRequest.Builder(context).data(art).transformations(if (tint != null) listOf(Trim, Coverage(art.path)) else listOf(Trim)).allowHardware(false).build()
+    }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth.value, maxHeight.value)
         var w = min(side, ART_WEIGHT * side * kotlin.math.sqrt(aspect))
@@ -1049,7 +1154,12 @@ internal fun SystemArt(art: java.io.File, def: SystemDef, style: CardStyle, modi
             imageLoader = imageLoader(context),
             contentDescription = def.name,
             contentScale = ContentScale.Fit,
-            onSuccess = { state -> state.painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) aspect = it.width / it.height } },
+            colorFilter = tint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) },
+            onSuccess = { state ->
+                state.painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) aspect = it.width / it.height }
+                solid?.invoke(SOLID[art.path] == true)
+            },
+            onError = { solid?.invoke(true) },
             modifier = Modifier.size(w.dp, h.dp).graphicsLayer { rotationZ = if (turned(def, style)) -90f else 0f },
         )
     }
@@ -1081,7 +1191,7 @@ private fun AskPanel(title: String, body: String, hints: String, accent: Color) 
     val shape = RoundedCornerShape(22.dp)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(24.dp).widthIn(max = 520.dp).clip(shape).background(panel).border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(horizontal = 28.dp, vertical = 24.dp),
+            Modifier.padding(24.dp).widthIn(max = 520.dp).clip(shape).background(panel).then(if (skin.vivid) Modifier.background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0f)), panel))) else Modifier).border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(title.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
@@ -1110,7 +1220,7 @@ private fun CartPanel(ui: UiState, accent: Color) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(18.dp).widthIn(max = 760.dp).fillMaxWidth().clip(shape)
-                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel)))
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel)))
                 .border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(20.dp),
         ) {
             BasicText(
@@ -1265,7 +1375,7 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(18.dp).widthIn(max = 560.dp).fillMaxWidth().clip(shape)
-                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel)))
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel)))
                 .border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(20.dp),
         ) {
             BasicText(system.def.name.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1306,7 +1416,7 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
 @Composable
 private fun PickerPanel(picker: Picker, accent: Color) {
     val panel = Panel
-    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel))))
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp).padding(top = 26.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText(picker.title.uppercase(), modifier = Modifier.weight(1f), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -76,8 +76,8 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 /** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
     // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
-    Section.Look -> listOf(group(null, 23), group(S.GROUP_EFFECTS, 30, 21, 7, 59))
-    Section.Systems -> listOf(group(null, 48, 49, 57, 58, 2, 24), group(S.GROUP_CREATE, 27, 28))
+    Section.Look -> listOf(group(null, 23, 61, 62), group(S.GROUP_EFFECTS, 30, 21, 7, 59))
+    Section.Systems -> listOf(group(null, 48, 49, 57, 58, 2, 24, 64), group(S.GROUP_CREATE, 27, 28))
     Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33))
     Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4), group(S.GROUP_PLAY, 54, 55))
     Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
@@ -95,6 +95,8 @@ fun systemGroups(def: SystemDef): List<SettingsGroup> = listOf(
     group(S.GROUP_OPEN, 8, 29, 60, 14.takeIf { Dual.available }),
     group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
+    // Ocultar: solo los sistemas encontrados; las colecciones se borran desde su cuadro.
+    group(null, 63.takeIf { !def.own }),
 ).filter { it.lines.isNotEmpty() }
 
 /** Lo que hay ahora mismo en el panel de ajustes. Sin ningún sistema [def] es null y solo quedan los generales. */
@@ -127,6 +129,10 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         5 -> pick(S.LANGUAGE, S.HELP_LANGUAGE, listOf(S.AUTOMATIC.s) + Lang.entries.map { it.label }, I18n.choice?.let { it.ordinal + 1 } ?: 0)
         6 -> pick(S.GAME_ORDER, S.HELP_ORDER, Sort.entries.map { it.label }, ui.sort.ordinal)
         7 -> flip(S.BUTTON_LEGEND, S.HELP_LEGEND, ui.legend)
+        61 -> flip(S.CLOCK, S.HELP_CLOCK, ui.clock)
+        62 -> flip(S.BATTERY, S.HELP_BATTERY, ui.battery)
+        63 -> if (def == null) none else act(S.HIDE_SYSTEM, S.HELP_HIDE_SYSTEM, S.HIDE_GO.s)
+        64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else S.HIDDEN_COUNT.s(n)) }
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)
         8 -> if (def == null) none else pick(
             S.EMULATOR, S.HELP_EMULATOR,
@@ -192,7 +198,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
     val groups = settingsGroups(ui, system?.def)
     val current = settingOf(context, ui, system, ui.settingsRow)
     val rail = ui.settingsGeneral && ui.settingsRail
-    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel))))
     BoxWithConstraints(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 22.dp)) {
         val side = (maxWidth * 0.27f).coerceIn(150.dp, 220.dp)
         val gap = if (maxWidth > 700.dp) 24.dp else 14.dp
@@ -281,6 +287,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     56 -> Icon(G.View, BLUE); 3, 31 -> Icon(G.Image, PINK); 6 -> Icon(G.Sort, ORANGE)
     15 -> Icon(G.Play, RED); 51 -> Icon(G.Sound, GREEN); 33 -> Icon(G.Note, PURPLE); 54 -> Icon(G.Bookmark, BLUE); 55 -> Icon(G.Bolt, YELLOW)
     13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)
+    61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
     else -> Icon(G.Sliders, GREY)
@@ -514,7 +521,7 @@ private fun Choices(setting: Setting, at: Int, accent: Color) {
     val shape = RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(lerp(panel, accent, 0.10f))
+            Modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(lerp(panel, accent, wash(0.10f)))
                 .border(1.dp, Paper.copy(alpha = 0.12f), shape).padding(14.dp),
         ) {
             BasicText(setting.name.uppercase(), modifier = Modifier.padding(start = 12.dp, bottom = 10.dp, top = 2.dp), style = text(12, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1)

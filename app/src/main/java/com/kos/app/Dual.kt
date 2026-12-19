@@ -493,7 +493,7 @@ internal const val SETTLE_MILLIS = 140L
 @Composable
 fun Stage(ui: UiState) {
     val system = ui.current
-    val accent = ui.face?.color?.let { Color(it) } ?: Muted
+    val accent = ui.face?.let { colorOf(it) } ?: Muted
     BoxWithConstraints(Modifier.fillMaxSize().then(backdrop(ui.face))) {
         if (system == null || ui.intro) return@BoxWithConstraints
         val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
