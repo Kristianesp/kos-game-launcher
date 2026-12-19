@@ -96,7 +96,7 @@ fun systemGroups(def: SystemDef): List<SettingsGroup> = listOf(
     group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
     // Ocultar: solo los sistemas encontrados; las colecciones se borran desde su cuadro.
-    group(null, 63.takeIf { !def.own }),
+    group(null, 68.takeIf { def.id in MODELS }, 63.takeIf { !def.own }),
 ).filter { it.lines.isNotEmpty() }
 
 /** Lo que hay ahora mismo en el panel de ajustes. Sin ningún sistema [def] es null y solo quedan los generales. */
@@ -137,6 +137,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         66 -> Setting(S.ACCENT.s, S.HELP_ACCENT.s, AccentPick.entries.map { it.label }, accentPick.ordinal, swatches = AccentPick.entries.map { if (it.color == 0L) emptyList() else listOf(it.color) })
         61 -> flip(S.CLOCK, S.HELP_CLOCK, ui.clock)
         62 -> flip(S.BATTERY, S.HELP_BATTERY, ui.battery)
+        68 -> MODELS[def?.id]?.let { all -> pick(S.MODEL, S.HELP_MODEL, all.map { it.label }, (modelPick[def?.id] ?: 0).coerceIn(all.indices)) } ?: none
         63 -> if (def == null) none else act(S.HIDE_SYSTEM, S.HELP_HIDE_SYSTEM, S.HIDE_GO.s)
         64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else S.HIDDEN_COUNT.s(n)) }
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)

@@ -27,10 +27,39 @@ enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, v
         listOf("$RECALBOX/%s/data/console.svg", "$RECALBOX/%s/data/eu/console.svg", "$RECALBOX/%s/data/us/console.svg", "$RECALBOX_V9/%s/data/console.svg", "$BATOCERA/%s.png"),
     ),
     // Baldosa de color con el logo en blanco encima: usa la imagen del logo (ver [artKey]).
-    Tile(S.CARD_TILE, null, false, emptyList());
+    Tile(S.CARD_TILE, null, false, emptyList()),
+    // Mando o consola en foto realista: imágenes propias de K'Os, del mismo aspecto para todos los sistemas.
+    Real(S.CARD_REAL, "real", true, listOf("$KOS/%s.webp"));
 
     val label: String get() = text.s
 }
+
+/** Arte realista de K'Os: se guarda en su repositorio y se baja como el de los temas. */
+private const val KOS = "https://raw.githubusercontent.com/Kristianesp/kos-game-launcher/main/art/real"
+
+/** Un modelo del sistema en el arte realista: [slug] es el sufijo de su imagen, vacío en el de serie. */
+class Model(val slug: String, private val text: S?, private val fixed: String = "") {
+    val label: String get() = text?.s ?: fixed
+}
+
+/** Sistemas con varios modelos entre los que elegir (ajustes del sistema). El primero es el de serie. */
+val MODELS: Map<String, List<Model>> = mapOf(
+    "gbc" to listOf(
+        Model("", S.MODEL_TEAL), Model("lima", S.MODEL_LIME), Model("fucsia", S.MODEL_FUCHSIA), Model("rojo", S.MODEL_RED),
+        Model("morado", S.MODEL_PURPLE), Model("amarillo", S.MODEL_YELLOW), Model("transparente", S.MODEL_CLEAR),
+    ),
+    "nds" to listOf(Model("", null, "DSi XL"), Model("blanca", null, "DS Lite")),
+    "n3ds" to listOf(Model("", null, "3DS"), Model("snes", null, "New 3DS XL")),
+)
+
+/** Modelo elegido de cada sistema, por su posición en [MODELS]; lo carga y lo guarda MainActivity. */
+val modelPick = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+
+/** Nombre de la imagen realista del sistema: su id y, si no es el modelo de serie, el del modelo. */
+fun realName(id: String, pick: Int): String =
+    MODELS[id]?.getOrNull(pick)?.slug?.takeIf { it.isNotEmpty() }?.let { "$id-$it" } ?: id
+
+private fun baseName(def: SystemDef, style: CardStyle) = if (style == CardStyle.Real) realName(def.id, modelPick[def.id] ?: 0) else def.id
 
 /** Portátiles: no tienen mando aparte, así que su «mando» es la propia consola. */
 private val HANDHELDS = setOf("gb", "gbc", "gba", "nds", "n3ds", "switch", "gamegear", "psp", "ngpc", "pico8")
@@ -65,7 +94,7 @@ fun artFile(context: Context, def: SystemDef, style: CardStyle): File? =
     style.art?.let { art ->
         // Los dibujos propios no se mezclan con lo que hubiera bajado una versión anterior.
         if (drawn(def, style) != null) return File(context.getExternalFilesDir("logos"), "${def.id}-$art-$DRAWN.svg").takeIf { it.exists() }
-        listOf("svg", "png").map { File(context.getExternalFilesDir("logos"), "${def.id}-$art.$it") }.firstOrNull { it.exists() }
+        listOf("svg", "png", "webp").map { File(context.getExternalFilesDir("logos"), "${baseName(def, style)}-$art.$it") }.firstOrNull { it.exists() }
     }
 
 /** Arte del sistema para [style]: el ya descargado o, si falta, recién bajado. null si no lo hay. */
@@ -80,9 +109,10 @@ suspend fun downloadArt(context: Context, def: SystemDef, style: CardStyle): Fil
         }
         style.sourcesFor(def).firstNotNullOfOrNull { source ->
             runCatching {
-                val name = FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
+                val base = baseName(def, style)
+                val name = if (style == CardStyle.Real) base else FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
                 // Con la extensión real, para que cada imagen se abra con su decodificador.
-                File(folder, "${def.id}-$art.${source.substringAfterLast('.')}").takeIf { fetch(source.format(name), it) }
+                File(folder, "$base-$art.${source.substringAfterLast('.')}").takeIf { fetch(source.format(name), it) }
             }.getOrNull()
         }
     }
@@ -255,8 +285,8 @@ private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
     return out.toByteArray()
 }
 
-/** SVG o PNG: lo único que se acepta como arte de sistema. */
+/** SVG, PNG o WebP: lo único que se acepta como arte de sistema. */
 private fun isImage(bytes: ByteArray): Boolean {
     val head = String(bytes, 0, minOf(bytes.size, 2048), Charsets.ISO_8859_1)
-    return head.contains("<svg") || head.startsWith("\u0089PNG")
+    return head.contains("<svg") || head.startsWith("\u0089PNG") || (head.startsWith("RIFF") && head.regionMatches(8, "WEBP", 0, 4))
 }

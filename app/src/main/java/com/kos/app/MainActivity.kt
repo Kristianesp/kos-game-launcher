@@ -404,6 +404,7 @@ class MainActivity : ComponentActivity() {
         Shelves.load(prefs)
         for (def in SYSTEMS) prefs.getString("label_${def.id}", null)?.let { Labels.chosen[def.id] = it }
         lifecycleScope.launch(Dispatchers.IO) { for (def in SYSTEMS) if (def.id in Labels.chosen) loadLabels(applicationContext, def) }
+        for (id in MODELS.keys) modelPick[id] = prefs.getInt("model_$id", 0)
         for (def in SYSTEMS) if (prefs.contains("crop_${def.id}")) MediaCrop[def.id] = prefs.getBoolean("crop_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("upright_${def.id}")) MediaUpright[def.id] = prefs.getBoolean("upright_${def.id}", false)
         for (def in SYSTEMS) if (prefs.contains("game_screen_${def.id}")) Dual.gameScreen[def.id] = prefs.getInt("game_screen_${def.id}", 0)
@@ -1861,6 +1862,14 @@ class MainActivity : ComponentActivity() {
             62 -> {
                 ui.battery = !ui.battery
                 prefs.edit().putBoolean("show_battery", ui.battery).apply()
+            }
+            68 -> MODELS[def?.id]?.let { all ->
+                val id = def!!.id
+                modelPick[id] = ((modelPick[id] ?: 0) + delta + all.size) % all.size
+                prefs.edit().putInt("model_$id", modelPick[id] ?: 0).apply()
+                // La imagen es otra: se suelta la de antes y se pide la del modelo elegido.
+                ui.arts.remove(artKey(CardStyle.Real, def))
+                fetchArt()
             }
             63 -> if (def != null && delta > 0) {
                 // Se cierra el panel: el sistema ya no está en la lista y el aviso dice dónde volver a verlo.

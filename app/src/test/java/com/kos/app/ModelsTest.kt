@@ -1,0 +1,24 @@
+package com.kos.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ModelsTest {
+    @Test
+    fun `the stock model keeps the bare system id`() {
+        assertEquals("gbc", realName("gbc", 0))
+        assertEquals("snes", realName("snes", 0))
+        // Un sistema sin modelos, o una posición que ya no existe, no inventa nombre.
+        assertEquals("snes", realName("snes", 3))
+        assertEquals("nds", realName("nds", 9))
+    }
+
+    @Test
+    fun `other models add their slug and every one has an image name`() {
+        assertEquals("gbc-lima", realName("gbc", 1))
+        assertEquals("nds-blanca", realName("nds", 1))
+        assertEquals("n3ds-snes", realName("n3ds", 1))
+        val names = MODELS.flatMap { (id, all) -> all.indices.map { realName(id, it) } }
+        assertEquals(names.size, names.distinct().size)
+    }
+}
