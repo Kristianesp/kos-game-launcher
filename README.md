@@ -42,6 +42,10 @@ you install it and open it like any other app.
 
 ![Arcade bartops](docs/soporte-arcade-2.png)
 
+| Neo Geo | CPS-1 |
+| --- | --- |
+| ![Neo Geo cartridges, the same with a real photo or drawn](docs/soporte-neogeo.png) | ![CPS-1 board cases with the game cover](docs/soporte-cps1.png) |
+
 ![On launch the cartridge spins round, showing its back, and drops into the slot](docs/abrir-juego.png)
 
 | System options (Y) | General settings (START) |
@@ -58,7 +62,7 @@ you install it and open it like any other app.
 
 ### Two handhelds, two setups
 
-Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top and the showcase below) and on a **Retroid Pocket Classic** (one screen).
+K'Os is tested on every release on an **AYN Thor** (two screens: the list on top and the showcase below), a **Retroid Pocket Classic** (one nearly square screen) and an **AYN Pocket Micro** (one small 3:2 screen); see [It adapts to your handheld](#it-adapts-to-your-handheld) below for how it fits each one.
 
 **AYN Thor**
 
@@ -82,6 +86,35 @@ Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
+## It adapts to your handheld
+
+K'Os is not built for one particular device: the whole interface is drawn to scale, so it fills a square screen, a 3:2,
+a 4:3, a 16:9 or both screens of a dual-screen handheld the same way, with no bars and no tiny text. And whatever depends
+on taste or screen size can be adjusted from the controller:
+
+- **Any resolution and aspect ratio.** Tested on every release on an **AYN Thor** (two 1080p screens), a **Retroid Pocket Classic** (1240 × 1080, nearly square) and an **AYN Pocket Micro** (960 × 640, 3:2), and meant for any Android 8+ handheld with a controller.
+- **System size** (small, medium or large) in the carousel, or a **grid** of two, three or four rows to see them all at once.
+- **System logo position** (higher, default or lower): higher leaves room for big cards on short screens; lower brings it next to them.
+- **Game size** (cartridges, discs and covers) in every view, and separately for the list and the showcase on dual-screen handhelds.
+- **Three themes**: dark, light and OLED (pure black, which costs nothing on OLED panels), and in-game bezels in colour or black.
+- **Four system card styles** (text, logo, controller or console), with or without the background box.
+- **Four game views** and **ten kinds of picture** (cover, 3D box, cartridge or disc, mix image, screenshot, title, marquee…), switched on the fly with **Y** and **L2 / R2**.
+- **For modest handhelds**: glow and animations, the floor reflection, videos and the button legend can each be turned off; at rest K'Os uses nothing.
+- **One or two screens**: with two, one carries the list and the other the showcase, **R3** swaps them and each system opens its games on the one you choose.
+- **Six languages** and full controller navigation: you never need to touch the screen.
+
+| Systems in small, medium and large |
+| --- |
+| ![The system carousel in its three sizes](docs/tamanos-sistemas.png) |
+
+| System logo higher and lower |
+| --- |
+| ![The system logo higher and lower above the cards](docs/altura-logo.png) |
+
+| AYN Pocket Micro (960 × 640) |
+| --- |
+| ![Systems and games on the AYN Pocket Micro, with console cards](docs/pocket-micro.png) |
+
 ## Features
 
 - **Automatic library.** Reads the `Roms/<system>` folders on the SD card and internal storage,
@@ -94,6 +127,10 @@ The screenshots show the app with a personal collection; box art and console ima
   the images you already have (ES-DE, `.media` folders) and downloads the missing ones.
 
   ![Downloaded 3D boxes in the game list](docs/cajas-3d-reales.png)
+
+  In the list, **L2 / R2** step from one picture to the next without opening the settings, and a notice says which one is on.
+
+  ![Mix image, screenshot, title screen and marquee in the game list](docs/imagenes-juego.png)
 - **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
   NES, SNES, Nintendo 64, DS, 3DS, Switch, Switch 2, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
@@ -110,7 +147,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Systems › Card background**) and show just the drawing. The logo of the selected system sits above the cards, and its game count on the top line, between the time and the battery.
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
-- **Systems menu as a carousel or a grid** (**Settings › Systems › Layout**). The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED and white in the light one. **Size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four). **Settings › Games › Size** does the same with the cartridges, discs and covers of the games list, in every view (small, medium or large).
+- **Systems menu as a carousel or a grid** (**Settings › Systems › Layout**). **Logo position** moves the system logo up or down above the cards. The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED and white in the light one. **Size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four). **Settings › Games › Size** does the same with the cartridges, discs and covers of the games list, in every view (small, medium or large).
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: any of the pictures above; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
@@ -248,6 +285,7 @@ probably missing.
 | **X** | Rescan games | Show the video or cover full screen (held: search this game's media) |
 | **Y** | Emulator, filter and framing for that system | Change view |
 | **L1 / R1** | Jump 3 | Previous / next letter (in A–Z; otherwise jump 10) |
+| **L2 / R2** | — | Previous / next picture (cover, 3D box, mix, screenshot…) |
 | **SELECT** | Recent games | Favourite |
 | **START** | General settings | General settings |
 | **R3** | Swap the two screens | Swap the two screens |

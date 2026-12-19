@@ -42,6 +42,10 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 ![Bartops de recreativa](docs/soporte-arcade-2.png)
 
+| Neo Geo | CPS-1 |
+| --- | --- |
+| ![Cartuchos de Neo Geo, iguales con foto real o dibujados](docs/soporte-neogeo.png) | ![Cajas de placa de CPS-1 con la carátula del juego](docs/soporte-cps1.png) |
+
 ![Al abrir un juego, el cartucho da una vuelta enseñando el dorso y cae en la ranura](docs/abrir-juego.png)
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
@@ -58,7 +62,7 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 ### Dos consolas, dos configuraciones
 
-K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arriba y el escaparate abajo) y en una **Retroid Pocket Classic** (una pantalla).
+K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arriba y el escaparate abajo), una **Retroid Pocket Classic** (una pantalla casi cuadrada) y una **AYN Pocket Micro** (una pantalla 3:2 pequeña); más abajo, en [Se adapta a tu consola](#se-adapta-a-tu-consola), cómo se ajusta a cada una.
 
 **AYN Thor**
 
@@ -82,6 +86,35 @@ K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arr
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
+## Se adapta a tu consola
+
+K'Os no está hecho para una consola concreta: toda la interfaz se dibuja a escala, así que llena igual una pantalla
+cuadrada, una 3:2, una 4:3, una 16:9 o las dos de una consola de doble pantalla, sin bandas ni textos diminutos. Y lo que
+depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
+
+- **Cualquier resolución y proporción.** Probado en cada versión en una **AYN Thor** (dos pantallas de 1080p), una **Retroid Pocket Classic** (1240 × 1080, casi cuadrada) y una **AYN Pocket Micro** (960 × 640, 3:2), y pensado para cualquier consola Android 8 o superior con mando.
+- **Tamaño de los sistemas** (pequeño, intermedio o grande) en carrusel, o **cuadrícula** de dos, tres o cuatro filas para verlos todos a la vez.
+- **Altura del logo del sistema** (arriba, por defecto o abajo): arriba deja sitio a tarjetas grandes en pantallas bajas; abajo lo pega a ellas.
+- **Tamaño de los juegos** (cartuchos, discos y carátulas) en todas las vistas, y por separado el de la lista y el del escaparate en consolas de dos pantallas.
+- **Tres temas**: oscuro, claro y OLED (negro puro, que en pantallas OLED no gasta en el fondo), y marcos del juego con color o en negro.
+- **Cuatro estilos de tarjeta** de sistema (texto, logo, mando o consola), con o sin recuadro de fondo.
+- **Cuatro vistas** de juegos y **diez clases de imagen** (carátula, caja 3D, cartucho o disco, imagen mixta, captura, título, marquesina…), que se cambian al vuelo con **Y** y **L2 / R2**.
+- **Para consolas modestas**: el brillo y las animaciones, el reflejo del suelo, los vídeos y la leyenda de botones se apagan uno a uno; en reposo K'Os no gasta nada.
+- **Una o dos pantallas**: con dos, una lleva la lista y la otra el escaparate, se intercambian con **R3** y cada sistema abre sus juegos en la que elijas.
+- **Seis idiomas** y manejo completo con mando: no hace falta tocar la pantalla para nada.
+
+| Sistemas en pequeño, intermedio y grande |
+| --- |
+| ![El carrusel de sistemas en sus tres tamaños](docs/tamanos-sistemas.png) |
+
+| Logo del sistema arriba y abajo |
+| --- |
+| ![El logo del sistema más arriba y más abajo sobre las tarjetas](docs/altura-logo.png) |
+
+| AYN Pocket Micro (960 × 640) |
+| --- |
+| ![Sistemas y juegos en la AYN Pocket Micro, con tarjetas de consola](docs/pocket-micro.png) |
+
 ## Qué hace
 
 - **Biblioteca automática.** Lee las carpetas `Roms/<sistema>` de la tarjeta SD y de la memoria
@@ -91,8 +124,12 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **La imagen que quieras para cada juego** (**Ajustes › Juegos › Imagen**): carátula, la caja 3D descargada (con su lomo de verdad), un carrusel en perspectiva con cajas que K'Os hace a partir de la carátula, cartucho o disco, imagen mixta, captura, pantalla de título, marquesina, fan art o contraportada. Solo salen las clases que tengas, valen en fila, columna y cubo, y el juego al que le falte esa imagen enseña su carátula. Usa las que ya tengas (ES-DE, carpetas `.media`) y descarga las que falten.
 
   ![Cajas 3D descargadas en la lista de juegos](docs/cajas-3d-reales.png)
+
+  En la lista, **L2 / R2** pasan de una imagen a otra sin entrar en los ajustes, y un aviso dice cuál queda.
+
+  ![Imagen mixta, captura, pantalla de título y marquesina en la lista de juegos](docs/imagenes-juego.png)
 - **Vista de cartucho o disco**: cada juego en su soporte físico, con la carátula como etiqueta. Cada sistema tiene su forma, dibujada por código a partir del original: cartuchos de Game Boy, Game Boy Advance, NES, SNES, Nintendo 64, DS, 3DS, Switch, Switch 2, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo y Neo Geo Pocket, CD, minidiscos de GameCube y UMD, las cajas de placa B de CPS-1 y CPS-2, los cartuchos de CPS-3, Naomi y Atomiswave y una bartop para Arcade, con la imagen de marquesina de ES-DE (o el título del juego) en la marquesina y su imagen en la pantalla. Los cartuchos apaisados (Mega Drive, 32X, CPS-3, Naomi) se muestran de pie para que quepa la carátula entera, y los de Master System llevan el nombre del juego en su franja roja. Todos los juegos de un sistema tienen el mismo tamaño y forma, y los cartuchos alargados se dibujan algo más grandes para que todos los sistemas se vean de un tamaño parecido. Si tu colección trae una imagen real del soporte (`physicalmedia` de ES-DE), se muestra esa, con el grosor y el dorso del dibujado; los de Super Nintendo y Mega Drive están calcados de esas fotos, para que no se note qué juegos la tienen y cuáles no. Es la cuarta vista de **Y**, o la de siempre en todas las vistas desde **Ajustes › Juegos › Imagen**. Cada sistema de cartucho tiene además su opción (**Y** en la lista de sistemas) para llenar la etiqueta con la carátula, recortándola, o mostrarla entera, y los cartuchos apaisados se pueden poner de pie o tumbados como el original.
-- **Menú de sistemas en carrusel o en cuadrícula** (**Ajustes › Sistemas › Disposición**). La cuadrícula pone todos los sistemas en baldosas, como el menú de inicio de una consola, y se recorre con la cruceta (**L1 / R1** saltan tres columnas). Las baldosas siguen el tema: antracita teñida del color de cada sistema en el oscuro, casi negras en OLED y blancas en el claro. **Tamaño** encoge las tarjetas del carrusel o pone más filas en la cuadrícula (dos, tres o cuatro). **Ajustes › Juegos › Tamaño** hace lo mismo con los cartuchos, discos y carátulas de la lista de juegos, en todas las vistas (pequeño, intermedio o grande).
+- **Menú de sistemas en carrusel o en cuadrícula** (**Ajustes › Sistemas › Disposición**). **Altura del logo** sube o baja el logo del sistema sobre las tarjetas. La cuadrícula pone todos los sistemas en baldosas, como el menú de inicio de una consola, y se recorre con la cruceta (**L1 / R1** saltan tres columnas). Las baldosas siguen el tema: antracita teñida del color de cada sistema en el oscuro, casi negras en OLED y blancas en el claro. **Tamaño** encoge las tarjetas del carrusel o pone más filas en la cuadrícula (dos, tres o cuatro). **Ajustes › Juegos › Tamaño** hace lo mismo con los cartuchos, discos y carátulas de la lista de juegos, en todas las vistas (pequeño, intermedio o grande).
 - **Dos pantallas** (AYN Thor y similares). Una pantalla lleva la lista y la otra, el escaparate: la consola del sistema o el cartucho o disco del juego elegido, en grande. **R3** las intercambia. **Ajustes › Dos pantallas › Imagen** elige qué enseña el escaparate, aparte de la lista: cualquiera de las imágenes de arriba; su tamaño se elige debajo, en **Tamaño** (pequeño, intermedio o grande, que llena la pantalla), y **Tamaño de la lista** encoge los juegos cuando la lista va en la otra pantalla. Cada sistema abre sus juegos en la pantalla que elijas (**Y** › *Pantalla del juego*; por defecto, la principal): la leyenda lo indica con ▲ o ▼, y **A** mantenida lo abre en la otra. Mientras se juega, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un botón o un toque la despiertan. Se puede desactivar o invertir en **Ajustes › Dos pantallas › Segunda pantalla**.
 - **Vídeos de los juegos.** Si tu colección tiene vídeos (`videos` de ES-DE), el del juego elegido se reproduce en el sitio de su carátula tras la espera que elijas en **Ajustes › Juegos** (al momento, 1, 2, 3, 5 o 10 segundos), o nunca; **Sonido de los vídeos** los silencia (a pantalla completa suenan siempre, y con la música de K'Os puesta, nunca). **X** lo pone a pantalla completa; con dos pantallas, los vídeos de Nintendo DS se reparten: la pantalla de arriba, arriba, y la de abajo, abajo. También en las fotos reales de los cartuchos el vídeo va en el sitio de la etiqueta, y crece o mengua con el cartucho.
 - **Animación al abrir un juego.** Todo lo demás se apaga, el cartucho da una vuelta en 3D y cae en la ranura que asoma abajo, con un tope al llegar a los contactos y un chasquido al encajar (y otro al sacarlo al volver; se apagan en **Ajustes › Juegos › Sonido del cartucho**); el disco, en vez de la vuelta, coge velocidad. La pantalla se cierra en círculo, tapando el arranque del emulador, y se abre igual al volver; con las carátulas o las cajas, sin cartucho que enseñar, el círculo se cierra solo, para que no se vea el salto.
@@ -238,6 +275,7 @@ recuerda qué núcleo falta seguramente.
 | **X** | Volver a buscar juegos | Ver el vídeo o la carátula a pantalla completa (mantenida: buscar los recursos de ese juego) |
 | **Y** | Emulador, filtro y encuadre de ese sistema | Cambiar de vista |
 | **L1 / R1** | Saltar 3 | Letra anterior / siguiente (en A–Z; si no, saltar 10) |
+| **L2 / R2** | — | Imagen anterior / siguiente (carátula, caja 3D, mixta, captura…) |
 | **SELECT** | Juegos recientes | Favorito |
 | **START** | Ajustes generales | Ajustes generales |
 | **R3** | Intercambiar las dos pantallas | Intercambiar las dos pantallas |

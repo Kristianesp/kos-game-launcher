@@ -77,7 +77,7 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
     // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
     Section.Look -> listOf(group(null, 23), group(S.GROUP_EFFECTS, 30, 21, 7))
-    Section.Systems -> listOf(group(null, 48, 49, 2, 24), group(S.GROUP_CREATE, 27, 28))
+    Section.Systems -> listOf(group(null, 48, 49, 57, 2, 24), group(S.GROUP_CREATE, 27, 28))
     Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33))
     Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4), group(S.GROUP_PLAY, 54, 55))
     Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
@@ -168,6 +168,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         50 -> size(S.SIZE, S.HELP_GAMES_SIZE, Dual.gamesSize)
         54 -> flip(S.KEEP_GAME, S.HELP_KEEP_GAME, ui.keepGame)
         55 -> flip(S.QUICK_KEYS, S.HELP_QUICK_KEYS, ui.quickKeys)
+        57 -> pick(S.LOGO_HEIGHT, S.HELP_LOGO_HEIGHT, listOf(S.POS_UP.s, S.IMAGE_DEFAULT.s, S.POS_DOWN.s), ui.logoHeight)
         56 -> viewChoices(ui.covers).let { all -> pick(S.GAMES_VIEW, S.HELP_GAMES_VIEW, all.map { it.label.s }, all.indexOf(ui.view)) }
         else -> MediaKind.entries[id - 37].let { kind ->
             flip(kind.label, if (kind == MediaKind.Video) S.HELP_SCRAPE_VIDEO else S.HELP_SCRAPE_KIND, kind in ScrapeSettings.kinds)
@@ -275,7 +276,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     56 -> Icon(G.View, BLUE); 3, 31 -> Icon(G.Image, PINK); 6 -> Icon(G.Sort, ORANGE)
     15 -> Icon(G.Play, RED); 51 -> Icon(G.Sound, GREEN); 33 -> Icon(G.Note, PURPLE); 54 -> Icon(G.Bookmark, BLUE); 55 -> Icon(G.Bolt, YELLOW)
     13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)
-    9 -> Icon(G.Update, GREEN); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
+    9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
     else -> Icon(G.Sliders, GREY)
 }

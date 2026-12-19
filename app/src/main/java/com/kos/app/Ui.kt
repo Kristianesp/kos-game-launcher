@@ -720,7 +720,9 @@ private fun SystemsScreen(ui: UiState) {
         val loose = ui.cards.dark && !ui.cardBack
         // El carrusel encoge las tarjetas hacia su centro: el nombre se acerca lo mismo.
         val closer = if (ui.systemsLayout == SystemsLayout.Carousel) 160.dp * (1f - SYSTEM_SCALES[ui.systemsSize.coerceIn(0, 2)]) else 0.dp
-        Box(Modifier.height(56.dp).offset(y = (if (loose) 9.dp else 3.dp) + closer), contentAlignment = Alignment.Center) {
+        // A elegir: más arriba deja sitio a tarjetas grandes en pantallas bajas; más abajo lo pega a ellas.
+        val lift = when (ui.logoHeight) { 0 -> (-30).dp; 2 -> 14.dp; else -> 0.dp }
+        Box(Modifier.height(56.dp).offset(y = (if (loose) 9.dp else 3.dp) + closer + lift), contentAlignment = Alignment.Center) {
             if (logo != null) SystemLogo(logo, system.def.name)
             else BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
         }

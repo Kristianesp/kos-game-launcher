@@ -113,6 +113,8 @@ class UiState {
     var cards by mutableStateOf(CardStyle.Logo)
     var systemsLayout by mutableStateOf(SystemsLayout.Carousel)
     var systemsSize by mutableStateOf(2)
+    /** Altura del logo del sistema sobre las tarjetas: 0 más arriba, 1 por defecto, 2 más abajo. */
+    var logoHeight by mutableStateOf(1)
     /** El recuadro tras el dibujo en las tarjetas de mandos y consolas. */
     var cardBack by mutableStateOf(true)
     var covers by mutableStateOf(Covers.Flat)
@@ -320,6 +322,7 @@ class MainActivity : ComponentActivity() {
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", CardStyle.Logo.ordinal)) { CardStyle.Logo }
         ui.systemsLayout = SystemsLayout.entries.getOrElse(prefs.getInt("systems_layout", 0)) { SystemsLayout.Carousel }
         ui.systemsSize = prefs.getInt("systems_size", 2).coerceIn(0, 2)
+        ui.logoHeight = prefs.getInt("logo_height", 1).coerceIn(0, 2)
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
@@ -608,6 +611,15 @@ class MainActivity : ComponentActivity() {
         Pictures.images.putAll(read)
     }
 
+    /** Pasa a la imagen siguiente o anterior de las que hay para los juegos. */
+    private fun turnImage(delta: Int) {
+        ui.covers = step(Covers.choices(ui.covers), ui.covers, delta)
+        // La vista de cartucho (Y) taparía lo elegido aquí: al cambiarlo se vuelve a la fila, que lo enseña.
+        if (ui.view == ViewMode.Media) ui.view = ViewMode.Row
+        prefs.edit().putInt("covers", ui.covers.ordinal).putInt("view", ui.view.ordinal).apply()
+        lifecycleScope.launch { loadPictures(ui.library) }
+    }
+
     private fun rescan() {
         ui.loading = true
         lifecycleScope.launch {
@@ -891,6 +903,11 @@ class MainActivity : ComponentActivity() {
                 next -> moveGame(system, 1)
                 KeyEvent.KEYCODE_BUTTON_L1 -> jumpGame(system, -1)
                 KeyEvent.KEYCODE_BUTTON_R1 -> jumpGame(system, 1)
+                // Los gatillos pasan de imagen: carátula, caja 3D, mixta, captura… y dicen cuál queda.
+                KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2 -> if (repeat == 0) {
+                    turnImage(if (code == KeyEvent.KEYCODE_BUTTON_L2) -1 else 1)
+                    ui.message = ui.covers.label.s
+                }
                 in CONFIRM -> when {
                     !Dual.available -> if (repeat == 0) play(system, ui.games(system)[ui.indexOf(system)], other = false)
                     repeat == 0 -> armed = true
@@ -1500,11 +1517,11 @@ class MainActivity : ComponentActivity() {
                 fetchArt()
             }
             3 -> {
-                ui.covers = step(Covers.choices(ui.covers), ui.covers, delta)
-                // La vista de cartucho (Y) taparía lo elegido aquí: al cambiarlo se vuelve a la fila, que lo enseña.
-                if (ui.view == ViewMode.Media) ui.view = ViewMode.Row
-                prefs.edit().putInt("covers", ui.covers.ordinal).putInt("view", ui.view.ordinal).apply()
-                lifecycleScope.launch { loadPictures(ui.library) }
+                turnImage(delta)
+            }
+            57 -> {
+                ui.logoHeight = (ui.logoHeight + delta + 3) % 3
+                prefs.edit().putInt("logo_height", ui.logoHeight).apply()
             }
             56 -> {
                 ui.view = step(viewChoices(ui.covers), ui.view, delta)
@@ -1884,7 +1901,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
-            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BACK,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BACK,
             KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBR,
         )
     }
