@@ -461,6 +461,16 @@ enum class S(private vararg val t: String) {
     LOGO_HEIGHT("Logo position", "Altura del logo", "Position du logo", "Logo-Position", "Posizione del logo", "Posição do logótipo"),
     POS_UP("Higher", "Arriba", "Plus haut", "Höher", "Più in alto", "Mais acima"),
     POS_DOWN("Lower", "Abajo", "Plus bas", "Tiefer", "Più in basso", "Mais abaixo"),
+    COUNT_PLACE("Game count", "Número de juegos", "Nombre de jeux", "Spieleanzahl", "Numero di giochi", "Número de jogos"),
+    POS_CARD("On the card", "En la tarjeta", "Sur la carte", "Auf der Karte", "Sulla scheda", "No cartão"),
+    HELP_COUNT_PLACE(
+        "Where the number of games goes: at the top, under the cards or on each card's colour strip. Cards without a strip show it below.",
+        "Dónde va el número de juegos: arriba, bajo las tarjetas o en la franja de color de cada tarjeta. Las tarjetas sin franja lo muestran abajo.",
+        "Où va le nombre de jeux : en haut, sous les cartes ou sur la bande de couleur de chaque carte. Les cartes sans bande l'affichent en bas.",
+        "Wo die Spieleanzahl steht: oben, unter den Karten oder im Farbstreifen jeder Karte. Karten ohne Streifen zeigen sie unten.",
+        "Dove va il numero di giochi: in alto, sotto le schede o nella fascia colorata di ogni scheda. Le schede senza fascia lo mostrano in basso.",
+        "Onde fica o número de jogos: em cima, por baixo dos cartões ou na faixa de cor de cada cartão. Os cartões sem faixa mostram-no em baixo.",
+    ),
     HELP_LOGO_HEIGHT(
         "Where the system logo sits above the cards: higher leaves room for big cards on short screens.",
         "Dónde va el logo del sistema sobre las tarjetas: más arriba deja sitio a tarjetas grandes en pantallas bajas.",

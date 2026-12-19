@@ -709,8 +709,11 @@ private fun SystemsScreen(ui: UiState) {
         // Franja de la barra de estado (hora a un lado, batería al otro): en medio, la cuenta de juegos,
         // como texto discreto y espaciado, igual que la cabecera de la lista de juegos.
         val count = countOf(ui, system)
+        // La cuenta puede ir en la franja de color de cada tarjeta; sin franja (cuadrícula, dibujo suelto) va abajo.
+        val inCard = ui.countPlace == 2 && ui.systemsLayout == SystemsLayout.Carousel && !(ui.cards.dark && !ui.cardBack)
+        val below = ui.countPlace != 0 && !inCard
         Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
-            BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
+            if (ui.countPlace == 0) BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
         }
         Spacer(Modifier.height(18.dp))
         // El nombre arriba, pegado a las tarjetas. Es el logo del sistema cuando lo hay y la tarjeta
@@ -739,10 +742,12 @@ private fun SystemsScreen(ui: UiState) {
         ) { index ->
             // Más pequeños: la misma tarjeta a escala, sin rehacer su dibujo.
             Box(Modifier.graphicsLayer { scaleX = k; scaleY = k }) {
-                SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack, index == ui.systemIndex)
+                SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack, index == ui.systemIndex, if (inCard) countOf(ui, ui.systems[index]) else null)
             }
         }
-        Spacer(Modifier.height(34.dp))
+        Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
+            if (below) BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
+        }
         Hints((if (system.def.id == MUSIC) S.HINTS_PLAYER else if (system.def.own) S.HINTS_SHELF else S.HINTS_SYSTEMS).s, visible = ui.legend, accent = Color(system.def.color))
     }
 }
@@ -842,7 +847,7 @@ private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?,
 }
 
 @Composable
-private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?, back: Boolean, chosen: Boolean = false) {
+private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?, back: Boolean, chosen: Boolean = false, count: String? = null) {
     val color = Color(system.def.color)
     val shape = RoundedCornerShape(28.dp)
     val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (chosen && VisualEffects) 0.45f else 0.24f), color.copy(alpha = if (chosen && VisualEffects) 0.65f else 0.38f)))
@@ -879,13 +884,21 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
             SystemArt(art, system.def, style, Modifier.align(Alignment.Center).padding(horizontal = 24.dp).padding(bottom = 32.dp).size(220.dp))
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(42.dp).background(barBrush)) {
                 Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.28f)))
-                BasicText(
-                    system.def.name.uppercase(),
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 14.dp),
-                    style = text(12, FontWeight.Bold, Color.White).copy(letterSpacing = 1.6.sp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Con la cuenta dentro: el nombre cede sitio y la cuenta nunca se corta.
+                Row(Modifier.align(Alignment.Center).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        system.def.name.uppercase(),
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = text(12, FontWeight.Bold, Color.White).copy(letterSpacing = 1.6.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (count != null) BasicText(
+                        " · " + count.uppercase(),
+                        style = text(12, FontWeight.Bold, Color.White.copy(alpha = 0.82f)).copy(letterSpacing = 1.2.sp),
+                        maxLines = 1,
+                    )
+                }
             }
         }
         return

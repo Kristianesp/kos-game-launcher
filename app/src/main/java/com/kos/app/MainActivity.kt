@@ -115,6 +115,7 @@ class UiState {
     var systemsSize by mutableStateOf(2)
     /** Altura del logo del sistema sobre las tarjetas: 0 más arriba, 1 por defecto, 2 más abajo. */
     var logoHeight by mutableStateOf(1)
+    var countPlace by mutableStateOf(0)
     /** El recuadro tras el dibujo en las tarjetas de mandos y consolas. */
     var cardBack by mutableStateOf(true)
     var covers by mutableStateOf(Covers.Flat)
@@ -323,6 +324,7 @@ class MainActivity : ComponentActivity() {
         ui.systemsLayout = SystemsLayout.entries.getOrElse(prefs.getInt("systems_layout", 0)) { SystemsLayout.Carousel }
         ui.systemsSize = prefs.getInt("systems_size", 2).coerceIn(0, 2)
         ui.logoHeight = prefs.getInt("logo_height", 1).coerceIn(0, 2)
+        ui.countPlace = prefs.getInt("count_place", 0).coerceIn(0, 2)
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
@@ -1522,6 +1524,10 @@ class MainActivity : ComponentActivity() {
             57 -> {
                 ui.logoHeight = (ui.logoHeight + delta + 3) % 3
                 prefs.edit().putInt("logo_height", ui.logoHeight).apply()
+            }
+            58 -> {
+                ui.countPlace = (ui.countPlace + delta + 3) % 3
+                prefs.edit().putInt("count_place", ui.countPlace).apply()
             }
             56 -> {
                 ui.view = step(viewChoices(ui.covers), ui.view, delta)
