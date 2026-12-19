@@ -1483,8 +1483,12 @@ private fun PickerPanel(picker: Picker, accent: Color) {
             if (picker.listed && !picker.single) BasicText(S.PICK_CHOSEN.s(picker.chosen.size), style = text(13, FontWeight.Bold, Muted))
         }
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Column(Modifier.width(337.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        // El teclado llena lo que haya: todo el ancho si está solo, y algo más de la mitad junto a una lista.
+        val wide = if (picker.listed) (maxWidth * 0.54f).coerceIn(337.dp, 560.dp) else maxWidth.coerceAtMost(720.dp)
+        val tall = ((maxHeight - 88.dp) / 5).coerceIn(34.dp, if (picker.listed) 50.dp else 60.dp)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center) {
+            Column(Modifier.width(wide)) {
                 val empty = picker.text.isEmpty()
                 BasicText(
                     if (empty && picker.listed) S.PICK_SEARCH.s else picker.display() + "▏",
@@ -1492,20 +1496,26 @@ private fun PickerPanel(picker: Picker, accent: Color) {
                     style = text(18, FontWeight.Bold, if (empty && picker.listed) Muted else Paper), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(12.dp))
-                Keyboard(picker, accent)
+                Keyboard(picker, accent, wide, tall)
             }
             if (picker.listed) {
                 Spacer(Modifier.width(20.dp))
                 PickList(picker, accent, Modifier.weight(1f).fillMaxHeight())
             }
         }
+        }
         Hints(if (picker.account) S.HINTS_ACCOUNT.s + (if (picker.mode == Pick.SsPassword) "     SELECT  " + S.HINT_SHOW.s else "") else if (picker.single) S.HINTS_PICK_ONE.s else if (picker.listed) S.HINTS_PICK_LIST.s else S.HINTS_PICK_NAME.s, Modifier.fillMaxWidth(), accent = accent)
     }
 }
 
 @Composable
-private fun Keyboard(picker: Picker, accent: Color) {
+private fun Keyboard(picker: Picker, accent: Color, wide: Dp, tall: Dp) {
     val panel = Panel
+    val gap = 4.dp
+    val key = (wide - gap * 9) / 10
+    val third = (wide - gap * 2) / 3
+    // La letra crece con la tecla: 15 en la de siempre (34 de alto).
+    val letter = (tall.value * 0.44f).toInt().coerceIn(15, 24)
     @Composable
     fun Key(index: Int, label: String, width: Dp) {
         val on = !picker.inList && picker.key == index
@@ -1515,23 +1525,23 @@ private fun Keyboard(picker: Picker, accent: Color) {
             drawRoundRect(accent.copy(alpha = 0.18f), Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g), CornerRadius(8.dp.toPx() + g))
         } else Modifier
         Box(
-            Modifier.size(width = width, height = 34.dp).then(glow)
+            Modifier.size(width = width, height = tall).then(glow)
                 .keycap(if (on) lerp(panel, accent, 0.6f) else Paper.copy(alpha = 0.12f), if (on) accent.copy(alpha = 0.7f) else Paper.copy(alpha = 0.24f), 8.dp),
             contentAlignment = Alignment.Center,
-        ) { BasicText(label, style = text(15, FontWeight.Bold, if (on) Paper else Paper.copy(alpha = 0.85f)), maxLines = 1) }
+        ) { BasicText(label, style = text(letter, FontWeight.Bold, if (on) Paper else Paper.copy(alpha = 0.85f)), maxLines = 1) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (c in 0 until 10) {
                 val index = r * 10 + c
                 // Las letras se ven como se van a escribir.
-                Key(index, picker.keyAt(index).let { if (it == ' ') "␣" else it.toString() }, 31.dp)
+                Key(index, picker.keyAt(index).let { if (it == ' ') "␣" else it.toString() }, key)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Key(KEY_SPACE, if (picker.account) listOf("ABC", "#+=", "abc")[picker.layer] else S.KEY_SPACE.s, 110.dp)
-            Key(KEY_DELETE, "⌫", 110.dp)
-            Key(KEY_OK, "OK", 111.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Key(KEY_SPACE, if (picker.account) listOf("ABC", "#+=", "abc")[picker.layer] else S.KEY_SPACE.s, third)
+            Key(KEY_DELETE, "⌫", third)
+            Key(KEY_OK, "OK", third)
         }
     }
 }

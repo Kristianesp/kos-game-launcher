@@ -851,6 +851,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Busca por el título escrito y enseña los resultados para elegir. */
+    private fun typeUser(user: String) {
+        ui.picker = Picker(Pick.SsUser, null, S.SS_USER.s, emptyList(), emptySet(), user)
+    }
+
     private fun typePassword(user: String) {
         ui.picker = Picker(Pick.SsPassword, user, S.SS_PASSWORD.s, emptyList(), emptySet())
     }
@@ -868,7 +872,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val valid = withContext(Dispatchers.IO) { checkAccount(ScreenScraperAccount(old.devId, old.devPassword, user, password)) }
             scraping = false
-            if (valid == false) { if (ui.picker == null) typePassword(user); ui.message = S.SS_WRONG.s }
+            if (valid == false) { if (ui.picker == null && ui.settingsOpen) typePassword(user); ui.message = S.SS_WRONG.s }
             else storeAccount(user, password, checked = valid == true)
         }
     }
@@ -1592,13 +1596,11 @@ class MainActivity : ComponentActivity() {
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             27, 28 -> {
-                ui.settingsOpen = false
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
             }
             34 -> if (delta > 0) {
-                ui.settingsOpen = false
-                ui.picker = Picker(Pick.SsUser, null, S.SS_USER.s, emptyList(), emptySet(), readAccount(applicationContext).user)
+                typeUser(readAccount(applicationContext).user)
             }
             29 -> if (def == null) Unit else if (delta > 0) pickEmulator(def) else forgetEmulator(def)
             60 -> if (system != null && delta > 0) ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
@@ -2038,7 +2040,6 @@ class MainActivity : ComponentActivity() {
     private fun pickHidden() {
         if (ui.library.isEmpty()) return
         val items = ui.library.map { PickItem(it.def.id, it.def.name, countOf(ui, it)) }.sortedBy { it.id !in ui.hidden }
-        ui.settingsOpen = false
         ui.picker = Picker(Pick.Hidden, null, S.PICK_HIDDEN.s, items, ui.hidden).apply { inList = true }
     }
 
@@ -2066,7 +2067,6 @@ class MainActivity : ComponentActivity() {
             val apps = withContext(Dispatchers.IO) { launchableApps(applicationContext) }
             val chosen = setOfNotNull((def.active as? Launch.User)?.recipe?.pkg ?: Emulators.extra[def.id]?.pkg)
             val items = apps.map { PickItem(it.pkg, it.label, it.pkg) }.sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
-            ui.settingsOpen = false
             ui.picker = Picker(Pick.Emulator, def.id, S.PICK_EMULATOR.s(def.name), items, chosen)
         }
     }
@@ -2105,14 +2105,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun finishPicker(picker: Picker, accept: Boolean) {
+        // Los ajustes desde los que se abrió siguen debajo: al cerrarlo se vuelve a la misma opción.
         ui.picker = null
-        if (!accept) return
         val name = picker.text.trim()
         val target = picker.target
+        if (!accept) {
+            // El segundo paso vuelve al primero, no a los ajustes.
+            if (picker.mode == Pick.SsPassword) typeUser(target.orEmpty())
+            if (picker.mode == Pick.Template) SYSTEMS.firstOrNull { it.id == target }?.let { pickEmulator(it) }
+            return
+        }
         when (picker.mode) {
             Pick.NewGames, Pick.NewApps -> {
                 if (name.isEmpty()) { ui.message = S.SHELF_NO_NAME.s; return }
                 val apps = picker.mode == Pick.NewApps
+                ui.settingsOpen = false
                 val shelf = Shelf("kos-shelf-${System.currentTimeMillis()}", name, apps, emptyList(), SHELF_COLORS[(Shelves.list.size + 1) % SHELF_COLORS.size])
                 Shelves.put(shelf)
                 Shelves.save(prefs)
