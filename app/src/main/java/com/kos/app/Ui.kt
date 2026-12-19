@@ -140,16 +140,22 @@ internal fun popColors(def: SystemDef): Pair<Color, Color> = POP.getOrPut("${def
 /** Fondo y acento elegidos en los ajustes. */
 internal var backdropPick by mutableStateOf(Backdrop.Console)
 internal var accentPick by mutableStateOf(AccentPick.Auto)
+/** Los colores de [Backdrop.Custom]. */
+internal var customPaint by mutableStateOf(Paint.START)
+
+/** El acento elegido, o null si lo pone cada consola. */
+internal fun pinnedAccent(): Color? = fixedAccent(accentPick, backdropPick, skin.vivid, customPaint)?.let { Color(it) }
 
 /** Lee el tema y sus colores de lo guardado: el lanzador al abrirse y el menú en el juego si el proceso se ha recreado. */
 internal fun loadSkin(prefs: android.content.SharedPreferences) {
     skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
     backdropPick = Backdrop.entries.firstOrNull { it.name == prefs.getString("backdrop", null) } ?: Backdrop.Console
     accentPick = AccentPick.entries.firstOrNull { it.name == prefs.getString("accent", null) } ?: AccentPick.Auto
+    customPaint = Paint.read(prefs.getString("backdrop_custom", null))
 }
 
 /** Acento de la pantalla en [def]: el elegido en los ajustes o el del sistema. */
-internal fun colorOf(def: SystemDef): Color = fixedAccent(accentPick, backdropPick, skin.vivid)?.let { Color(it) } ?: systemColor(def)
+internal fun colorOf(def: SystemDef): Color = pinnedAccent() ?: systemColor(def)
 
 /** Color de un sistema, se elija el acento que se elija (tarjetas, marquesinas): el suyo o, en Pop, su versión viva. */
 internal fun systemColor(def: SystemDef): Color = if (skin.vivid) popColors(def).first else Color(def.color)
@@ -168,7 +174,7 @@ internal val Ink: Color get() = skin.ink
 internal val Paper: Color get() = skin.paper
 internal val Muted: Color get() = skin.muted
 // En Pop con un fondo elegido, paneles y carriles salen de él: el morado del tema solo va con el de cada consola.
-private val tone: Color? get() = backdropPick.takeIf { skin.vivid && it != Backdrop.Console }?.let { Color(it.bottom) }
+private val tone: Color? get() = backdropPick.takeIf { skin.vivid && it != Backdrop.Console }?.let { Color(if (it == Backdrop.Custom) customPaint.corners[2] else it.bottom) }
 internal val Panel: Color get() = tone?.let { lerp(it, Color.Black, 0.45f) } ?: skin.panel
 internal val Groove: Color get() = tone?.let { lerp(it, Color.White, 0.16f) } ?: skin.track
 private val Display = FontFamily.SansSerif
@@ -237,6 +243,7 @@ private fun Screens(ui: UiState) {
         }
         // Sin sistemas (biblioteca vacía) también se abren los ajustes generales.
         if (ui.settingsOpen) Settings(ui, ui.current, accent)
+        if (ui.settingsOpen && ui.paintOpen) PaintPanel(ui, accent)
         if (ui.cartOpen) CartPanel(ui, accent)
         if (ui.shelfOpen) ui.current?.let { ShelfPanel(ui, it, accent) }
         if (ui.screen == Screen.Games) ui.details?.let { DetailsPanel(ui, it, accent) }
@@ -289,6 +296,7 @@ private val BACKDROPS = mapOf(
 /** Fondo de la pantalla: degradado del color del sistema hacia el negro, con iluminación de estudio cuando [VisualEffects] está activo. */
 @Composable
 internal fun backdrop(def: SystemDef?): Modifier {
+    if (backdropPick == Backdrop.Custom) return paintedBackdrop()
     val fixed = backdropPick.takeIf { it != Backdrop.Console }?.let { Color(it.top) to Color(it.bottom) }
     val look = fixed ?: def?.let { BACKDROPS[it.id] }
     // En Pop, las dos puntas vivas de la paleta; sin sistema, el fondo liso del tema.
@@ -331,6 +339,18 @@ internal fun backdrop(def: SystemDef?): Modifier {
                 }
             }
         }
+}
+
+/** El fondo personalizado: sus esquinas tal cual en Pop y suavizadas por el tema en los demás, sin focos ni viñeta que cambien lo elegido. */
+@Composable
+private fun paintedBackdrop(): Modifier {
+    val ink = Ink.toArgb().toLong() and 0xFFFFFFFFL
+    val corners = customPaint.corners.map {
+        val color = if (skin.light) Color(softened(ink, it, skin.tint)) else lerp(Ink, Color(it), skin.tint)
+        animateColorAsState(color, tween(280), label = "corner")
+    }
+    val brush = remember { CornerBrush() }
+    return Modifier.drawBehind { drawRect(brush.of(corners.map { it.value }, size)) }
 }
 
 @Composable

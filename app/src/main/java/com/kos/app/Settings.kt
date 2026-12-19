@@ -76,7 +76,7 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 /** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
     // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
-    Section.Look -> listOf(group(null, 23, 65, 66), group(S.GROUP_BAR, 61, 62), group(S.GROUP_EFFECTS, 30, 21, 7, 59))
+    Section.Look -> listOf(group(null, 23, 65, 67.takeIf { backdropPick == Backdrop.Custom }, 66), group(S.GROUP_BAR, 61, 62), group(S.GROUP_EFFECTS, 30, 21, 7, 59))
     Section.Systems -> listOf(group(null, 48, 49, 57, 58, 2, 24, 64), group(S.GROUP_CREATE, 27, 28))
     Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33))
     Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4), group(S.GROUP_PLAY, 54, 55))
@@ -132,7 +132,8 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         5 -> pick(S.LANGUAGE, S.HELP_LANGUAGE, listOf(S.AUTOMATIC.s) + Lang.entries.map { it.label }, I18n.choice?.let { it.ordinal + 1 } ?: 0)
         6 -> pick(S.GAME_ORDER, S.HELP_ORDER, Sort.entries.map { it.label }, ui.sort.ordinal)
         7 -> flip(S.BUTTON_LEGEND, S.HELP_LEGEND, ui.legend)
-        65 -> Setting(S.BACKDROP.s, S.HELP_BACKDROP.s, Backdrop.entries.map { it.label }, backdropPick.ordinal, swatches = Backdrop.entries.map { if (it == Backdrop.Console) emptyList() else listOf(it.top, it.bottom) })
+        65 -> Setting(S.BACKDROP.s, S.HELP_BACKDROP.s, Backdrop.entries.map { it.label }, backdropPick.ordinal, swatches = Backdrop.entries.map { when (it) { Backdrop.Console -> emptyList(); Backdrop.Custom -> customPaint.corners.let { c -> listOf(c[0], c[3]) }; else -> listOf(it.top, it.bottom) } })
+        67 -> act(S.PAINT_EDIT, S.HELP_PAINT_EDIT, customPaint.mode.label)
         66 -> Setting(S.ACCENT.s, S.HELP_ACCENT.s, AccentPick.entries.map { it.label }, accentPick.ordinal, swatches = AccentPick.entries.map { if (it.color == 0L) emptyList() else listOf(it.color) })
         61 -> flip(S.CLOCK, S.HELP_CLOCK, ui.clock)
         62 -> flip(S.BATTERY, S.HELP_BATTERY, ui.battery)
@@ -292,7 +293,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     56 -> Icon(G.View, BLUE); 3, 31 -> Icon(G.Image, PINK); 6 -> Icon(G.Sort, ORANGE)
     15 -> Icon(G.Play, RED); 51 -> Icon(G.Sound, GREEN); 33 -> Icon(G.Note, PURPLE); 54 -> Icon(G.Bookmark, BLUE); 55 -> Icon(G.Bolt, YELLOW)
     13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)
-    65 -> Icon(G.Image, ORANGE); 66 -> Icon(G.Sparkle, PINK)
+    65 -> Icon(G.Image, ORANGE); 67 -> Icon(G.Sliders, PURPLE); 66 -> Icon(G.Sparkle, PINK)
     61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)

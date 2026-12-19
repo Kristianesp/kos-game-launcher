@@ -2313,7 +2313,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
     // El acento llega animado al cambiar de sistema: solo entra en la clave si la carcasa lo pinta, para
     // no repintarla en cada fotograma de la transición cuando da igual.
     // Con un acento fijo, la marquesina sigue siendo la del sistema: el acento es de la interfaz, no del cartucho.
-    val lit = if (fixedAccent(accentPick, backdropPick, skin.vivid) != null) systemColor(def) else accent
+    val lit = if (pinnedAccent() != null) systemColor(def) else accent
     val tint = if (cart.tinted) lit.toArgb() else 0
     val face = remember(cart, px, tint, realTop) {
         FACES.getOrPut(FaceKey(cart, px, tint, realTop)) {

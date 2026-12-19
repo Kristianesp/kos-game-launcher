@@ -154,6 +154,10 @@ class UiState {
     /** Sistemas ocultos, por id: no salen en la lista ni en las colecciones; sus juegos siguen donde estaban. */
     var hidden by mutableStateOf<Set<String>>(emptySet())
     var settingsOpen by mutableStateOf(false)
+    /** Editor del fondo personalizado, encima de los ajustes: fila y esquina elegidas. */
+    var paintOpen by mutableStateOf(false)
+    var paintRow by mutableStateOf(0)
+    var paintPoint by mutableStateOf(0)
 
     /** Animación de entrada: tapa la pantalla mientras se carga la biblioteca. */
     var intro by mutableStateOf(true)
@@ -631,6 +635,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         covered(displayId)
         scrapeWorker.stop()
+        if (ui.paintOpen) savePaint()
         super.onPause()
     }
 
@@ -1029,6 +1034,10 @@ class MainActivity : ComponentActivity() {
             onPickerKey(picker, code, repeat)
             return true
         }
+        if (ui.settingsOpen && ui.paintOpen) {
+            onPaintKey(code, repeat)
+            return true
+        }
         // La ficha solo se ve en la lista de juegos: si la pantalla cambió debajo (p. ej. al recargar), se cierra.
         if (ui.details != null && ui.screen != Screen.Games) ui.details = null
         if (ui.details != null) {
@@ -1424,6 +1433,47 @@ class MainActivity : ComponentActivity() {
      * son muchos. En los generales los lados solo mueven: a la izquierda están las secciones. En los de un sistema,
      * que no tienen secciones, también cambian el valor.
      */
+    private fun openPaint() {
+        ui.paintRow = 0
+        ui.paintPoint = 0
+        ui.paintOpen = true
+    }
+
+    /** Los colores se aplican al moverlos, pero se guardan al salir: mantener una flecha no escribe en cada paso. */
+    private fun savePaint() = prefs.edit().putString("backdrop_custom", customPaint.save()).apply()
+
+    private fun onPaintKey(code: Int, repeat: Int) {
+        val rows = paintRows(customPaint)
+        val at = rows.indexOf(ui.paintRow).coerceAtLeast(0)
+        fun turnPoint(delta: Int) { ui.paintPoint = step(customPaint.mode.points, ui.paintPoint, delta) }
+        fun change(delta: Int) {
+            val paint = customPaint
+            val tone = paint.tones[ui.paintPoint]
+            when (ui.paintRow) {
+                0 -> if (repeat == 0) {
+                    customPaint = paint.copy(mode = step(PaintMode.entries, paint.mode, delta))
+                    ui.paintPoint = 0
+                }
+                1 -> if (repeat == 0) turnPoint(delta)
+                2 -> customPaint = paint.with(ui.paintPoint, tone.copy(hue = (tone.hue + delta * 5).mod(360)))
+                3 -> customPaint = paint.with(ui.paintPoint, tone.copy(strength = (tone.strength + delta * 5).coerceIn(0, 100)))
+                4 -> customPaint = paint.with(ui.paintPoint, tone.copy(light = (tone.light + delta * 5).coerceIn(0, 100)))
+            }
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> ui.paintRow = rows[(at - 1).coerceAtLeast(0)]
+            KeyEvent.KEYCODE_DPAD_DOWN -> ui.paintRow = rows[(at + 1).coerceAtMost(rows.lastIndex)]
+            KeyEvent.KEYCODE_DPAD_LEFT -> change(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> change(1)
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (repeat == 0) turnPoint(-1)
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0) turnPoint(1)
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_START, in CONFIRM -> if (repeat == 0) {
+                savePaint()
+                ui.paintOpen = false
+            }
+        }
+    }
+
     private fun onSettingsKey(system: GameSystem?, code: Int, repeat: Int) {
         if (ui.settingsPick >= 0) {
             val setting = settingOf(this, ui, system, ui.settingsRow)
@@ -1807,7 +1857,9 @@ class MainActivity : ComponentActivity() {
             65 -> {
                 backdropPick = step(Backdrop.entries, backdropPick, delta)
                 prefs.edit().putString("backdrop", backdropPick.name).apply()
+                if (backdropPick == Backdrop.Custom) openPaint()
             }
+            67 -> if (delta > 0) openPaint()
             66 -> {
                 accentPick = step(AccentPick.entries, accentPick, delta)
                 prefs.edit().putString("accent", accentPick.name).apply()

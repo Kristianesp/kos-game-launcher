@@ -106,6 +106,8 @@ fun popPair(primary: Long, secondary: Long, system: Long): Pair<Long, Long> {
  */
 enum class Backdrop(private val text: S, val top: Long = 0, val bottom: Long = 0, val accent: Long = 0) {
     Console(S.PER_CONSOLE),
+    /** Los colores los pone el usuario: ver [Paint]. */
+    Custom(S.BACK_CUSTOM),
     Sunset(S.BACK_SUNSET, 0xFFC2410C, 0xFF9D174D, 0xFFE0562B),
     Lava(S.BACK_LAVA, 0xFFB91C1C, 0xFFB45309, 0xFFD63A2E),
     Honey(S.BACK_HONEY, 0xFFA16207, 0xFF9A3412, 0xFFC07F16),
@@ -133,9 +135,84 @@ enum class AccentPick(private val text: S, val color: Long = 0) {
 }
 
 /** El acento fijo que sale de las dos elecciones, o null si lo pone cada consola. En Pop, oscurecido si el blanco no se leería encima. */
-fun fixedAccent(accent: AccentPick, back: Backdrop, vivid: Boolean): Long? = when {
+fun fixedAccent(accent: AccentPick, back: Backdrop, vivid: Boolean, paint: Paint = Paint.START): Long? = when {
     accent == AccentPick.Console || accent == AccentPick.Auto && back == Backdrop.Console -> null
-    accent == AccentPick.Auto -> back.accent
+    accent == AccentPick.Auto -> if (back == Backdrop.Custom) paint.accent else back.accent
     vivid && accent != AccentPick.Gray -> vivid(accent.color)
     else -> accent.color
+}
+
+/** El valor más alto con el que el blanco se lee encima de ese matiz y esa saturación. */
+private fun brightest(h: Float, s: Float): Float {
+    var low = 0f
+    var high = 1f
+    repeat(10) { val mid = (low + high) / 2; if (luma(argbOf(h, s, mid)) > MAX_LUMA) high = mid else low = mid }
+    return low
+}
+
+/**
+ * Un color del fondo personalizado: matiz (0-359), intensidad y brillo (0-100). El brillo 100 es el más claro
+ * con el que el texto blanco se lee, así que ninguna combinación deja la pantalla ilegible.
+ */
+data class Tone(val hue: Int, val strength: Int, val light: Int) {
+    val argb: Long get() = argbOf(hue.toFloat(), strength / 100f, brightest(hue.toFloat(), strength / 100f) * light / 100f)
+}
+
+/** Mezcla de [from] hacia [to]: 0 el primero, 1 el segundo. */
+private fun mix(from: Long, to: Long, t: Float): Long = listOf(16, 8, 0).fold(0xFF000000L) { out, shift ->
+    val a = from shr shift and 0xFF
+    val b = to shr shift and 0xFF
+    out or ((a + (b - a) * t + 0.5f).toLong().coerceIn(0, 255) shl shift)
+}
+
+/** [color] sobre el fondo claro [ink], con la fuerza [tint] o la que deje leer encima el texto apagado, que ahí es oscuro. */
+fun softened(ink: Long, color: Long, tint: Float): Long {
+    var t = tint
+    while (t > 0f && luma(mix(ink, color, t)) < 0.6) t -= 0.01f
+    return mix(ink, color, t.coerceAtLeast(0f))
+}
+
+enum class PaintMode(private val text: S) {
+    Solid(S.PAINT_SOLID), Two(S.PAINT_TWO), Four(S.PAINT_FOUR);
+
+    val label: String get() = text.s
+
+    /** Esquinas que se eligen en este modo, por su lugar en [Paint.tones]. */
+    val points: List<Int> get() = when (this) { Solid -> listOf(0); Two -> listOf(0, 2); Four -> listOf(0, 1, 2, 3) }
+}
+
+/**
+ * Fondo personalizado. [tones]: arriba a la izquierda, arriba a la derecha, abajo a la izquierda y abajo a la
+ * derecha. Con un color o con dos (arriba y abajo) los demás se guardan, por si se vuelve a las cuatro esquinas.
+ */
+data class Paint(val mode: PaintMode, val tones: List<Tone>) {
+    /** Los colores de las cuatro esquinas, en el orden de [tones], según el modo. */
+    val corners: List<Long> = when (mode) {
+        PaintMode.Solid -> List(4) { tones[0] }
+        PaintMode.Two -> listOf(tones[0], tones[0], tones[2], tones[2])
+        PaintMode.Four -> tones
+    }.map { it.argb }
+
+    /** Acento que le va: el primer color que no sea gris ni casi negro, con todo su brillo. */
+    val accent: Long = mode.points.map { tones[it] }.let { seen -> seen.firstOrNull { it.strength >= 20 && it.light >= 20 } ?: seen.firstOrNull { it.strength >= 20 } ?: seen[0] }.copy(light = 100).argb
+
+    fun with(point: Int, tone: Tone) = copy(tones = tones.mapIndexed { i, old -> if (i == point) tone else old })
+
+    fun save(): String = mode.name + tones.joinToString("") { "|${it.hue},${it.strength},${it.light}" }
+
+    companion object {
+        val START = Paint(PaintMode.Four, listOf(Tone(265, 75, 90), Tone(330, 80, 95), Tone(220, 85, 85), Tone(180, 85, 90)))
+
+        /** Lo guardado con [save], o el de partida si falta o no se entiende. */
+        fun read(text: String?): Paint {
+            val parts = text?.split('|') ?: return START
+            val mode = PaintMode.entries.firstOrNull { it.name == parts[0] } ?: return START
+            val tones = parts.drop(1).map { part ->
+                val n = part.split(',').map { it.toIntOrNull() ?: return START }
+                if (n.size != 3) return START
+                Tone(n[0].mod(360), n[1].coerceIn(0, 100), n[2].coerceIn(0, 100))
+            }
+            return if (tones.size == 4) Paint(mode, tones) else START
+        }
+    }
 }

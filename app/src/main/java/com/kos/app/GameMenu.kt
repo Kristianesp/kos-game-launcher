@@ -424,7 +424,8 @@ class MenuActivity : ComponentActivity() {
         if (I18n.choice == null) I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
         VisualEffects = prefs.getBoolean("vfx", true)
         // El tema, por si el proceso se ha recreado mientras se jugaba.
-        loadSkin(prefs)
+        // Con el lanzador vivo ya están puestos, y puede haber un fondo a medio elegir en la otra pantalla.
+        if (Dual.main == null) loadSkin(prefs)
         val def = Session.system
         if (def != null && Session.game != null) {
             filter = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }.takeIf { it in filtersFor(def) } ?: Filter.None
