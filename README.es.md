@@ -97,6 +97,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Altura del logo del sistema** (arriba, por defecto o abajo): arriba deja sitio a tarjetas grandes en pantallas bajas; abajo lo pega a ellas.
 - **Tamaño de los juegos** (cartuchos, discos y carátulas) en todas las vistas, y por separado el de la lista y el del escaparate en consolas de dos pantallas.
 - **Tres temas**: oscuro, claro y OLED (negro puro, que en pantallas OLED no gasta en el fondo), y marcos del juego con color o en negro.
+- **Letras de los botones a tu mando** (**Ajustes › Aspecto › Letras de los botones**): Xbox (A abajo) o Nintendo (B abajo), para que la leyenda diga la letra que lleva tu consola. Solo cambian las letras; cada botón hace lo mismo.
 - **Cuatro estilos de tarjeta** de sistema (texto, logo, mando o consola), con o sin recuadro de fondo.
 - **Cuatro vistas** de juegos y **diez clases de imagen** (carátula, caja 3D, cartucho o disco, imagen mixta, captura, título, marquesina…), que se cambian al vuelo con **Y** y **L2 / R2**.
 - **Para consolas modestas**: el brillo y las animaciones, el reflejo del suelo, los vídeos y la leyenda de botones se apagan uno a uno; en reposo K'Os no gasta nada.
@@ -268,6 +269,10 @@ ajustes la marca como *no instalado*. Los núcleos de RetroArch se descargan des
 recuerda qué núcleo falta seguramente.
 
 ## Controles
+
+Las letras son las de Android y Xbox (A abajo, B a la derecha). Si tu consola las lleva como Nintendo, **Ajustes › Aspecto › Letras de los botones › Nintendo** las cruza en toda la interfaz (A↔B, X↔Y) sin cambiar lo que hace cada botón.
+
+![Letras de los botones en modo Nintendo: la leyenda dice B para aceptar](docs/letras-botones.png)
 
 | Botón | Sistemas | Juegos |
 | --- | --- | --- |

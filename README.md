@@ -98,6 +98,7 @@ on taste or screen size can be adjusted from the controller:
 - **Game size** (cartridges, discs and covers) in every view, and separately for the list and the showcase on dual-screen handhelds.
 - **Three themes**: dark, light and OLED (pure black, which costs nothing on OLED panels), and in-game bezels in colour or black.
 - **Four system card styles** (text, logo, controller or console), with or without the background box.
+- **Button letters to match your pad** (**Settings › Look › Button letters**): Xbox (A below) or Nintendo (B below), so the legend shows the letter printed on your handheld. Only the letters change; every button does the same.
 - **Four game views** and **ten kinds of picture** (cover, 3D box, cartridge or disc, mix image, screenshot, title, marquee…), switched on the fly with **Y** and **L2 / R2**.
 - **For modest handhelds**: glow and animations, the floor reflection, videos and the button legend can each be turned off; at rest K'Os uses nothing.
 - **One or two screens**: with two, one carries the list and the other the showcase, **R3** swaps them and each system opens its games on the one you choose.
@@ -278,6 +279,10 @@ Download a Core*); if a game comes straight back or stays black, K'Os reminds yo
 probably missing.
 
 ## Controls
+
+The letters are Android's and Xbox's (A below, B on the right). If your handheld prints them the Nintendo way, **Settings › Look › Button letters › Nintendo** swaps them across the whole interface (A↔B, X↔Y) without changing what each button does.
+
+![Button letters in Nintendo mode: the legend says B to accept](docs/letras-botones.png)
 
 | Button | Systems | Games |
 | --- | --- | --- |

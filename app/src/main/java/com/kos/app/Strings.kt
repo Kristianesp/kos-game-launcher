@@ -414,10 +414,10 @@ enum class S(private vararg val t: String) {
     VIDEO_SOUND("Video sound", "Sonido de los vídeos", "Son des vidéos", "Videoton", "Audio dei video", "Som dos vídeos"),
     HELP_VIDEO_SOUND(
         "Whether the videos that start by themselves are heard. Full screen (X) always has sound; with K'Os music on, none do.",
-        "Si se oyen los vídeos que saltan solos. A pantalla completa (X) suenan siempre; con la música de K'Os puesta, ninguno.",
+        "Si se oyen los vídeos que saltan solos. En pantalla completa (X) suenan siempre; con la música de K'Os puesta, ninguno.",
         "Si l'on entend les vidéos qui démarrent seules. En plein écran (X), toujours avec le son ; avec la musique de K'Os, aucune.",
         "Ob die von selbst startenden Videos zu hören sind. Im Vollbild (X) immer; bei laufender K'Os-Musik keines.",
-        "Se si sentono i video che partono da soli. A schermo intero (X) sempre; con la musica di K'Os attiva, nessuno.",
+        "Se si sentono i video che partono da soli. Con lo schermo intero (X) sempre; con la musica di K'Os attiva, nessuno.",
         "Se se ouvem os vídeos que começam sozinhos. Em ecrã inteiro (X) têm sempre som; com a música do K'Os, nenhum.",
     ),
     HELP_SCRAPE_VIDEO(
@@ -470,6 +470,15 @@ enum class S(private vararg val t: String) {
         "Wo die Spieleanzahl steht: oben, unter den Karten oder im Farbstreifen jeder Karte. Karten ohne Streifen zeigen sie unten.",
         "Dove va il numero di giochi: in alto, sotto le schede o nella fascia colorata di ogni scheda. Le schede senza fascia lo mostrano in basso.",
         "Onde fica o número de jogos: em cima, por baixo dos cartões ou na faixa de cor de cada cartão. Os cartões sem faixa mostram-no em baixo.",
+    ),
+    PAD_LETTERS("Button letters", "Letras de los botones", "Lettres des boutons", "Tastenbuchstaben", "Lettere dei tasti", "Letras dos botões"),
+    HELP_PAD_LETTERS(
+        "The letters shown on screen: Xbox (A below, B on the right) or Nintendo (B below, A on the right). Only the letters change; every button keeps doing the same.",
+        "Las letras que se ven en pantalla: Xbox (A abajo, B a la derecha) o Nintendo (B abajo, A a la derecha). Solo cambian las letras; cada botón sigue haciendo lo mismo.",
+        "Les lettres affichées : Xbox (A en bas, B à droite) ou Nintendo (B en bas, A à droite). Seules les lettres changent ; chaque bouton fait toujours la même chose.",
+        "Die angezeigten Buchstaben: Xbox (A unten, B rechts) oder Nintendo (B unten, A rechts). Nur die Buchstaben ändern sich; jede Taste macht weiter dasselbe.",
+        "Le lettere mostrate: Xbox (A in basso, B a destra) o Nintendo (B in basso, A a destra). Cambiano solo le lettere; ogni tasto fa sempre lo stesso.",
+        "As letras mostradas: Xbox (A em baixo, B à direita) ou Nintendo (B em baixo, A à direita). Só mudam as letras; cada botão continua a fazer o mesmo.",
     ),
     HELP_LOGO_HEIGHT(
         "Where the system logo sits above the cards: higher leaves room for big cards on short screens.",
@@ -841,7 +850,12 @@ enum class S(private vararg val t: String) {
     ),
     CANT_PLAY("Can't play «{0}»", "No puedo reproducir «{0}»", "Impossible de lire « {0} »", "«{0}» lässt sich nicht abspielen", "Non riesco a riprodurre «{0}»", "Não consigo reproduzir «{0}»");
 
-    val s: String get() = t[I18n.lang.ordinal]
+    val s: String get() = t[I18n.lang.ordinal].let { if (Pad.nintendo && this in PAD_PROSE) Pad.caps(it) else it }
 
     fun s(vararg args: Any): String = args.foldIndexed(s) { index, text, arg -> text.replace("{$index}", arg.toString()) }
+}
+
+/** Textos corridos que nombran un botón por su letra: también siguen las letras elegidas. */
+private val PAD_PROSE by lazy {
+    setOf(S.SHELF_EMPTY, S.SHELF_DELETE_SURE, S.SAVER_GO, S.HELP_SCRAPE_NOW, S.HELP_VIDEO_SOUND, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.NEED_ACCESS_HOW, S.NO_GAMES_HOW, S.NO_MUSIC_HOW)
 }

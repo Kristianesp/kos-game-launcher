@@ -328,6 +328,7 @@ class MainActivity : ComponentActivity() {
         ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
+        Pad.nintendo = prefs.getBoolean("pad_nintendo", false)
         ui.quickKeys = prefs.getBoolean("quick_keys", true)
         ui.keepGame = prefs.getBoolean("keep_game", true)
         Reflections = prefs.getBoolean("reflections", true)
@@ -1572,6 +1573,10 @@ class MainActivity : ComponentActivity() {
             30 -> {
                 VisualEffects = !VisualEffects
                 prefs.edit().putBoolean("vfx", VisualEffects).apply()
+            }
+            59 -> {
+                Pad.nintendo = !Pad.nintendo
+                prefs.edit().putBoolean("pad_nintendo", Pad.nintendo).apply()
             }
             7 -> {
                 ui.legend = !ui.legend

@@ -507,12 +507,26 @@ internal object Press {
     var count by mutableStateOf(0)
 }
 
+/**
+ * Las letras de los botones en pantalla. Android llama A al de abajo (como Xbox); en las consolas con letras
+ * de Nintendo ese botón lleva una B. Solo cambia lo que se lee: cada botón sigue haciendo lo mismo.
+ */
+internal object Pad {
+    var nintendo by mutableStateOf(false)
+    private val LETTER = Regex("(?<![\\w'’])[ABXY](?![\\w'’])")
+
+    /** [text] con las letras sueltas A/B y X/Y cruzadas si las letras son las de Nintendo. */
+    fun caps(text: String): String = if (!nintendo) text else LETTER.replace(text) {
+        when (it.value) { "A" -> "B"; "B" -> "A"; "X" -> "Y"; else -> "X" }
+    }
+}
+
 /** Etiqueta de tecla de la leyenda para un botón; las cuatro direcciones se reducen a «↑» y «←». Null si no hay tecla. */
 internal fun pressCap(keyCode: Int): String? = when (keyCode) {
-    android.view.KeyEvent.KEYCODE_BUTTON_A -> "A"
-    android.view.KeyEvent.KEYCODE_BUTTON_B -> "B"
-    android.view.KeyEvent.KEYCODE_BUTTON_X -> "X"
-    android.view.KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+    android.view.KeyEvent.KEYCODE_BUTTON_A -> Pad.caps("A")
+    android.view.KeyEvent.KEYCODE_BUTTON_B -> Pad.caps("B")
+    android.view.KeyEvent.KEYCODE_BUTTON_X -> Pad.caps("X")
+    android.view.KeyEvent.KEYCODE_BUTTON_Y -> Pad.caps("Y")
     android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> "SELECT"
     android.view.KeyEvent.KEYCODE_BUTTON_START -> "START"
     android.view.KeyEvent.KEYCODE_BUTTON_L1 -> "L1"
@@ -545,14 +559,16 @@ internal fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolea
             val tint = accent?.takeIf { vfx && (cap == "A" || cap.startsWith("A ")) }
             val primary = tint != null
             val textColor = if (primary && skin != Theme.Light) Color.White else Paper
-            if (vfx) HintKey(cap, tint, accent, textColor)
+            // La letra que se lee puede ser la de Nintendo; el acento sigue al botón de aceptar.
+            val shown = Pad.caps(cap)
+            if (vfx) HintKey(shown, tint, accent, textColor)
             else Box(
                 Modifier
                     .defaultMinSize(minWidth = 21.dp, minHeight = 20.dp)
                     .keycap(Paper.copy(alpha = 0.14f), Paper.copy(alpha = 0.24f), 8.dp)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center,
-            ) { BasicText(cap, style = text(10, FontWeight.Bold, textColor), maxLines = 1) }
+            ) { BasicText(shown, style = text(10, FontWeight.Bold, textColor), maxLines = 1) }
             Spacer(Modifier.width(6.dp))
             BasicText(hint.substringAfter("  ", ""), style = text(12, color = if (primary) Paper.copy(alpha = 0.9f) else Muted), maxLines = 1)
         }
