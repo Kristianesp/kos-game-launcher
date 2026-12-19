@@ -147,9 +147,11 @@ private class Cartridge(
     val liftDetails: Boolean = false,
     /** Calcado de la foto real: su luz va en [details], sin el volumen, el marco de etiqueta ni el brillo de los demás. */
     val exact: Boolean = false,
+    /** [details] pinta con el color del sistema que recibe: sin esto lo ignora y la carcasa es la misma con cualquier acento. */
+    val tinted: Boolean = false,
 ) {
     /** El mismo cartucho con la carcasa de otro color. */
-    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, realOnTitle, crop, mark, deep, raised, rise, back, bevel, finish, cut, liftDetails, exact)
+    fun dyed(color: Color, finish: Finish) = Cartridge(aspect, color, label, radius, outline, details, title, realOnTitle, crop, mark, deep, raised, rise, back, bevel, finish, cut, liftDetails, exact, tinted)
 
     /** Radio mayor de los cantos redondeados. */
     val round: Float get() = bevel?.let { maxOf(it.left, it.top, it.right, it.bottom) } ?: 0f
@@ -1442,6 +1444,7 @@ private val CARTRIDGES = mapOf(
             }
             plus(plus(rounded(b.part(0.02f, 0f, 0.98f, 0.225f), b.width * 0.03f), rounded(b.part(0.06f, 0.19f, 0.94f, 0.83f), b.width * 0.01f)), panel)
         },
+        tinted = true,
         details = { b, accent ->
             // Marquesina iluminada con el color del sistema.
             val marquee = b.part(0.06f, 0.025f, 0.94f, 0.20f)
@@ -1745,7 +1748,7 @@ private fun Cartridge.turned(): Cartridge {
                 flat.details(this, Rect(0f, 0f, b.height, b.width), accent)
             }
         },
-        crop = flat.crop, deep = flat.deep, exact = flat.exact,
+        crop = flat.crop, deep = flat.deep, exact = flat.exact, tinted = flat.tinted,
         bevel = flat.bevel?.let { Rect(it.bottom, it.left, it.top, it.right) },
         // El dorso ya viene en espejo de izquierda a derecha; de pie el espejo va de arriba abajo, así que se gira al revés.
         back = flat.back?.let { back ->
@@ -2254,7 +2257,7 @@ private fun DrawScope.engrave(measurer: androidx.compose.ui.text.TextMeasurer, a
     drawText(text, Color.Black.copy(alpha = 0.20f), at, drawStyle = Stroke(d * 0.45f))
 }
 
-/** Carcasas ya pintadas, por cartucho, tamaño y color de acento: las últimas usadas. Solo se tocan al componer. */
+/** Carcasas ya pintadas, por cartucho, tamaño y color de acento (solo si lo usa): las últimas usadas. Solo se tocan al componer. */
 private data class FaceKey(val cart: Cartridge, val px: Int, val accent: Int, val plain: Boolean)
 
 /** [FaceKey.plain]: sin el hueco de la etiqueta, plástico liso (Master System con la etiqueta real arriba). */
@@ -2307,8 +2310,11 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
     val chosenLabel = labelOf(def, game)
     val realTop = cart.realOnTitle != null && chosenLabel != null && chosenLabel == CartLabels.images[CartLabels.key((game.home ?: def).id, game)]
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val face = remember(cart, px, accent, realTop) {
-        FACES.getOrPut(FaceKey(cart, px, accent.toArgb(), realTop)) {
+    // El acento llega animado al cambiar de sistema: solo entra en la clave si la carcasa lo pinta, para
+    // no repintarla en cada fotograma de la transición cuando da igual.
+    val tint = if (cart.tinted) accent.toArgb() else 0
+    val face = remember(cart, px, tint, realTop) {
+        FACES.getOrPut(FaceKey(cart, px, tint, realTop)) {
             ImageBitmap(px, px).also { img ->
                 CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
                     val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())

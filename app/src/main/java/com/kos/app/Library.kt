@@ -191,13 +191,16 @@ internal val MEDIA_IS_CABINET = setOf("arcade", "cps", "cps1", "cps2", "cps3", "
 fun scanLibrary(context: Context): List<GameSystem> {
     val roots = storageRoots(context)
     val romDirs = roots.flatMap { root ->
-        root.listFiles { f -> f.isDirectory && f.name.equals("roms", ignoreCase = true) }.orEmpty().toList()
+        root.listFiles { f -> f.name.equals("roms", ignoreCase = true) && f.isDirectory }.orEmpty().toList()
     }
     val esDirs = roots.map { File(it, "ES-DE") }.filter { it.isDirectory }
+    // Cada carpeta roms se lista una sola vez para todos los sistemas; solo se mira en disco si es carpeta
+    // la entrada que se llama como uno, y no las demás (en ES-DE hay más de cien).
+    val romEntries = romDirs.map { it.listFiles().orEmpty() }
 
     return SYSTEMS.mapNotNull { def ->
-        val folders = romDirs.flatMap { roms ->
-            roms.listFiles { f -> f.isDirectory && f.name.equals(def.id, ignoreCase = true) }.orEmpty().toList()
+        val folders = romEntries.flatMap { entries ->
+            entries.filter { f -> f.name.equals(def.id, ignoreCase = true) && f.isDirectory }
         }
         if (folders.isEmpty()) return@mapNotNull null
 
@@ -220,18 +223,20 @@ fun scanLibrary(context: Context): List<GameSystem> {
 
         val switch = def.id in SWITCH_SYSTEMS
         val games = folders.flatMap { folder ->
-            val files = folder.listFiles { f -> f.isFile && !f.name.startsWith(".") }.orEmpty()
-            val hasIndex = files.any { it.extension.lowercase() in DISC_INDEX }
-            val loose = files.filter { f ->
+            // Un solo listado por carpeta, y «¿es archivo?» solo en lo que ya pasa el filtro por nombre: no
+            // hace falta mirar en disco guardados, imágenes y demás que se descartan igual.
+            val entries = folder.listFiles { f -> !f.name.startsWith(".") }.orEmpty()
+            val hasIndex = entries.any { it.extension.lowercase() in DISC_INDEX && it.isFile }
+            val loose = entries.filter { f ->
                 val ext = f.extension.lowercase()
-                ext.isNotEmpty() && ext !in NOT_GAMES && !(hasIndex && ext in DISC_TRACKS) && (!switch || isSwitchBase(f))
+                ext.isNotEmpty() && ext !in NOT_GAMES && !(hasIndex && ext in DISC_TRACKS) && (!switch || isSwitchBase(f)) && f.isFile
             }.map { f ->
                 val base = f.nameWithoutExtension
                 val title = names[f.name] ?: base.replace(TAGS, "").replace('_', ' ').trim().ifEmpty { base }
                 Game(f, title, covers[base], media[base], videos[base])
             }
             // Switch: cada juego puede ir en su carpeta con la actualización y los DLC; se abre el juego base.
-            val nested = if (!switch) emptyList() else folder.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }.orEmpty().mapNotNull { dir ->
+            val nested = if (!switch) emptyList() else entries.filter { it.isDirectory }.mapNotNull { dir ->
                 val f = dir.listFiles { f -> f.isFile && f.extension.lowercase() in SWITCH_FORMATS && isSwitchBase(f) }
                     .orEmpty().minByOrNull { it.name } ?: return@mapNotNull null
                 val base = f.nameWithoutExtension

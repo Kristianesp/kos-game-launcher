@@ -188,6 +188,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Brillo y animaciones.** El sistema o juego elegido lleva un aura del color de su sistema, entra con un pequeño rebote, lo cruza un barrido de luz y flota levemente unos segundos tras cada pulsación; luego se queda quieto, así que en reposo no gasta nada. Los fondos llevan luz de estudio con la paleta de cada consola, y los menús, la leyenda de botones y la barra de estado tienen un acabado más limpio. Se desactiva en **Ajustes › Aspecto › Brillo y animaciones** para un aspecto fijo; en el tema OLED el fondo sigue en negro puro y solo brilla lo elegido. Los demás elementos se atenúan para dar profundidad, la tecla **A** brilla y cada tecla de la leyenda se ilumina al pulsar su botón. El menú del juego (**SELECT + START**) comparte el mismo aspecto.
 - **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
 - **Animación de entrada** que tapa la pantalla mientras se carga la biblioteca. Al despertar la consola, la pantalla se deshace en baldosas igual, sin el logo; con dos pantallas, las dos a la vez.
+- **Biblioteca al momento.** K'Os guarda una copia de la última búsqueda en su carpeta privada, así que al arrancar tus sistemas y juegos salen enseguida mientras mira la memoria por detrás; si algo ha cambiado, la lista se pone al día sola y sigue en el sistema y el juego que tenías elegidos. No toca tus juegos ni tus imágenes, y busca como siempre si la copia ya no encaja (otra tarjeta SD, sin permiso o una copia dañada).
 - **Atajos dentro del juego**: salir al lanzador, guardar y cargar estado, y un menú sobre los emuladores independientes.
 - **Actualizaciones desde la propia app.** K'Os mira en GitHub si hay una versión nueva y la instala desde ajustes.
 - **Emulador a elegir por sistema**, con aviso cuando el elegido no está instalado.
@@ -492,6 +493,7 @@ los juegos más cercanos al elegido. Se para al abrir un juego y no deja nada en
 | Archivo | Contenido |
 | --- | --- |
 | `Library.kt` | Sistemas admitidos y lectura de la biblioteca |
+| `LibraryCache.kt` | Copia de la última búsqueda, para enseñar la biblioteca al momento al arrancar |
 | `Launcher.kt` | Apertura de juegos en cada emulador |
 | `Scraper.kt`, `ScreenScraper.kt` | Descarga de carátulas |
 | `CartLabels.kt`, `RomHash.kt`, `NoIntroDat.kt`, `LabelMatch.kt` | Etiquetas reales: búsqueda, CRC32, listas No-Intro y emparejado por nombre |

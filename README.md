@@ -198,6 +198,7 @@ on taste or screen size can be adjusted from the controller:
 - **Glow & animations.** The selected system or game gets an aura in its system's colour, bounces in, catches a sweep of light and floats gently for a few seconds after each button press, then rests, so it costs nothing while idle. The other items fade back for depth, the **A** key glows and each key of the legend lights up when you press its button. The in-game menu (**SELECT + START**) shares the same look. Backgrounds get studio lighting with each console's palette, and menus, the button legend and the status bar have a cleaner finish. Turn the effects off in **Settings › Look › Glow & animations** for a static look; on the OLED theme the background stays pure black and only the selection glows.
 - **Game boxes with depth.** In the 3D carousel, covers are boxes with the real proportions of each system: Game Boy, NES or Super Nintendo cardboard (landscape), DVD case, CD case, Mega Drive, Master System, Nintendo DS or PSP… and a box of their own for arcade boards (Arcade, CPS, Naomi, Atomiswave) and Pico-8, which never had one. The ones at the sides show their edge, tinted with the main colour of each cover, and get smaller the further away they are. When a cover does not have the shape of its system's box, the cover wins. The floor reflection, spine included, can be turned off in **Settings › Look** for smoother scrolling on modest handhelds.
 - **Start-up animation** that covers the screen while the library loads. When the console wakes from sleep, the screen dissolves into tiles the same way, without the logo; with two screens, both do it together.
+- **Library ready at once.** K'Os keeps a copy of the last scan in its own private folder, so on start-up your systems and games appear straight away while it checks the storage behind; if something changed, the list updates by itself and stays on the system and game you had selected. It never touches your games or media, and it scans as usual if the copy no longer matches (another SD card, no access, or a damaged copy).
 - **In-game shortcuts**: quit to the launcher, save and load state, and a menu over standalone emulators.
 - **Updates from inside the app.** K'Os checks GitHub for a new release and installs it from settings.
 - **Emulator of your choice per system**, with a warning when the chosen one is not installed.
@@ -501,6 +502,7 @@ running.
 | File | Contents |
 | --- | --- |
 | `Library.kt` | Supported systems and library scanning |
+| `LibraryCache.kt` | Copy of the last scan, to show the library at once on start-up |
 | `Launcher.kt` | Opening games in each emulator |
 | `Scraper.kt`, `ScreenScraper.kt` | Cover downloads |
 | `CartLabels.kt`, `RomHash.kt`, `NoIntroDat.kt`, `LabelMatch.kt` | Real cartridge labels: search, CRC32, No-Intro lists and name matching |

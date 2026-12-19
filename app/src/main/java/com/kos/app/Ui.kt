@@ -248,9 +248,10 @@ internal fun backdrop(def: SystemDef?): Modifier {
     val vfx = VisualEffects
     return Modifier
         .background(Ink)
-        // El tema dice cuánto tiñe el color del sistema: nada en OLED, que es negro puro.
-        .background(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
         .drawBehind {
+            // El tema dice cuánto tiñe el color del sistema: nada en OLED, que es negro puro. El color
+            // animado se lee aquí, al dibujar, para que su transición no recomponga la pantalla entera.
+            drawRect(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
             if (skin.tint > 0f) {
                 if (touch.alpha > 0f) {
                     val corner = Offset(size.width, size.height)

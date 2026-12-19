@@ -232,11 +232,12 @@ class UiState {
     /** Juegos del sistema en el orden elegido. Se calcula una vez y se reutiliza hasta [reorder]. */
     fun games(system: GameSystem): List<Game> {
         revision
+        // La clave de cada juego se forma una vez, no en cada comparación del orden.
         return ordered.getOrPut(system.def.id) {
             when (sort) {
                 Sort.Name -> system.games
-                Sort.Favorites -> system.games.sortedByDescending { key(system, it) in favorites }
-                Sort.Recent -> system.games.sortedByDescending { played[key(system, it)] ?: 0L }
+                Sort.Favorites -> system.games.map { it to (key(system, it) in favorites) }.sortedByDescending { it.second }.map { it.first }
+                Sort.Recent -> system.games.map { it to (played[key(system, it)] ?: 0L) }.sortedByDescending { it.second }.map { it.first }
             }
         }
     }
@@ -630,7 +631,14 @@ class MainActivity : ComponentActivity() {
 
     /** Lee la biblioteca y, antes de enseñarla, las imágenes elegidas para la lista y el escaparate. */
     private suspend fun readLibrary(): List<GameSystem> {
-        val found = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+        val saved = snapshot
+        val found = withContext(Dispatchers.IO) {
+            scanLibrary(applicationContext).also { found ->
+                // La foto para el próximo arranque solo se reescribe si ha cambiado algo.
+                if (found != saved) saveSnapshot(java.io.File(filesDir, SNAPSHOT_FILE), snapshotKey(), found)
+            }
+        }
+        snapshot = found
         loadPictures(found)
         // Qué otras imágenes hay solo hace falta en los ajustes: no retrasa el arranque.
         lifecycleScope.launch { Pictures.available = withContext(Dispatchers.IO) { availablePictures(applicationContext, found) } }
@@ -656,20 +664,33 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { loadPictures(ui.library) }
     }
 
+    /** Lo que hay guardado como foto de la biblioteca (la leída o la última escrita), para no reescribirla igual. */
+    private var snapshot: List<GameSystem>? = null
+
+    /** La primera búsqueda del proceso puede empezar por la foto guardada. */
+    private var cold = true
+
+    /** Lo que se ve es la foto y aún se está mirando el disco: no se busca nada en internet con ella. */
+    private var checking = false
+
+    /** De qué memorias y con qué permiso se hizo la foto: si cambia, no vale. Mira el disco. */
+    private fun snapshotKey() = libraryKey(storageRoots(applicationContext), storageAccess(applicationContext))
+
     private fun rescan() {
+        val first = cold
+        cold = false
         ui.loading = true
         lifecycleScope.launch {
-            val found = readLibrary()
-            ui.library = found
-            found.forEach {
-                ui.filters[it.def.id] = filterOf(it.def)
-                ui.frames[it.def.id] = frameOf(it.def)
+            // En frío se enseña al momento la foto de la última búsqueda, y la de verdad sigue detrás.
+            val cached = if (!first) null else withContext(Dispatchers.IO) { loadSnapshot(java.io.File(filesDir, SNAPSHOT_FILE), snapshotKey()) }
+            if (cached != null) {
+                snapshot = cached
+                loadPictures(cached)
+                checking = true
+                show(cached)
             }
-            val keep = if (ui.systems.isEmpty()) prefs.getString("system", null) else ui.current?.def?.id
-            assemble(keep)
-            fetchArt()
-            ui.loading = false
-            refreshShelves(keep)
+            val found = try { readLibrary() } finally { checking = false }
+            if (cached == null) show(found) else if (found != cached) swap(found)
             scrapeWorker.stop()
             val (labels, logos) = withContext(Dispatchers.IO) { CartLabels.read(applicationContext, found) }
             CartLabels.images.clear(); CartLabels.images.putAll(labels)
@@ -678,12 +699,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Enseña la biblioteca [found] con el sistema que se veía o, al arrancar, el guardado. */
+    private fun show(found: List<GameSystem>) {
+        ui.library = found
+        found.forEach {
+            ui.filters[it.def.id] = filterOf(it.def)
+            ui.frames[it.def.id] = frameOf(it.def)
+        }
+        val keep = if (ui.systems.isEmpty()) prefs.getString("system", null) else ui.current?.def?.id
+        assemble(keep)
+        fetchArt()
+        ui.loading = false
+        refreshShelves(keep)
+    }
+
+    /** Cambia la foto por lo que hay de verdad en disco sin mover al usuario: el mismo sistema y, en cada uno, el mismo juego si sigue. */
+    private fun swap(found: List<GameSystem>) {
+        val chosen = ui.systems.filter { it.def.id in ui.gameIndex }
+            .mapNotNull { system -> ui.games(system).getOrNull(ui.indexOf(system))?.let { system.def.id to it.file.path } }
+        ui.library = found
+        found.forEach {
+            ui.filters[it.def.id] = filterOf(it.def)
+            ui.frames[it.def.id] = frameOf(it.def)
+        }
+        assemble()
+        for ((id, path) in chosen) {
+            val system = ui.systems.firstOrNull { it.def.id == id } ?: continue
+            val at = ui.games(system).indexOfFirst { it.file.path == path }
+            if (at >= 0) ui.gameIndex[id] = at
+        }
+        fetchArt()
+    }
+
     /**
      * Busca lo que falta (etiquetas, carátulas…), con K'Os delante: primero el sistema que se ve, desde
      * el juego elegido hacia fuera, y luego los demás. Se para sola al terminar o al tapar K'Os.
      */
     private fun findLabels(force: Boolean) {
-        if (Session.inGame || ui.library.isEmpty() || scraping || !scrapeWorker.due(force)) return
+        if (Session.inGame || ui.library.isEmpty() || checking || scraping || !scrapeWorker.due(force)) return
         scrapeWorker.start(lifecycleScope, scrapeOrder(all = true), manual = false, finished = ::scraped)
     }
 

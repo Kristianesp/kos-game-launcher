@@ -1,0 +1,5 @@
+# Perfil base del codigo propio de K'Os: arranque, sistemas, lista de juegos, cartuchos y busqueda en disco.
+# Sin el, tras cada actualizacion todo esto corre interpretado hasta que Android lo compila con el uso.
+# AGP expande los comodines sobre el dex final y los traduce con el mapa de R8.
+HSPLcom/kos/app/**->**(**)**
+Lcom/kos/app/**;
