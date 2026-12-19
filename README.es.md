@@ -190,7 +190,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 
   ![Cartuchos de Game Boy con la captura del juego como etiqueta](docs/imagen-cartucho.png)
 - **Cartucho a tu gusto.** Manteniendo **Y** en la lista de juegos se abre un cuadro con el cartucho del juego elegido y sus opciones: color de la carcasa (16 colores), acabado (liso, purpurina, translúcido o las dos cosas) y etiqueta. La etiqueta puede ser la carátula, otra imagen del juego de tu colección o cualquier imagen de la consola (**Imagen propia**), que se copia a `ES-DE/downloaded_media/<sistema>/labels/` y queda guardada; también puedes dejar ahí tus propias imágenes con el nombre de la ROM. Cada cambio se ve al momento, y **Restablecer** vuelve a lo automático.
-- **Temas.** Oscuro, claro, OLED (negro puro) y Pop, en **Ajustes › Aspecto › Tema**. Pop pinta el fondo con un degradado quieto de dos colores vivos de la paleta de cada consola (las consolas grises toman un color vivo sacado del suyo), tiñe ajustes y paneles del color del sistema y mantiene legible el texto blanco sobre cualquier color. Cuesta lo mismo que los demás: en reposo no se mueve nada.
+- **Temas.** Pop (el de una instalación nueva), oscuro, claro y OLED (negro puro), en **Ajustes › Aspecto › Tema**. Pop pinta el fondo con un degradado quieto de dos colores vivos de la paleta de cada consola (las consolas grises toman un color vivo sacado del suyo), tiñe ajustes y paneles del color del sistema y mantiene legible el texto blanco sobre cualquier color. Cuesta lo mismo que los demás: en reposo no se mueve nada.
 - **Sistemas ocultos.** En las opciones de un sistema (**Y**), *Ocultar este sistema* lo quita del menú de sistemas, de favoritos, de las colecciones y de los recientes; sus archivos se quedan donde están. **Ajustes › Sistemas › Sistemas ocultos** enseña todos los sistemas encontrados: los marcados siguen ocultos; desmárcalos para que vuelvan.
 - **Brillo y animaciones.** El sistema o juego elegido lleva un aura del color de su sistema, entra con un pequeño rebote, lo cruza un barrido de luz y flota levemente unos segundos tras cada pulsación; luego se queda quieto, así que en reposo no gasta nada. Los fondos llevan luz de estudio con la paleta de cada consola, y los menús, la leyenda de botones y la barra de estado tienen un acabado más limpio. Se desactiva en **Ajustes › Aspecto › Brillo y animaciones** para un aspecto fijo; en el tema OLED el fondo sigue en negro puro y solo brilla lo elegido. Los demás elementos se atenúan para dar profundidad, la tecla **A** brilla y cada tecla de la leyenda se ilumina al pulsar su botón. El menú del juego (**SELECT + START**) comparte el mismo aspecto.
 - **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
@@ -551,8 +551,14 @@ de la máquina, así que no se instala encima de una versión oficial. Para usar
 - **Un juego concreto**: mantén **X** en la lista de juegos. Si no aparece, escribe su título con
   el teclado de K'Os y elige el correcto entre los resultados.
 
-Crea el archivo `Android/data/com.kos.app/files/screenscraper.properties` en el dispositivo con tu
-cuenta:
+Pon tu cuenta en **Ajustes › Scraper › Cuenta de ScreenScraper**: K'Os pide el usuario y la contraseña con
+su teclado (**Y** pasa de minúsculas a mayúsculas y a símbolos, **SELECT** enseña la contraseña), los
+comprueba con ScreenScraper y los guarda solo si valen. Con el usuario vacío se quita la cuenta.
+
+![Cuenta de ScreenScraper en los ajustes y teclado para la contraseña](docs/cuenta-screenscraper.png)
+
+Se guardan sin cifrar, solo en el dispositivo, en `Android/data/com.kos.app/files/screenscraper.properties`,
+que también puedes escribir a mano:
 
 ```
 ssid=...

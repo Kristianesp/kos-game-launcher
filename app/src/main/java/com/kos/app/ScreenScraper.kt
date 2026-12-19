@@ -9,25 +9,68 @@ import java.util.Properties
 import org.json.JSONObject
 
 /**
- * Credenciales de ScreenScraper. Cada usuario pone su cuenta (ssid y sspassword) en
- * «screenscraper.properties», en la carpeta de datos de la app. La ID de programa (devid y
+ * Credenciales de ScreenScraper. Cada usuario pone su cuenta (ssid y sspassword) en los ajustes, que la
+ * guardan en «screenscraper.properties», en la carpeta de datos de la app; también vale escribirlo a mano. La ID de programa (devid y
  * devpassword) va dentro de K'Os, metida al compilar desde fuera del repositorio; si el archivo
  * trae otra, manda la del archivo. Nada de esto está en el código.
  */
 class ScreenScraperAccount(val devId: String, val devPassword: String, val user: String, val password: String)
 
 fun screenScraperAccount(context: Context): ScreenScraperAccount? {
-    val file = File(context.getExternalFilesDir(null), "screenscraper.properties")
-    if (!file.isFile) return null
-    val values = Properties().apply { runCatching { file.inputStream().use { load(it) } } }
+    if (!accountFile(context).isFile) return null
+    return readAccount(context).takeIf { it.devId.isNotEmpty() && it.devPassword.isNotEmpty() && it.user.isNotEmpty() && it.password.isNotEmpty() }
+}
+
+private fun accountFile(context: Context) = File(context.getExternalFilesDir(null), "screenscraper.properties")
+
+/** Lo que haya en el archivo, aunque falten datos. */
+fun readAccount(context: Context): ScreenScraperAccount {
+    val values = Properties().apply { runCatching { accountFile(context).inputStream().use { load(it) } } }
     fun value(key: String) = values.getProperty(key)?.trim().orEmpty()
     val ownDev = value("devid").isNotEmpty() && value("devpassword").isNotEmpty()
-    val account = ScreenScraperAccount(
+    return ScreenScraperAccount(
         if (ownDev) value("devid") else BuildConfig.SS_DEV_ID,
         if (ownDev) value("devpassword") else BuildConfig.SS_DEV_PASSWORD,
         value("ssid"), value("sspassword"),
     )
-    return account.takeIf { it.devId.isNotEmpty() && it.devPassword.isNotEmpty() && it.user.isNotEmpty() && it.password.isNotEmpty() }
+}
+
+/** Guarda la cuenta (con [user] vacío, la quita) sin tocar lo demás del archivo. Devuelve si ha podido. */
+fun saveAccount(context: Context, user: String, password: String): Boolean = runCatching {
+    val file = accountFile(context)
+    val old = if (file.isFile) file.readText(Charsets.ISO_8859_1) else ""
+    val part = File(file.path + ".part")
+    part.writeText(accountText(old, user, password), Charsets.ISO_8859_1)
+    part.renameTo(file).also { if (!it) part.delete() }
+}.getOrDefault(false)
+
+private val ACCOUNT_LINE = Regex("^\\s*(ssid|sspassword)\\s*([=:\\s].*)?$")
+
+/** El archivo [old] con la cuenta nueva: cambia sus dos líneas y deja las demás (devid, comentarios) como están. */
+internal fun accountText(old: String, user: String, password: String): String {
+    val kept = old.lines().filterNot { ACCOUNT_LINE.matches(it) }.dropLastWhile { it.isBlank() }
+    val mine = if (user.isEmpty()) emptyList() else listOf("ssid=" + escaped(user), "sspassword=" + escaped(password))
+    return (kept + mine).joinToString("\n", postfix = "\n")
+}
+
+/** Valor tal como lo lee [Properties]: la barra se dobla y lo que no es ASCII va como \\uXXXX. */
+private fun escaped(value: String): String = buildString {
+    for (c in value) when {
+        c == '\\' -> append("\\\\")
+        c in ' '..'~' -> append(c)
+        else -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
+    }
+}
+
+/** Pregunta a ScreenScraper si la cuenta vale: true o false, o null si no se ha podido saber. Usa la red. */
+fun checkAccount(account: ScreenScraperAccount): Boolean? {
+    if (account.devId.isEmpty() || account.devPassword.isEmpty()) return null
+    val (result, response) = ssQuery(account, "ssuserInfos.php", emptyList())
+    return when {
+        response != null -> response.optJSONObject("ssuser")?.optString("id").orEmpty().isNotEmpty()
+        result is ScrapeResult.Stop && result.reason == S.SS_REJECTED.s -> false
+        else -> null
+    }
 }
 
 /** Identificador de cada sistema en ScreenScraper. */

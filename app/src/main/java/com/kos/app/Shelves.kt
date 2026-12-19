@@ -241,13 +241,16 @@ private fun tilesArt(color: Long): String {
 fun shelfRows(id: String): List<Int> = if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)
 
 /** Qué se escribe o elige en el [Picker]. */
-enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden, Play }
+enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden, Play, SsUser, SsPassword }
 
 /** Fila del selector: [id] es la clave del juego o el paquete de la app. */
 data class PickItem(val id: String, val title: String, val detail: String)
 
 /** Teclado de K'Os: cuatro filas de diez y, debajo, espacio, borrar y aceptar. */
 const val KEY_ROWS = "1234567890QWERTYUIOPASDFGHJKLÑZXCVBNM-'."
+/** Al escribir una cuenta: los símbolos, en el mismo sitio que las letras. */
+const val KEY_SYMBOLS = "@._-+!?#$%&*/\\=:;,'\"()[]{}<>|~^` ñçáéíóú"
+/** En una cuenta, la tecla de espacio pasa de minúsculas a mayúsculas y a símbolos. */
 const val KEY_SPACE = 40
 const val KEY_DELETE = 41
 const val KEY_OK = 42
@@ -269,7 +272,13 @@ class Picker(val mode: Pick, val target: String?, val title: String, val items: 
     var inList by mutableStateOf(false)
     var row by mutableStateOf(0)
     var chosen by mutableStateOf(chosen)
-    val listed: Boolean get() = mode != Pick.NewGames && mode != Pick.NewApps && mode != Pick.Rename && mode != Pick.ScrapeTitle
+    /** Usuario o contraseña: cada letra se escribe tal cual, sin mayúsculas automáticas. */
+    val account: Boolean get() = mode == Pick.SsUser || mode == Pick.SsPassword
+    /** Teclas de una cuenta: 0 minúsculas, 1 mayúsculas, 2 símbolos. */
+    var layer by mutableStateOf(0)
+    /** La contraseña va tapada salvo que se pida verla. */
+    var shown by mutableStateOf(false)
+    val listed: Boolean get() = mode != Pick.NewGames && mode != Pick.NewApps && mode != Pick.Rename && mode != Pick.ScrapeTitle && !account
     val single: Boolean get() = mode == Pick.Emulator || mode == Pick.ScrapeResult || mode == Pick.Template || mode == Pick.Play
 
     // Cada título se normaliza una vez por selector, no en cada tecla.
@@ -287,14 +296,23 @@ class Picker(val mode: Pick, val target: String?, val title: String, val items: 
         return cached
     }
 
-    /** Escribe con mayúscula al empezar cada palabra; lo demás en minúscula. */
-    fun type(char: Char) {
-        if (text.length >= 40) return
-        text += if (text.isEmpty() || text.endsWith(' ')) char.uppercaseChar() else char.lowercaseChar()
+    /** Carácter que escribe la tecla [index], como se ve en ella: en los nombres, mayúscula al empezar palabra. */
+    fun keyAt(index: Int): Char = when {
+        account && layer == 2 -> KEY_SYMBOLS[index]
+        if (account) layer == 1 else text.isEmpty() || text.endsWith(' ') -> KEY_ROWS[index].uppercaseChar()
+        else -> KEY_ROWS[index].lowercaseChar()
+    }
+
+    /** Lo escrito, como se enseña: de una contraseña tapada solo se ve la última letra. */
+    fun display(): String = if (mode != Pick.SsPassword || shown || text.isEmpty()) text else "•".repeat(text.length - 1) + text.last()
+
+    fun type(index: Int) {
+        if (text.length >= if (account) 64 else 40) return
+        text += keyAt(index)
         row = 0
     }
 
-    fun space() { if (text.isNotEmpty() && !text.endsWith(' ')) text += " "; row = 0 }
+    fun space() { if (account) layer = (layer + 1) % 3 else if (text.isNotEmpty() && !text.endsWith(' ')) text += " "; row = 0 }
     fun delete() { text = text.dropLast(1); row = 0 }
 
     /** Mueve el cursor del teclado; devuelve false si se sale por la derecha (hacia la lista). */

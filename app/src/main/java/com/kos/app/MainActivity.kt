@@ -386,6 +386,8 @@ class MainActivity : ComponentActivity() {
         CartSounds.enabled = prefs.getBoolean("cart_sounds", true)
         ScrapeSettings.load(prefs)
         ui.cardBack = prefs.getBoolean("card_back", true)
+        // Recién instalado empieza en Pop; quien ya usaba K'Os sin elegir tema sigue en el oscuro de antes.
+        if (!prefs.contains("theme")) prefs.edit().putInt("theme", (if (prefs.all.isEmpty()) Theme.Pop else Theme.Dark).ordinal).apply()
         skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
@@ -849,6 +851,34 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Busca por el título escrito y enseña los resultados para elegir. */
+    private fun typePassword(user: String) {
+        ui.picker = Picker(Pick.SsPassword, user, S.SS_PASSWORD.s, emptyList(), emptySet())
+    }
+
+    /**
+     * Comprueba la cuenta y la guarda solo si vale: una errata no pisa la que ya funcionaba. Sin conexión se
+     * guarda sin comprobar. La contraseña en blanco, con el usuario de antes, es la que ya había.
+     */
+    private fun tryAccount(user: String, typed: String) {
+        val old = readAccount(applicationContext)
+        val password = typed.ifEmpty { if (user == old.user) old.password else "" }
+        if (password.isEmpty()) { typePassword(user); ui.message = S.SS_NO_PASSWORD.s; return }
+        scraping = true
+        ui.message = S.SS_CHECKING.s
+        lifecycleScope.launch {
+            val valid = withContext(Dispatchers.IO) { checkAccount(ScreenScraperAccount(old.devId, old.devPassword, user, password)) }
+            scraping = false
+            if (valid == false) { if (ui.picker == null) typePassword(user); ui.message = S.SS_WRONG.s }
+            else storeAccount(user, password, checked = valid == true)
+        }
+    }
+
+    private fun storeAccount(user: String, password: String, checked: Boolean = true) {
+        val saved = saveAccount(applicationContext, user, password)
+        ui.scrapeAccount = screenScraperAccount(applicationContext) != null
+        ui.message = (if (!saved) S.SS_NOT_SAVED else if (user.isEmpty()) S.SS_REMOVED else if (checked) S.SS_SAVED else S.SS_UNCHECKED).s
+    }
+
     private fun searchTitle(text: String) {
         val (def, game) = scrapeTarget ?: return
         if (text.isBlank()) return
@@ -1566,6 +1596,10 @@ class MainActivity : ComponentActivity() {
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
             }
+            34 -> if (delta > 0) {
+                ui.settingsOpen = false
+                ui.picker = Picker(Pick.SsUser, null, S.SS_USER.s, emptyList(), emptySet(), readAccount(applicationContext).user)
+            }
             29 -> if (def == null) Unit else if (delta > 0) pickEmulator(def) else forgetEmulator(def)
             60 -> if (system != null && delta > 0) ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
                 // Se prueba como se juega: desde su lista, con el emulador elegido ahora.
@@ -2049,6 +2083,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_BUTTON_X -> picker.delete()
             KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) picker.space()
             KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) finishPicker(picker, true)
+            KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0 && picker.account) picker.shown = !picker.shown
             // En las listas B guarda lo marcado; al escribir un nombre o elegir emulador, cancela.
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) finishPicker(picker, picker.listed && !picker.single)
             in CONFIRM -> if (repeat == 0) when {
@@ -2061,7 +2096,7 @@ class MainActivity : ComponentActivity() {
                 picker.key == KEY_SPACE -> picker.space()
                 picker.key == KEY_DELETE -> picker.delete()
                 picker.key == KEY_OK -> finishPicker(picker, true)
-                else -> picker.type(KEY_ROWS[picker.key])
+                else -> picker.type(picker.key)
             }
         }
         val count = picker.results().size
@@ -2110,6 +2145,8 @@ class MainActivity : ComponentActivity() {
                 refreshShelves()
             }
             Pick.ScrapeTitle -> searchTitle(name)
+            Pick.SsUser -> if (name.isEmpty()) storeAccount("", "") else typePassword(name)
+            Pick.SsPassword -> tryAccount(target ?: return, name)
             Pick.ScrapeResult -> picker.chosen.firstOrNull()?.let { scrapePicked(it) }
             Pick.Emulator -> offerTemplates(target ?: return, picker.chosen.firstOrNull() ?: return)
             Pick.Hidden -> setHidden(picker.chosen)

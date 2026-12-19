@@ -1487,7 +1487,7 @@ private fun PickerPanel(picker: Picker, accent: Color) {
             Column(Modifier.width(337.dp)) {
                 val empty = picker.text.isEmpty()
                 BasicText(
-                    if (empty && picker.listed) S.PICK_SEARCH.s else picker.text + "▏",
+                    if (empty && picker.listed) S.PICK_SEARCH.s else picker.display() + "▏",
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.28f)).padding(horizontal = 14.dp, vertical = 10.dp),
                     style = text(18, FontWeight.Bold, if (empty && picker.listed) Muted else Paper), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -1499,15 +1499,13 @@ private fun PickerPanel(picker: Picker, accent: Color) {
                 PickList(picker, accent, Modifier.weight(1f).fillMaxHeight())
             }
         }
-        Hints(if (picker.single) S.HINTS_PICK_ONE.s else if (picker.listed) S.HINTS_PICK_LIST.s else S.HINTS_PICK_NAME.s, Modifier.fillMaxWidth(), accent = accent)
+        Hints(if (picker.account) S.HINTS_ACCOUNT.s + (if (picker.mode == Pick.SsPassword) "     SELECT  " + S.HINT_SHOW.s else "") else if (picker.single) S.HINTS_PICK_ONE.s else if (picker.listed) S.HINTS_PICK_LIST.s else S.HINTS_PICK_NAME.s, Modifier.fillMaxWidth(), accent = accent)
     }
 }
 
 @Composable
 private fun Keyboard(picker: Picker, accent: Color) {
     val panel = Panel
-    // Las letras se ven como se van a escribir: mayúscula al empezar palabra.
-    val upper = picker.text.isEmpty() || picker.text.endsWith(' ')
     @Composable
     fun Key(index: Int, label: String, width: Dp) {
         val on = !picker.inList && picker.key == index
@@ -1526,12 +1524,12 @@ private fun Keyboard(picker: Picker, accent: Color) {
         for (r in 0 until 4) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             for (c in 0 until 10) {
                 val index = r * 10 + c
-                val char = KEY_ROWS[index]
-                Key(index, (if (upper) char.uppercaseChar() else char.lowercaseChar()).toString(), 31.dp)
+                // Las letras se ven como se van a escribir.
+                Key(index, picker.keyAt(index).let { if (it == ' ') "␣" else it.toString() }, 31.dp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Key(KEY_SPACE, S.KEY_SPACE.s, 110.dp)
+            Key(KEY_SPACE, if (picker.account) listOf("ABC", "#+=", "abc")[picker.layer] else S.KEY_SPACE.s, 110.dp)
             Key(KEY_DELETE, "⌫", 110.dp)
             Key(KEY_OK, "OK", 111.dp)
         }
