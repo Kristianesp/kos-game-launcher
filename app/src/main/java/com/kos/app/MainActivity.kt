@@ -1912,6 +1912,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             var found = 0
             kotlinx.coroutines.coroutineScope {
+                if (wanted == CardStyle.Real) for (def in ui.systems.map { it.def }.filter { it.id in REAL_OWN }) launch {
+                    gate.withPermit { downloadArt(applicationContext, def, CardStyle.Real) }?.let { ui.arts[artKey(CardStyle.Real, def)] = it }
+                }
                 for (style in styles) for (def in systems) launch {
                     val file = ui.arts[artKey(style, def)] ?: gate.withPermit { downloadArt(applicationContext, def, style) } ?: return@launch
                     ui.arts[artKey(style, def)] = file
@@ -1987,6 +1990,8 @@ class MainActivity : ComponentActivity() {
         for (system in own + music) {
             val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
             for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
+            // En Realista, favoritos y música tienen imagen propia; mientras no esté bajada, y en el resto, su dibujo.
+            ui.arts[artKey(CardStyle.Real, system.def)] = system.def.takeIf { it.id in REAL_OWN }?.let { artFile(applicationContext, it, CardStyle.Real) } ?: art
         }
         ui.systems = own + found + music
         ui.reorder()

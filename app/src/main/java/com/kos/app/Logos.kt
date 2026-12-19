@@ -29,7 +29,7 @@ enum class CardStyle(private val text: S, val art: String?, val dark: Boolean, v
     // Baldosa de color con el logo en blanco encima: usa la imagen del logo (ver [artKey]).
     Tile(S.CARD_TILE, null, false, emptyList()),
     // Mando o consola en foto realista: imágenes propias de K'Os, del mismo aspecto para todos los sistemas.
-    Real(S.CARD_REAL, "real", true, listOf("$KOS/%s.webp"));
+    Real(S.CARD_REAL, "real2", true, listOf("$KOS/%s.webp"));
 
     val label: String get() = text.s
 }
@@ -51,6 +51,9 @@ val MODELS: Map<String, List<Model>> = mapOf(
     "nds" to listOf(Model("", null, "DSi XL"), Model("blanca", null, "DS Lite")),
     "n3ds" to listOf(Model("", null, "3DS"), Model("snes", null, "New 3DS XL")),
 )
+
+/** Sistemas propios de K'Os con imagen realista; los demás (colecciones, apps) conservan su dibujo. */
+val REAL_OWN = setOf(FAVORITES, MUSIC)
 
 /** Modelo elegido de cada sistema, por su posición en [MODELS]; lo carga y lo guarda MainActivity. */
 val modelPick = androidx.compose.runtime.mutableStateMapOf<String, Int>()
