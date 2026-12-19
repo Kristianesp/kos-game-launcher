@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -994,6 +995,8 @@ class MainActivity : ComponentActivity() {
             onPickerKey(picker, code, repeat)
             return true
         }
+        // La ficha solo se ve en la lista de juegos: si la pantalla cambió debajo (p. ej. al recargar), se cierra.
+        if (ui.details != null && ui.screen != Screen.Games) ui.details = null
         if (ui.details != null) {
             onDetailsKey(code, repeat)
             return true
@@ -1941,7 +1944,8 @@ class MainActivity : ComponentActivity() {
                 searchFor = library to hidden
             }
             val (items, plains) = searchItems
-            if (items.isEmpty() || ui.picker != null || ui.settingsOpen || ui.launching) return@launch
+            if (items.isEmpty()) { ui.message = S.NO_GAMES.s; return@launch }
+            if (ui.picker != null || ui.settingsOpen || ui.launching) return@launch
             ui.picker = Picker(Pick.Play, null, S.SEARCH_GAME.s, items, emptySet(), plains = plains)
         }
     }
@@ -1969,7 +1973,9 @@ class MainActivity : ComponentActivity() {
         val def = game.home ?: system.def
         lifecycleScope.launch {
             val info = withContext(Dispatchers.IO) { GameInfos.of(applicationContext, def)[game.file.name] }
-            if (ui.screen != Screen.Games || ui.picker != null || ui.settingsOpen || ui.launching) return@launch
+            // Mientras se leía se ha podido mover la selección o abrir otro panel: entonces la ficha ya no toca.
+            val still = ui.current === system && ui.games(system).getOrNull(ui.indexOf(system)) === game
+            if (!still || ui.screen != Screen.Games || ui.picker != null || ui.settingsOpen || ui.launching || ui.cartOpen || ui.shelfOpen || ui.viewer != null) return@launch
             ui.detailsDef = def
             ui.detailsInfo = info
             ui.detailsScroll.scrollTo(0)
@@ -1984,7 +1990,8 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 val scroll = ui.detailsScroll
                 val step = scroll.viewportSize * 0.6f * (if (code == KeyEvent.KEYCODE_DPAD_UP) -1 else 1)
-                lifecycleScope.launch { scroll.animateScrollBy(step) }
+                // La animación necesita el reloj de fotogramas de Compose, que lifecycleScope no trae.
+                lifecycleScope.launch(AndroidUiDispatcher.Main) { scroll.animateScrollBy(step) }
             }
             in CONFIRM -> if (repeat == 0) { ui.details = null; ui.current?.let { play(it, game, other = false) } }
             // El vídeo o la carátula a pantalla completa, encima de la ficha.
