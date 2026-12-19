@@ -404,8 +404,10 @@ Android's language; on PlayStation 2 it is chosen inside the BIOS itself. Game B
 
 1. Download the APK from [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
    (or build it, see below) and install it on the device.
-2. On first launch, grant file access so it can read your games.
-3. Put your games in `Roms/<system>` using ES-DE folder names (`gb`, `snes`, `psx`…).
+2. On first launch, press **A** and grant file access so it can read your games: *Allow access to all files*
+   on Android 11 and later, Android's storage permission on Android 8 to 10.
+3. Put your games in `Roms/<system>` using ES-DE folder names (`gb`, `snes`, `psx`…). If K'Os finds
+   none, **X** searches again and **START** opens the general settings.
 
 ### Updates
 

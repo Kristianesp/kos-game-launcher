@@ -396,8 +396,10 @@ juego o su menú.
 
 1. Descarga el APK desde [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
    (o compílalo, ver abajo) e instálalo en el dispositivo.
-2. Al abrirlo, concede el acceso a los archivos para que pueda leer tus juegos.
-3. Coloca los juegos en `Roms/<sistema>` con los nombres de carpeta de ES-DE (`gb`, `snes`, `psx`…).
+2. Al abrirlo, pulsa **A** y concede el acceso a los archivos para que pueda leer tus juegos: *Permitir acceso a
+   todos los archivos* en Android 11 y posteriores, el permiso de almacenamiento de Android en Android 8 a 10.
+3. Coloca los juegos en `Roms/<sistema>` con los nombres de carpeta de ES-DE (`gb`, `snes`, `psx`…). Si K'Os
+   no encuentra ninguno, **X** vuelve a buscar y **START** abre los ajustes generales.
 
 ### Actualizaciones
 

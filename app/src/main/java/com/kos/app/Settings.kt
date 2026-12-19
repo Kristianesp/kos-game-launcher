@@ -97,8 +97,8 @@ fun systemGroups(def: SystemDef): List<SettingsGroup> = listOf(
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
 ).filter { it.lines.isNotEmpty() }
 
-/** Lo que hay ahora mismo en el panel de ajustes. */
-fun settingsGroups(ui: UiState, def: SystemDef): List<SettingsGroup> = if (ui.settingsGeneral) sectionGroups(ui.settingsSection) else systemGroups(def)
+/** Lo que hay ahora mismo en el panel de ajustes. Sin ningún sistema [def] es null y solo quedan los generales. */
+fun settingsGroups(ui: UiState, def: SystemDef?): List<SettingsGroup> = if (ui.settingsGeneral || def == null) sectionGroups(ui.settingsSection) else systemGroups(def)
 
 /** Una opción: [options] son todos sus valores y [at] el elegido; [on] la hace un interruptor; si no, es un botón con [value]. */
 class Setting(val name: String, val help: String, val options: List<String> = emptyList(), val at: Int = -1, val on: Boolean? = null, val value: String = "") {
@@ -107,8 +107,10 @@ class Setting(val name: String, val help: String, val options: List<String> = em
 }
 
 /** Nombre, ayuda y valores de la opción [id]. El orden de los valores es el mismo en que los recorre MainActivity. */
-fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setting {
-    val def = system.def
+fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Setting {
+    // Sin ningún sistema (biblioteca vacía) las opciones de uno no tienen de quién ser: salen vacías.
+    val def = system?.def
+    val none = Setting("", "")
     fun pick(name: S, help: S, options: List<String>, at: Int) = Setting(name.s, help.s, options, at)
     fun flip(name: S, help: S, on: Boolean) = Setting(name.s, help.s, on = on)
     fun act(name: S, help: S, value: String) = Setting(name.s, help.s, value = value)
@@ -117,8 +119,8 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
     val worker = (context as? MainActivity)?.scrapeWorker
     val running = worker?.takeIf { it.total > 0 }?.let { S.SCRAPE_RUNNING.s(it.done, it.total) }
     return when (id) {
-        0 -> filtersFor(def).let { all -> pick(S.FILTER, S.HELP_FILTER, all.map { it.label }, all.indexOf(ui.filters[def.id] ?: Filter.None)) }
-        1 -> framesFor(def).let { all -> pick(S.FRAMING, S.HELP_FRAMING, all.map { it.label }, all.indexOf(ui.frames[def.id] ?: Frame.Original)) }
+        0 -> if (def == null) none else filtersFor(def).let { all -> pick(S.FILTER, S.HELP_FILTER, all.map { it.label }, all.indexOf(ui.filters[def.id] ?: Filter.None)) }
+        1 -> if (def == null) none else framesFor(def).let { all -> pick(S.FRAMING, S.HELP_FRAMING, all.map { it.label }, all.indexOf(ui.frames[def.id] ?: Frame.Original)) }
         2 -> pick(S.SYSTEM_CARDS, S.HELP_CARDS, CardStyle.entries.map { it.label }, ui.cards.ordinal)
         3 -> look(S.STAGE_COVERS, S.HELP_COVERS, ui.covers)
         4 -> pick(S.BEZELS, S.HELP_BEZELS, listOf(S.BEZEL_COLOR.s, S.BEZEL_BLACK.s), if (ui.oled) 1 else 0)
@@ -126,16 +128,16 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         6 -> pick(S.GAME_ORDER, S.HELP_ORDER, Sort.entries.map { it.label }, ui.sort.ordinal)
         7 -> flip(S.BUTTON_LEGEND, S.HELP_LEGEND, ui.legend)
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)
-        8 -> pick(
+        8 -> if (def == null) none else pick(
             S.EMULATOR, S.HELP_EMULATOR,
             def.options.map { it.label + if (installed(context, it)) "" else "  (${S.NOT_INSTALLED.s})" }, def.options.indexOf(def.active),
         )
         9 -> act(S.UPDATE, S.HELP_UPDATE, ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" })
         10 -> act(S.IN_GAME_MENU, S.HELP_IN_GAME, if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s)
-        11 -> flip(S.MEDIA_CROP, S.HELP_CROP, cropsMedia(def))
-        12 -> pick(S.MEDIA_TURN, S.HELP_TURN, listOf(S.MEDIA_TURN_FLAT.s, S.MEDIA_TURN_UP.s), if (standsUpright(def)) 1 else 0)
+        11 -> if (def == null) none else flip(S.MEDIA_CROP, S.HELP_CROP, cropsMedia(def))
+        12 -> if (def == null) none else pick(S.MEDIA_TURN, S.HELP_TURN, listOf(S.MEDIA_TURN_FLAT.s, S.MEDIA_TURN_UP.s), if (standsUpright(def)) 1 else 0)
         13 -> pick(S.DUAL, S.HELP_DUAL, listOf(S.DUAL_OFF.s, S.DUAL_STAGE.s, S.DUAL_LIST.s), Dual.mode)
-        14 -> act(S.GAME_SCREEN, S.HELP_GAME_SCREEN, Dual.label(context, def))
+        14 -> if (def == null) none else act(S.GAME_SCREEN, S.HELP_GAME_SCREEN, Dual.label(context, def))
         15 -> pick(
             S.VIDEOS, S.HELP_VIDEOS,
             listOf(S.VIDEOS_OFF.s) + VIDEO_DELAYS.map { if (it == 0) S.VIDEOS_NOW.s else S.VIDEOS_AFTER.s(it) },
@@ -144,11 +146,11 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         21 -> flip(S.REFLECTION, S.HELP_REFLECTION, Reflections)
         23 -> pick(S.THEME, S.HELP_THEME, Theme.entries.map { it.label }, skin.ordinal)
         24 -> flip(S.CARD_BACK, S.HELP_CARD_BACK, ui.cardBack)
-        25 -> pick(S.SYSTEM_LABEL, S.HELP_SYSTEM_LABEL, ui.labelChoices.map { labelFolderName(it) }, ui.labelChoices.indexOf(Labels.chosen[def.id]))
+        25 -> if (def == null) none else pick(S.SYSTEM_LABEL, S.HELP_SYSTEM_LABEL, ui.labelChoices.map { labelFolderName(it) }, ui.labelChoices.indexOf(Labels.chosen[def.id]))
         26 -> size(S.SIZE, S.HELP_STAGE_SIZE, Dual.stageSize)
         27 -> act(S.SHELF_NEW, S.HELP_SHELF_NEW, S.CREATE.s)
         28 -> act(S.SHELF_NEW_APPS, S.HELP_SHELF_NEW_APPS, S.CREATE.s)
-        29 -> act(S.EMU_APP, S.HELP_EMU_APP, Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
+        29 -> if (def == null) none else act(S.EMU_APP, S.HELP_EMU_APP, Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
         30 -> flip(S.VISUAL_EFFECTS, S.HELP_VISUAL_EFFECTS, VisualEffects)
         31 -> look(S.STAGE_COVERS, S.HELP_STAGE_COVERS, Dual.stageCovers)
         32 -> size(S.LIST_SIZE, S.HELP_LIST_SIZE, Dual.listSize)
@@ -156,7 +158,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         34 -> act(S.SCRAPE_ACCOUNT, S.HELP_SCRAPE_ACCOUNT, if (ui.scrapeAccount) S.SCRAPE_ACCOUNT_OK.s else S.SCRAPE_NO_ACCOUNT.s)
         35 -> pick(S.SCRAPE_WHEN, S.HELP_SCRAPE_WHEN, listOf(S.SCRAPE_WHEN_MANUAL.s, S.SCRAPE_WHEN_AUTO.s), if (ScrapeSettings.auto) 1 else 0)
         36 -> pick(S.SCRAPE_REGION, S.HELP_SCRAPE_REGION, ScrapeRegion.entries.map { it.label.s }, ScrapeSettings.region.ordinal)
-        46 -> act(S.SCRAPE_NOW, S.HELP_SCRAPE_NOW, running ?: S.SCRAPE_NOW_SYSTEM.s(def.name))
+        46 -> act(S.SCRAPE_NOW, S.HELP_SCRAPE_NOW, running ?: S.SCRAPE_NOW_SYSTEM.s(def?.name ?: "—"))
         47 -> act(S.SCRAPE_NOW_ALL, S.HELP_SCRAPE_ALL, running ?: S.SCRAPE_EVERYWHERE.s)
         48 -> pick(S.SYSTEMS_LAYOUT, S.HELP_SYSTEMS_LAYOUT, listOf(S.LAYOUT_CAROUSEL.s, S.LAYOUT_GRID.s), ui.systemsLayout.ordinal)
         49 -> size(S.SIZE, S.HELP_SYSTEMS_SIZE, ui.systemsSize)
@@ -183,10 +185,10 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
  * sistema, su logo y el cartucho del juego elegido, que enseña cada cambio al momento.
  */
 @Composable
-internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
+internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) {
     val context = LocalContext.current
     val panel = Panel
-    val groups = settingsGroups(ui, system.def)
+    val groups = settingsGroups(ui, system?.def)
     val current = settingOf(context, ui, system, ui.settingsRow)
     val rail = ui.settingsGeneral && ui.settingsRail
     Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, 0.16f), panel))))
@@ -197,7 +199,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f)) {
                 Column(Modifier.width(side).fillMaxHeight(), horizontalAlignment = if (ui.settingsGeneral) Alignment.Start else Alignment.CenterHorizontally) {
-                    if (ui.settingsGeneral) Rail(ui.settingsSection, rail, panel, accent) else Preview(ui, system, accent, side)
+                    if (ui.settingsGeneral || system == null) Rail(ui.settingsSection, rail, panel, accent) else Preview(ui, system, accent, side)
                 }
                 Spacer(Modifier.width(gap))
                 Groups(ui, system, groups, width, accent)
@@ -365,11 +367,11 @@ private fun Preview(ui: UiState, system: GameSystem, accent: Color, side: Dp) {
 /** Las opciones, por grupos. Si no caben, la columna se mueve lo justo para enseñar la elegida. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>, width: Dp, accent: Color) {
+private fun Groups(ui: UiState, system: GameSystem?, groups: List<SettingsGroup>, width: Dp, accent: Color) {
     val context = LocalContext.current
     val scroll = rememberScrollState()
     val top = groups.firstOrNull()?.lines?.firstOrNull()?.contains(ui.settingsRow) == true
-    LaunchedEffect(top, ui.settingsSection, system.def.id) { if (top) scroll.scrollTo(0) }
+    LaunchedEffect(top, ui.settingsSection, system?.def?.id) { if (top) scroll.scrollTo(0) }
     Column(Modifier.width(width).fillMaxHeight().verticalScroll(scroll, enabled = false)) {
         groups.forEachIndexed { at, group ->
             if (at > 0) Spacer(Modifier.height(10.dp))
@@ -388,7 +390,7 @@ private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>,
                     for (id in line) key(id) {
                         val selected = id == ui.settingsRow && !(ui.settingsGeneral && ui.settingsRail)
                         val view = remember { BringIntoViewRequester() }
-                        LaunchedEffect(selected, system.def.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView() }
+                        LaunchedEffect(selected, system?.def?.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView() }
                         val setting = settingOf(context, ui, system, id)
                         Box(Modifier.weight(1f).bringIntoViewRequester(view)) {
                             if (tiles) Tile(setting, selected, accent) else Option(id, setting, selected, width - 8.dp, accent, arrows = !ui.settingsGeneral)

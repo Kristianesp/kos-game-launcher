@@ -775,6 +775,11 @@ enum class S(private vararg val t: String) {
         "Appuyez sur A et activez « Autoriser l'accès à tous les fichiers »", "Drücke A und aktiviere «Zugriff auf alle Dateien erlauben»",
         "Premi A e attiva «Consenti l'accesso a tutti i file»", "Prime A e ativa «Permitir acesso a todos os ficheiros»",
     ),
+    NEED_ACCESS_HOW_OLD(
+        "Press A and let K'Os access your files", "Pulsa A y deja que K'Os acceda a tus archivos",
+        "Appuyez sur A et autorisez K'Os à accéder à vos fichiers", "Drücke A und erlaube K'Os den Zugriff auf deine Dateien",
+        "Premi A e consenti a K'Os di accedere ai tuoi file", "Prime A e deixa o K'Os aceder aos teus ficheiros",
+    ),
     SEARCHING_GAMES("Looking for games…", "Buscando juegos…", "Recherche des jeux…", "Spiele werden gesucht…", "Ricerca dei giochi…", "A procurar jogos…"),
     NO_GAMES("No games", "No hay juegos", "Aucun jeu", "Keine Spiele", "Nessun gioco", "Sem jogos"),
     NO_GAMES_HOW(
@@ -857,5 +862,5 @@ enum class S(private vararg val t: String) {
 
 /** Textos corridos que nombran un botón por su letra: también siguen las letras elegidas. */
 private val PAD_PROSE by lazy {
-    setOf(S.SHELF_EMPTY, S.SHELF_DELETE_SURE, S.SAVER_GO, S.HELP_SCRAPE_NOW, S.HELP_VIDEO_SOUND, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.NEED_ACCESS_HOW, S.NO_GAMES_HOW, S.NO_MUSIC_HOW)
+    setOf(S.SHELF_EMPTY, S.SHELF_DELETE_SURE, S.SAVER_GO, S.HELP_SCRAPE_NOW, S.HELP_VIDEO_SOUND, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.NEED_ACCESS_HOW, S.NEED_ACCESS_HOW_OLD, S.NO_GAMES_HOW, S.NO_MUSIC_HOW)
 }

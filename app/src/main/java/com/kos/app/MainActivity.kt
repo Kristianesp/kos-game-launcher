@@ -1,7 +1,11 @@
 package com.kos.app
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
@@ -9,6 +13,7 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +41,15 @@ val SAVER_DELAYS = listOf(0, 10, 20, 30, 60, 120, 300)
 
 /** Clave de [UiState.arts]: el arte de un sistema en un estilo de tarjeta. */
 fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
+
+/** Desde Android 11 los juegos se leen con «acceso a todos los archivos»; antes basta el permiso de almacenamiento. */
+@get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
+val allFilesAccess: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
+/** Si K'Os puede leer y escribir en la memoria: juegos, imágenes y ajustes de RetroArch. */
+fun storageAccess(context: Context): Boolean =
+    if (allFilesAccess) Environment.isExternalStorageManager()
+    else context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
 enum class Screen { Systems, Games, Recent, Music }
 
@@ -292,6 +306,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Android 8 a 10: el permiso de almacenamiento se pide con el diálogo de Android; al darlo se buscan los juegos. */
+    private val askStorage = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { checkAccess() }
+
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val waiting = pending
         pending = null
@@ -479,16 +496,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        val access = Environment.isExternalStorageManager()
-        if (access && (!ui.hasAccess || ui.systems.isEmpty())) rescan()
-        ui.hasAccess = access
-        if (!access) ui.loading = false
+        val access = checkAccess()
         displaysChanged()
         returned(displayId)
         askGameKeys()
         checkUpdate(silent = true)
         offerUpdate()
         if (access && !ui.loading) findLabels(force = false)
+    }
+
+    /**
+     * Mira si hay permiso para leer los juegos y, recién dado o sin nada encontrado, vuelve a buscar. Con una
+     * búsqueda en marcha no lanza otra: tras el diálogo del permiso llegan su respuesta y onResume seguidos.
+     */
+    private fun checkAccess(): Boolean {
+        val access = storageAccess(this)
+        if (access && (!ui.hasAccess || ui.systems.isEmpty() && !ui.loading)) rescan()
+        ui.hasAccess = access
+        if (!access) ui.loading = false
+        return access
     }
 
     /**
@@ -764,6 +790,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun askAccess() {
+        if (!allFilesAccess) {
+            // Con «no volver a preguntar» Android ya no enseña el diálogo: queda dar el permiso en la ficha de la app.
+            val write = Manifest.permission.WRITE_EXTERNAL_STORAGE
+            if (prefs.getBoolean("storage_asked", false) && !shouldShowRequestPermissionRationale(write)) {
+                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+                return
+            }
+            prefs.edit().putBoolean("storage_asked", true).apply()
+            askStorage.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, write))
+            return
+        }
         val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
         runCatching { startActivity(intent) }
             .onFailure { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
@@ -825,7 +862,7 @@ class MainActivity : ComponentActivity() {
             if (code in CONFIRM && repeat == 0) askAccess()
             return code != KeyEvent.KEYCODE_BACK
         }
-        val system = ui.current ?: return code != KeyEvent.KEYCODE_BACK
+        val system = ui.current
         if (ui.launching || opening) return true
         if (ui.viewer != null) {
             if (repeat == 0 && (code in CONFIRM || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BACK)) ui.viewer = null
@@ -844,6 +881,14 @@ class MainActivity : ComponentActivity() {
         }
         ui.picker?.let { picker ->
             onPickerKey(picker, code, repeat)
+            return true
+        }
+        // Sin ningún sistema (biblioteca vacía) quedan volver a buscar (X) y los ajustes generales (START).
+        if (system == null) {
+            if (ui.settingsOpen) onSettingsKey(null, code, repeat)
+            else if (code == KeyEvent.KEYCODE_BACK) return false
+            else if (repeat == 0 && code == KeyEvent.KEYCODE_BUTTON_X && !ui.loading) rescan()
+            else if (repeat == 0 && code == KeyEvent.KEYCODE_BUTTON_START) openSettings(general = true)
             return true
         }
         if (ui.shelfOpen) {
@@ -1205,11 +1250,12 @@ class MainActivity : ComponentActivity() {
 
     /** Deja elegida una opción que exista y, en los ajustes de un sistema, busca sus imágenes de etiqueta. */
     private fun tuneSystem() {
-        val def = ui.current?.def ?: return
-        readLook(def)
+        // Sin ningún sistema solo hay ajustes generales, pero la opción elegida también tiene que existir.
+        val def = ui.current?.def
+        if (def != null) readLook(def)
         val rows = settingsGroups(ui, def).flatMap { it.lines }.flatten()
         if (ui.settingsRow !in rows) ui.settingsRow = rows.first()
-        if (ui.settingsGeneral) return
+        if (ui.settingsGeneral || def == null) return
         // La elegida está siempre, aunque su carpeta ya no exista o aún no se haya leído el disco.
         fun choices(folders: List<String>) = (listOf(null, COVERS_CHOICE) + folders + Labels.chosen[def.id]).distinct()
         ui.labelChoices = choices(emptyList())
@@ -1224,7 +1270,7 @@ class MainActivity : ComponentActivity() {
      * son muchos. En los generales los lados solo mueven: a la izquierda están las secciones. En los de un sistema,
      * que no tienen secciones, también cambian el valor.
      */
-    private fun onSettingsKey(system: GameSystem, code: Int, repeat: Int) {
+    private fun onSettingsKey(system: GameSystem?, code: Int, repeat: Int) {
         if (ui.settingsPick >= 0) {
             val setting = settingOf(this, ui, system, ui.settingsRow)
             val count = setting.options.size
@@ -1251,7 +1297,7 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        val lines = settingsGroups(ui, system.def).flatMap { it.lines }
+        val lines = settingsGroups(ui, system?.def).flatMap { it.lines }
         val at = lines.indexOfFirst { ui.settingsRow in it }.coerceAtLeast(0)
         val column = lines[at].indexOf(ui.settingsRow)
         fun toLine(step: Int) { ui.settingsRow = lines[(at + step + lines.size) % lines.size].let { it[column.coerceIn(0, it.lastIndex)] } }
@@ -1390,8 +1436,9 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun changeSetting(system: GameSystem, delta: Int) {
-        val def = system.def
+    private fun changeSetting(system: GameSystem?, delta: Int) {
+        // Sin ningún sistema (biblioteca vacía) las opciones de uno no se tocan: no se pueden elegir.
+        val def = system?.def
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             27, 28 -> {
@@ -1399,7 +1446,7 @@ class MainActivity : ComponentActivity() {
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
             }
-            29 -> if (delta > 0) pickEmulator(def) else Emulators.extra.remove(def.id)?.let { app ->
+            29 -> if (def == null) Unit else if (delta > 0) pickEmulator(def) else Emulators.extra.remove(def.id)?.let { app ->
                 if (Emulators.chosen[def.id] == app.label) { Emulators.chosen.remove(def.id); prefs.edit().remove("emu_${def.id}").apply() }
                 prefs.edit().remove("emu_app_${def.id}").apply()
                 readLook(def)
@@ -1484,30 +1531,30 @@ class MainActivity : ComponentActivity() {
                 if (choice >= 0) Dual.videoDelay = choice
                 prefs.edit().putBoolean("videos", Dual.videos).putInt("video_delay", Dual.videoDelay).apply()
             }
-            14 -> {
+            14 -> if (def != null) {
                 val count = Dual.displays(this).size.coerceAtLeast(1)
                 val screen = ((Dual.gameScreen[def.id] ?: 0) + delta + count) % count
                 Dual.gameScreen[def.id] = screen
                 prefs.edit().putInt("game_screen_${def.id}", screen).apply()
             }
-            12 -> {
+            12 -> if (def != null) {
                 val upright = !standsUpright(def)
                 MediaUpright[def.id] = upright
                 prefs.edit().putBoolean("upright_${def.id}", upright).apply()
             }
-            11 -> {
+            11 -> if (def != null) {
                 val crop = !cropsMedia(def)
                 MediaCrop[def.id] = crop
                 prefs.edit().putBoolean("crop_${def.id}", crop).apply()
             }
-            0 -> {
+            0 -> if (def != null) {
                 val options = filtersFor(def)
                 if (options.size < 2) { ui.message = S.FILTERS_ELSEWHERE.s(def.name); return }
                 val filter = step(options, filterOf(def), delta)
                 prefs.edit().putInt("filter_${def.id}", filter.ordinal).apply()
                 ui.filters[def.id] = filter
             }
-            1 -> {
+            1 -> if (def != null) {
                 val options = framesFor(def)
                 if (options.size < 2) { ui.message = S.FRAMING_ELSEWHERE.s(def.name); return }
                 val frame = step(options, frameOf(def), delta)
@@ -1544,7 +1591,7 @@ class MainActivity : ComponentActivity() {
                 I18n.choice = step(options, I18n.choice, delta)
                 prefs.edit().putInt("lang", I18n.choice?.ordinal ?: -1).apply()
             }
-            8 -> {
+            8 -> if (def != null) {
                 if (def.options.size < 2) { ui.message = S.ONLY_EMULATOR.s(def.name); return }
                 val choice = step(def.options, def.active, delta)
                 Emulators.chosen[def.id] = choice.label
@@ -1552,7 +1599,7 @@ class MainActivity : ComponentActivity() {
                 readLook(def)
                 if (!installed(applicationContext, choice)) ui.message = S.EMULATOR_MISSING.s(choice.label.substringBefore(" · "))
             }
-            25 -> {
+            25 -> if (def != null) {
                 val folder = step(ui.labelChoices, Labels.chosen[def.id], delta)
                 if (folder == null) Labels.chosen.remove(def.id) else Labels.chosen[def.id] = folder
                 prefs.edit().apply { if (folder == null) remove("label_${def.id}") else putString("label_${def.id}", folder) }.apply()
@@ -1585,7 +1632,7 @@ class MainActivity : ComponentActivity() {
             6 -> {
                 val sort = step(Sort.entries, ui.sort, delta)
                 prefs.edit().putInt("sort", sort.ordinal).apply()
-                reorder(system) { ui.sort = sort }
+                if (system == null) { ui.sort = sort; ui.reorder() } else reorder(system) { ui.sort = sort }
             }
         }
     }

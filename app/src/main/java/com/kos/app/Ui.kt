@@ -151,7 +151,7 @@ private fun Screens(ui: UiState) {
     Box(Modifier.fillMaxSize().then(backdrop(ui.face))) {
         CompositionLocalProvider(LocalSpot provides spot) {
         when {
-            !ui.hasAccess -> Notice(S.NEED_ACCESS.s, S.NEED_ACCESS_HOW.s)
+            !ui.hasAccess -> Notice(S.NEED_ACCESS.s, (if (allFilesAccess) S.NEED_ACCESS_HOW else S.NEED_ACCESS_HOW_OLD).s)
             ui.loading -> Notice(S.SEARCHING_GAMES.s, "")
             ui.systems.isEmpty() -> Notice(S.NO_GAMES.s, S.NO_GAMES_HOW.s)
             else -> AnimatedContent(
@@ -187,7 +187,8 @@ private fun Screens(ui: UiState) {
             val wait = if (Dual.second != null && Dual.stageMedia && home != null && chosen != null) launchMillis(home, chosen) - IRIS_MILLIS else 0L
             Iris(ui.launching, wait.coerceAtLeast(0L))
         }
-        if (ui.settingsOpen) ui.current?.let { Settings(ui, it, accent) }
+        // Sin sistemas (biblioteca vacía) también se abren los ajustes generales.
+        if (ui.settingsOpen) Settings(ui, ui.current, accent)
         if (ui.cartOpen) CartPanel(ui, accent)
         if (ui.shelfOpen) ui.current?.let { ShelfPanel(ui, it, accent) }
         ui.picker?.let { PickerPanel(it, accent) }
