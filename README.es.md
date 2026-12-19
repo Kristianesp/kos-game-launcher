@@ -104,7 +104,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   ![Más cartuchos redibujados a partir de fotos: Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-2, CPS-1, CPS-3, Naomi, Atomiswave y la bartop de Arcade con su marquesina](docs/cartuchos-fotos-2.png)
 
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada. Las líneas del CRT se adaptan a la resolución de cada pantalla, para que salgan parejas también en las pequeñas.
-- **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla (**Ajustes › K'Os › Marcos**).
+- **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla (**Ajustes › Emulación › Marcos**).
 - **Tarjetas de sistema** con texto, logo, mando o consola, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Sistemas › Fondo de las tarjetas**) y dejar solo el dibujo. Sobre las tarjetas va el logo del sistema elegido, y cuántos juegos tiene, en la línea de arriba, entre la hora y la batería.
 
   ![Tarjetas de sistema sin recuadro de fondo](docs/tarjetas-sin-fondo.png)
@@ -116,13 +116,13 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
   últimos juegos que has abierto, de cualquier sistema, cada uno con la foto del momento en que lo cerraste (en
   RetroArch; en los demás emuladores, su carátula). Al abrirlo, la foto crece y el juego sigue ahí mismo. En RetroArch, al salir de un juego con el menú de
   K'Os se guarda solo en el punto exacto, y al abrirlo otra vez sigues ahí; *Reiniciar juego*, en el menú, empieza de
-  cero. Tus ranuras de guardado no se tocan. Se desactiva en **Ajustes › Juegos › Seguir donde lo
+  cero. Tus ranuras de guardado no se tocan. Se desactiva en **Ajustes › Emulación › Seguir donde lo
   dejaste**.
 
   ![Los últimos juegos, con la foto de donde se dejaron](docs/recientes.png)
 - **Botones más rápidos.** En las consolas 2D, RetroArch se adelanta un fotograma a lo que pulsas (*preemptive
   frames*, con un solo fotograma). Solo repite trabajo al pulsar algo, así que apenas gasta: en una AYN Thor no se nota en SNES ni en
-  Mega Drive y sube un 12 % el uso de CPU en Game Boy Advance. Se apaga en **Ajustes › Juegos › Botones más rápidos**.
+  Mega Drive y sube un 12 % el uso de CPU en Game Boy Advance. Se apaga en **Ajustes › Emulación › Botones más rápidos**.
 - **Sin carteles de RetroArch.** Los juegos abiertos desde K'Os no enseñan sus avisos (guardado, cargado, configuración…).
 - **Colecciones y favoritos.** Los juegos marcados con **SELECT** forman solos la colección
   **Favoritos**, al principio de la lista de sistemas. En **Ajustes › Sistemas › Nueva colección** se
@@ -155,7 +155,7 @@ Las capturas muestran la aplicación con una colección personal; las carátulas
 - **Barra de estado** con hora, batería, wifi y bluetooth.
 - **Pantallas 4:3 y panorámicas.** La interfaz se escala sola a cualquier resolución.
 - **Leyenda de botones** dibujada como teclas al pie de cada pantalla; se puede ocultar en ajustes.
-- **Ajustes claros.** Cada sección y cada opción lleva su icono de color, los grupos tienen título y todo se maneja con la cruceta y **A**.
+- **Ajustes claros.** Siete secciones (Aspecto, Sistemas, Juegos, Emulación, Dos pantallas, Scraper y K'Os); cada sección y cada opción lleva su icono de color, los grupos tienen título y todo se maneja con la cruceta y **A**.
 - **Arranque limpio sin cartucho.** En las vistas de carátula, al abrir un juego la pantalla se cierra en círculo, aguanta en negro mientras el emulador arranca debajo y se deshace despacio en baldosas cuando el juego ya está delante (con el menú en el juego activado).
 - **Recreativas sin muebles.** En CPS-1, CPS-2, CPS-3, Naomi y Arcade, la imagen de «soporte» de ScreenScraper es la foto del mueble: K'Os no la usa ni la baja, y enseña siempre su cartucho o placa con la carátula. El cartucho de Neo Geo está calcado de las fotos reales (medidas, negro mate y estrías), para que no se note qué juegos tienen foto.
 - **Seis idiomas.** Español, inglés, francés, alemán, italiano y portugués; sigue el idioma del
@@ -360,7 +360,7 @@ juego o su menú.
 Cada vez que arranca, K'Os pregunta a GitHub si hay una versión más nueva y, si la hay, ofrece
 instalarla: **A** descarga el APK y se lo pasa al instalador de Android, que pide confirmación (la primera
 vez, también permiso para instalar aplicaciones desde K'Os); **B** lo deja para el próximo arranque. Si la
-WiFi aún no ha conectado lo reintenta, y al volver a K'Os horas después mira otra vez. En **START → K'Os ›
+WiFi aún no ha conectado lo reintenta, y al volver a K'Os pasados más de diez minutos mira otra vez. En **START → K'Os ›
 Actualización** puedes buscar a mano. Android solo acepta la actualización si va firmada con la misma
 clave que la versión instalada. La 0.1 beta no trae actualizador y se firmó con otra clave:
 desinstálala e instala la 0.2 a mano una vez (favoritos y ajustes empiezan de cero).
@@ -394,7 +394,7 @@ de la máquina, así que no se instala encima de una versión oficial. Para usar
   botones **Buscar ahora**, para el sistema en el que estás o para todos.
 - **Región preferida** de las imágenes cuando un juego tiene varias: automática (la de tu archivo),
   Europa, EE. UU., Japón o España.
-- **Pantalla en negro al descargar**: si no tocas nada en el tiempo que elijas en **Ajustes › Aspecto › Pantalla en negro** (20 segundos, o nunca), las pantallas pasan a negro (apagadas, en una OLED) y la descarga sigue sin que la consola se duerma, salvo con menos del 15 % de batería sin enchufar. El primer botón solo las despierta. **Activar ahora** las pone en negro al momento, se descargue o no.
+- **Pantalla en negro al descargar**: si no tocas nada en el tiempo que elijas en **Ajustes › Scraper › Pantalla en negro** (20 segundos, o nunca), las pantallas pasan a negro (apagadas, en una OLED) y la descarga sigue sin que la consola se duerma, salvo con menos del 15 % de batería sin enchufar. El primer botón solo las despierta. **Activar ahora** las pone en negro al momento, se descargue o no.
 
   ![Ajustes de la pantalla en negro: cuándo se activa al descargar y activarla ahora](docs/ajustes-negro.png)
 - **Un juego concreto**: mantén **X** en la lista de juegos. Si no aparece, escribe su título con

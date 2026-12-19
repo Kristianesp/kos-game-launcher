@@ -1297,7 +1297,7 @@ class MainActivity : ComponentActivity() {
     private var updateRetry: kotlinx.coroutines.Job? = null
 
     /**
-     * Busca una versión nueva en GitHub. En silencio, al arrancar y al volver a K'Os si hace horas de la última vez:
+     * Busca una versión nueva en GitHub. En silencio, al arrancar y al volver a K'Os si hace más de diez minutos de la última vez:
      * solo avisa si la hay, y sin conexión (la WiFi tarda en volver al encender) lo intenta unas veces más.
      */
     private fun checkUpdate(silent: Boolean, attempt: Int = 0) {
@@ -1877,7 +1877,7 @@ class MainActivity : ComponentActivity() {
         /** Cuándo contestó GitHub por última vez y qué versión se ha dejado para luego, en este arranque de la app. */
         private var checkedAt = 0L
         private var declined: String? = null
-        const val RECHECK_MS = 6 * 3600_000L
+        const val RECHECK_MS = 10 * 60_000L
         val RETRY_MS = listOf(5_000L, 15_000L, 45_000L)
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(

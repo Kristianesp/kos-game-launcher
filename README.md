@@ -106,7 +106,7 @@ The screenshots show the app with a personal collection; box art and console ima
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image. The CRT scanlines adapt to each screen's resolution, so they come out even on small ones too.
-- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › K'Os › Bezels**).
+- **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › Emulation › Bezels**).
 - **System cards** with text, logo, controller or console art, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Systems › Card background**) and show just the drawing. The logo of the selected system sits above the cards, and its game count on the top line, between the time and the battery.
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
@@ -128,12 +128,12 @@ The screenshots show the app with a personal collection; box art and console ima
   games you opened, from any system, each with a picture of the moment you closed it (in RetroArch; with other
   emulators, its cover). Open it and the picture grows into the game, right where it was. In RetroArch, leaving a game from K'Os's menu saves the exact spot by
   itself, and opening it again takes you back there; *Restart game*, in the menu, starts over. Your own save
-  slots are not touched. Turn it off in **Settings › Games › Resume where you left off**.
+  slots are not touched. Turn it off in **Settings › Emulation › Resume where you left off**.
 
   ![The latest games, with a picture of where you left them](docs/recientes.png)
 - **Faster buttons.** On 2D consoles, RetroArch runs one frame ahead of what you press (*preemptive frames*, a
   single frame). It only repeats work when you press something, so it costs very little: on an AYN Thor it does not show on SNES or
-  Mega Drive and adds 12 % CPU use on Game Boy Advance. Turn it off in **Settings › Games › Faster buttons**.
+  Mega Drive and adds 12 % CPU use on Game Boy Advance. Turn it off in **Settings › Emulation › Faster buttons**.
 - **No RetroArch pop-ups.** Games opened from K'Os do not show its notices (saved, loaded, configuration…).
 - **Collections and favourites.** Games marked with **SELECT** form the **Favourites** collection on
   their own, first in the system list. **Settings › Systems › New collection** creates others with games
@@ -165,7 +165,7 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
 - **4:3 and widescreen displays.** The interface scales itself to any resolution.
 - **Button legend** drawn as key caps at the bottom of each screen; it can be hidden in settings.
-- **Clear settings.** Every section and option has its own coloured icon, groups are titled, and everything works with the d-pad and **A**.
+- **Clear settings.** Seven sections (Look, Systems, Games, Emulation, Two screens, Scraper and K'Os); every section and option has its own coloured icon, groups are titled, and everything works with the d-pad and **A**.
 - **Clean start without a cartridge.** In cover views, opening a game closes the screen in a circle, holds black while the emulator starts underneath and slowly dissolves into tiles once the game is in front (with the in-game menu enabled).
 - **Arcade boards without cabinets.** For CPS-1, CPS-2, CPS-3, Naomi and Arcade, ScreenScraper's "physical media" picture is a photo of the cabinet: K'Os neither uses nor downloads it and always shows its own cartridge or board with the cover. The Neo Geo cartridge is traced from the real photos (measurements, matte black and ridges), so you cannot tell which games have one.
 - **Six languages.** English, Spanish, French, German, Italian and Portuguese; follows the system
@@ -368,7 +368,7 @@ Android's language; on PlayStation 2 it is chosen inside the BIOS itself. Game B
 Every time it starts, K'Os asks GitHub whether there is a newer release and, if so, offers to install it:
 **A** downloads the APK and hands it to the Android installer, which asks for confirmation (the first time,
 also for permission to install apps from K'Os); **B** leaves it for the next start. If the WiFi is not up yet
-it tries again, and coming back to K'Os hours later it checks once more. In **START → K'Os › Update** you can
+it tries again, and coming back to K'Os more than ten minutes later it checks once more. In **START → K'Os › Update** you can
 check by hand. Android only accepts the update if it is signed with the same key
 as the installed version. The 0.1 beta has no updater and was signed with a different key:
 uninstall it and install 0.2 by hand once (favourites and settings start from scratch).
@@ -402,7 +402,7 @@ machine's debug key, so it will not install over an official release. To use you
   **Search now** buttons, for the system you are on or for all of them.
 - **Preferred region** for the images when a game has several: automatic (from your file),
   Europe, USA, Japan or Spain.
-- **Black screen while downloading**: if you touch nothing for the time set in **Settings › Look › Black screen** (20 seconds, or never), the screens go black (off, on an OLED) and the download goes on without the console going to sleep, except below 15 % battery when unplugged. The first button only wakes them. **Turn on now** blacks them out at once, downloading or not.
+- **Black screen while downloading**: if you touch nothing for the time set in **Settings › Scraper › Black screen** (20 seconds, or never), the screens go black (off, on an OLED) and the download goes on without the console going to sleep, except below 15 % battery when unplugged. The first button only wakes them. **Turn on now** blacks them out at once, downloading or not.
 
   ![Black screen settings: when it starts while downloading, and turn it on now](docs/ajustes-negro.png)
 - **One game**: hold **X** in the game list. If it is not found, type its title with K'Os' keyboard

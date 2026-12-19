@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
 
 /** Secciones de los ajustes generales (START): la columna de la izquierda. L1 y R1 también pasan de una a otra. */
 enum class Section(val title: S) {
-    Look(S.TAB_LOOK), Systems(S.TAB_SYSTEMS), Games(S.TAB_GAMES), Dual(S.TAB_DUAL), Scraper(S.TAB_SCRAPER), App(S.TAB_APP);
+    Look(S.TAB_LOOK), Systems(S.TAB_SYSTEMS), Games(S.TAB_GAMES), Play(S.TAB_PLAY), Dual(S.TAB_DUAL), Scraper(S.TAB_SCRAPER), App(S.TAB_APP);
 
     companion object {
         /** Las que tienen sentido en esta consola: la de dos pantallas, solo si las hay. */
@@ -75,16 +75,19 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 
 /** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
-    Section.Look -> listOf(group(null, 23), group(S.GROUP_EFFECTS, 30, 21, 7), group(S.SAVER, 52, 53))
+    // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
+    Section.Look -> listOf(group(null, 23), group(S.GROUP_EFFECTS, 30, 21, 7))
     Section.Systems -> listOf(group(null, 48, 49, 2, 24), group(S.GROUP_CREATE, 27, 28))
-    Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33), group(S.GROUP_PLAY, 54, 55))
+    Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33))
+    Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4), group(S.GROUP_PLAY, 54, 55))
     Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
     Section.Scraper -> listOf(
         group(S.GROUP_SEARCH, 34, 35, 36),
         SettingsGroup(S.GROUP_KINDS, MediaKind.entries.map { 37 + it.ordinal }.chunked(3)),
         SettingsGroup(null, listOf(listOf(46, 47))),
+        group(S.SAVER, 52, 53),
     )
-    Section.App -> listOf(group(null, 5, 9), group(S.GROUP_IN_GAME, 10, 4))
+    Section.App -> listOf(group(null, 5, 9))
 }
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
@@ -257,6 +260,7 @@ private val Section.icon: Icon get() = when (this) {
     Section.Look -> Icon(G.Look, PURPLE)
     Section.Systems -> Icon(G.Systems, BLUE)
     Section.Games -> Icon(G.Games, RED)
+    Section.Play -> Icon(G.Pad, INDIGO)
     Section.Dual -> Icon(G.Dual, TEAL)
     Section.Scraper -> Icon(G.Download, GREEN)
     Section.App -> Icon(G.Sliders, GREY)

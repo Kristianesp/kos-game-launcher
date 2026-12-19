@@ -429,6 +429,7 @@ enum class S(private vararg val t: String) {
         "Transferir os vídeos do ScreenScraper. Ocupam muito: até 40 MB por jogo.",
     ),
     TAB_GAMES("Games", "Juegos", "Jeux", "Spiele", "Giochi", "Jogos"),
+    TAB_PLAY("Emulation", "Emulación", "Émulation", "Emulation", "Emulazione", "Emulação"),
     TAB_APP("K'Os", "K'Os", "K'Os", "K'Os", "K'Os", "K'Os"),
     HELP_FILTER(
         "Screen effect drawn over the game: scanlines, LCD grid…", "Efecto de pantalla sobre el juego: líneas de tubo, rejilla LCD…",
