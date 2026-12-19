@@ -307,7 +307,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Android 8 a 10: el permiso de almacenamiento se pide con el diálogo de Android; al darlo se buscan los juegos. */
-    private val askStorage = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { checkAccess() }
+    private val askStorage = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (checkAccess()) return@registerForActivityResult
+        // Negado sin opción de volver a preguntar («no volver a preguntar»): Android ya no enseña el diálogo y
+        // queda darlo en la ficha de la app. Se decide aquí, no con una marca guardada, que la copia de
+        // seguridad de Android podría traer a una instalación nueva. Un resultado vacío es un diálogo cerrado.
+        if (result.isNotEmpty() && !shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE))
+            runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+    }
 
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         val waiting = pending
@@ -791,14 +798,7 @@ class MainActivity : ComponentActivity() {
 
     private fun askAccess() {
         if (!allFilesAccess) {
-            // Con «no volver a preguntar» Android ya no enseña el diálogo: queda dar el permiso en la ficha de la app.
-            val write = Manifest.permission.WRITE_EXTERNAL_STORAGE
-            if (prefs.getBoolean("storage_asked", false) && !shouldShowRequestPermissionRationale(write)) {
-                runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
-                return
-            }
-            prefs.edit().putBoolean("storage_asked", true).apply()
-            askStorage.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, write))
+            askStorage.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
             return
         }
         val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
