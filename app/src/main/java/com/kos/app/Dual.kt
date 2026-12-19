@@ -512,7 +512,7 @@ fun Stage(ui: UiState) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         val home = recent.home ?: system.def
                         val side = min(maxWidth.value, maxHeight.value / if (Dual.stageMedia) mediaHeight(home, recent) else 1f).coerceAtMost(390f).dp
-                        Cover(recent, accent, side, media = home.takeIf { Dual.stageMedia }, chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers == Covers.Flow })
+                        Cover(recent, accent, side, media = home.takeIf { Dual.stageMedia }, chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers.boxed }, look = Dual.stageCovers)
                     }
                     BasicText(recent.title, style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     return@Column
@@ -555,7 +555,7 @@ fun Stage(ui: UiState) {
                         // El escaparate tiene su propio ajuste: cartucho o disco, caja en 3D o carátula plana.
                         Cover(
                             shown, accent, side, media = home.takeIf { Dual.stageMedia }, launch = launch, video = clipOf(ui, shown, !launch),
-                            chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers == Covers.Flow },
+                            chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers.boxed }, look = Dual.stageCovers,
                         )
                     }
                 }

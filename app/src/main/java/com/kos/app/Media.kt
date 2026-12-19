@@ -398,6 +398,20 @@ private fun DrawScope.ridgesH(area: Rect, count: Int) {
     }
 }
 
+/** Silueta del cartucho de Neo Geo: el cuerpo y, arriba, el saliente de la etiqueta con hombros suaves. */
+private fun neoGeoShape(b: Rect): Path {
+    fun x(f: Float) = b.left + b.width * f
+    fun y(f: Float) = b.top + b.height * f
+    val hump = Path().apply {
+        moveTo(x(0.17f), y(0.08f)); lineTo(x(0.17f), y(0.032f))
+        cubicTo(x(0.215f), y(0.032f), x(0.22f), y(0f), x(0.25f), y(0f))
+        lineTo(x(0.751f), y(0f))
+        cubicTo(x(0.781f), y(0f), x(0.786f), y(0.032f), x(0.83f), y(0.032f))
+        lineTo(x(0.83f), y(0.08f)); close()
+    }
+    return plus(rounded(b.part(0f, 0.032f, 1f, 1f), b.width * 0.022f, b.width * 0.022f, b.width * 0.014f), hump)
+}
+
 /** Estrías verticales de agarre. */
 private fun DrawScope.ridgesV(area: Rect, count: Int) {
     val gap = area.width / count
@@ -1317,35 +1331,33 @@ private val CARTRIDGES = mapOf(
         },
     ),
     "neogeo" to Cartridge(
-        deep = 0.18f, aspect = 1.41f, color = Color(0xFF1B1D22), label = Rect(0.263f, 0.004f, 0.74f, 0.373f), radius = 0.006f,
-        outline = { b ->
-            fun x(f: Float) = b.left + b.width * f
-            fun y(f: Float) = b.top + b.height * f
-            // Cuerpo, con la etiqueta subiendo por el centro hasta el canto en hombros suaves.
-            val hump = Path().apply {
-                moveTo(x(0.18f), y(0.06f)); lineTo(x(0.18f), y(0.02f))
-                cubicTo(x(0.225f), y(0.02f), x(0.23f), y(0f), x(0.265f), y(0f))
-                lineTo(x(0.735f), y(0f))
-                cubicTo(x(0.77f), y(0f), x(0.775f), y(0.02f), x(0.82f), y(0.02f))
-                lineTo(x(0.82f), y(0.06f)); close()
-            }
-            plus(rounded(b.part(0f, 0.02f, 1f, 1f), b.width * 0.022f, b.width * 0.022f, b.width * 0.012f), hump)
-        },
+        // Calcado de las fotos de ScreenScraper, que usan todas la misma carcasa: mismas medidas, mismo negro mate
+        // (más claro a la izquierda) y sin brillo de plástico, para que no se note qué juegos tienen foto.
+        deep = 0.18f, aspect = 1.384f, color = Color(0xFF1D1D1D), label = Rect(0.270f, 0.005f, 0.7315f, 0.419f), radius = 0.006f,
+        exact = true,
+        outline = { b -> neoGeoShape(b) },
         details = { b, _ ->
             fun at(fx: Float, fy: Float) = Offset(b.left + b.width * fx, b.top + b.height * fy)
-            // Banda estriada de abajo, en cuatro tramos.
-            val cuts = listOf(0f to 0.122f, 0.132f to 0.495f, 0.505f to 0.868f, 0.878f to 1f)
-            for ((l, r) in cuts) ridgesH(b.part(l, 0.708f, r, 0.895f), 8)
-            for (f in listOf(0.127f, 0.5f, 0.873f)) {
-                drawLine(Shade, at(f, 0.708f), at(f, 0.895f), b.width * 0.008f)
-                drawLine(Shine, at(f + 0.005f, 0.708f), at(f + 0.005f, 0.895f), b.width * 0.002f)
+            clipPath(neoGeoShape(b)) {
+                // La luz de la foto: de gris oscuro a la izquierda a casi negro a la derecha.
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent, Color.Black.copy(alpha = 0.5f)), b.left, b.right),
+                    b.topLeft, b.size,
+                )
+                // Banda estriada de abajo, hasta el canto, en cuatro tramos.
+                val band = b.part(0f, 0.795f, 1f, 1f)
+                drawRect(Color.Black.copy(alpha = 0.28f), band.topLeft, band.size)
+                val gap = band.height / 7
+                for (n in 0 until 7) {
+                    val y = band.top + gap * (n + 0.3f)
+                    drawLine(Color.White.copy(alpha = 0.10f), Offset(b.left, y), Offset(b.right, y), gap * 0.3f)
+                    drawLine(Color.Black.copy(alpha = 0.45f), Offset(b.left, y + gap * 0.4f), Offset(b.right, y + gap * 0.4f), gap * 0.3f)
+                }
+                for (f in listOf(0.127f, 0.5f, 0.873f)) {
+                    drawLine(Color.Black.copy(alpha = 0.5f), at(f, 0.795f), at(f, 1f), b.width * 0.006f)
+                    drawLine(Color.White.copy(alpha = 0.07f), at(f + 0.005f, 0.795f), at(f + 0.005f, 1f), b.width * 0.002f)
+                }
             }
-            drawLine(Shine, at(0f, 0.705f), at(1f, 0.705f), b.height * 0.004f)
-            // Boca del conector en el canto de abajo, con los contactos al fondo.
-            val mouth = b.part(0.10f, 0.912f, 0.905f, 1f)
-            drawRect(Color.Black.copy(alpha = 0.75f), mouth.topLeft, mouth.size)
-            drawLine(Shade, at(0.10f, 0.912f), at(0.905f, 0.912f), b.height * 0.008f)
-            drawLine(Color(0xFF8A6A2A), at(0.15f, 0.948f), at(0.855f, 0.948f), b.height * 0.008f)
         },
     ),
     "cps" to CPS2,
@@ -1620,7 +1632,7 @@ private fun labelOf(def: SystemDef, game: Game): java.io.File? {
     Customs[customKey(def, game)]?.label?.let { return it }
     if (Labels.chosen[def.id] == COVERS_CHOICE) return game.cover
     return Labels.images[def.id]?.get(game.file.nameWithoutExtension)
-        ?: CartLabels.images[CartLabels.key((game.home ?: def).id, game)]
+        ?: CartLabels.images[CartLabels.key((game.home ?: def).id, game)].takeIf { (game.home ?: def).id !in MEDIA_IS_CABINET }
         ?: game.cover
 }
 

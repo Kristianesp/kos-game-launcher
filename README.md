@@ -78,7 +78,7 @@ Every version of K'Os is tested on an **AYN Thor** (two screens: the list on top
 | --- | --- | --- |
 | ![System list on top and the console below](docs/dual-sistemas-3.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-3.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
 
-![Games settings: covers, size, order and videos](docs/ajustes-juegos.png)
+![Games settings: view, image, size, order and videos](docs/ajustes-juegos.png)
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
@@ -86,10 +86,14 @@ The screenshots show the app with a personal collection; box art and console ima
 
 - **Automatic library.** Reads the `Roms/<system>` folders on the SD card and internal storage,
   using ES-DE folder names. Nothing to configure.
-- **Four game views**, switched with **Y**: row, column, rotating cube and cartridge or disc. Favourites, and sorting by name,
+- **Four game views**, switched with **Y** or in **Settings › Games › View**: row, column, rotating cube and cartridge or disc. Favourites, and sorting by name,
   favourites or recently played.
-- **2D or 3D covers**: flat, or in a perspective carousel with reflection. Uses the covers you
-  already have (ES-DE, `.media` folders) and downloads the missing ones.
+- **The picture you want for each game** (**Settings › Games › Image**): cover, the downloaded 3D box (with its real spine),
+  a perspective carousel with boxes K'Os builds from the cover, cartridge or disc, mix image, screenshot, title screen, marquee, fan art
+  or back cover. Only the kinds you have are listed, they work in row, column and cube, and a game without that picture shows its cover. Uses
+  the images you already have (ES-DE, `.media` folders) and downloads the missing ones.
+
+  ![Downloaded 3D boxes in the game list](docs/cajas-3d-reales.png)
 - **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
   NES, SNES, Nintendo 64, DS, 3DS, Switch, Switch 2, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
@@ -98,7 +102,7 @@ The screenshots show the app with a personal collection; box art and console ima
   Master System carts carry the game name on their red strip. All games of a system share the same
   size and shape, and elongated carts are drawn a bit larger so every system looks about the same size. If your collection has a real
   picture of the medium (ES-DE `physicalmedia`), that one is shown instead, with the thickness and back of the drawn one; the Super Nintendo and Mega Drive ones are traced from those pictures, so you cannot tell which games have one. It is the fourth view on **Y**, or
-  the default for every view in **Settings › Games › Covers**. Each cartridge system also has its own option (**Y** in the system list) to
+  the default for every view in **Settings › Games › Image**. Each cartridge system also has its own option (**Y** in the system list) to
   fill the label with the cover, cropping it, or to show the whole cover, and wide cartridges can be
   shown upright or lying down as the original.
 - **Per-system filters and framing.** Light CRT and LCD filters, pixel perfect, bezel or stretched image. The CRT scanlines adapt to each screen's resolution, so they come out even on small ones too.
@@ -107,7 +111,7 @@ The screenshots show the app with a personal collection; box art and console ima
 
   ![System cards without the background box](docs/tarjetas-sin-fondo.png)
 - **Systems menu as a carousel or a grid** (**Settings › Systems › Layout**). The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED and white in the light one. **Size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four). **Settings › Games › Size** does the same with the cartridges, discs and covers of the games list, in every view (small, medium or large).
-- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: cartridge or disc, 3D box or flat cover; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
+- **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: any of the pictures above; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** shows it full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Fast start.** With the in-game menu turned on, the emulator starts loading as soon as you press **A**, underneath the animation: when the cartridge clicks in, the game is already on screen (around 1.3 seconds with RetroArch on a Retroid Pocket Classic). If another game was still open in RetroArch or WatermelonDS, K'Os closes it first, out of sight; in RetroArch it is saved where it was, in WatermelonDS anything you had not saved is lost.
@@ -161,6 +165,9 @@ The screenshots show the app with a personal collection; box art and console ima
 - **Status bar** with time, battery, Wi-Fi and Bluetooth.
 - **4:3 and widescreen displays.** The interface scales itself to any resolution.
 - **Button legend** drawn as key caps at the bottom of each screen; it can be hidden in settings.
+- **Clear settings.** Every section and option has its own coloured icon, groups are titled, and everything works with the d-pad and **A**.
+- **Clean start without a cartridge.** In cover views, opening a game closes the screen in a circle, holds black while the emulator starts underneath and slowly dissolves into tiles once the game is in front (with the in-game menu enabled).
+- **Arcade boards without cabinets.** For CPS-1, CPS-2, CPS-3, Naomi and Arcade, ScreenScraper's "physical media" picture is a photo of the cabinet: K'Os neither uses nor downloads it and always shows its own cartridge or board with the cover. The Neo Geo cartridge is traced from the real photos (measurements, matte black and ridges), so you cannot tell which games have one.
 - **Six languages.** English, Spanish, French, German, Italian and Portuguese; follows the system
   language or the one you pick in settings.
 - **Lightweight.** 60 fps menu and about 60 MB of memory on a Retroid Pocket Classic.

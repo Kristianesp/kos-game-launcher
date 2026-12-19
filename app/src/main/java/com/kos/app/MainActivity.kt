@@ -39,7 +39,10 @@ fun artKey(style: CardStyle, def: SystemDef): String = "${style.name}/${def.id}"
 
 enum class Screen { Systems, Games, Recent, Music }
 
-enum class ViewMode { Row, Column, Cube, Media }
+enum class ViewMode(val label: S) { Row(S.VIEW_ROW), Column(S.VIEW_COLUMN), Cube(S.VIEW_CUBE), Media(S.COVERS_MEDIA) }
+
+/** Vistas que se ofrecen: con el cartucho o disco ya elegido como imagen, la suya sería igual que la fila. */
+fun viewChoices(covers: Covers): List<ViewMode> = ViewMode.entries.filter { it != ViewMode.Media || covers != Covers.Media }
 
 /** Cómo se ven los sistemas: en carrusel o en cuadrícula de baldosas, como el menú de una consola. */
 enum class SystemsLayout { Carousel, Grid }
@@ -48,8 +51,26 @@ enum class SystemsLayout { Carousel, Grid }
 val SYSTEM_SCALES = floatArrayOf(0.72f, 0.86f, 1f)
 fun systemGridRows(size: Int): Int = when (size) { 0 -> 4; 1 -> 3; else -> 2 }
 
-/** Cómo se enseña cada juego: su carátula plana, en perspectiva, o su cartucho o disco. */
-enum class Covers { Flat, Flow, Media }
+/**
+ * Cómo se enseña cada juego: su carátula plana, en perspectiva, su cartucho o disco, o una de las imágenes
+ * de su carpeta de ES-DE ([folder]). El ajuste guarda la posición: las nuevas van siempre al final.
+ */
+enum class Covers(val label: S, val folder: String? = null) {
+    Flat(S.IMAGE_COVER), Flow(S.COVERS_FLOW), Media(S.COVERS_MEDIA),
+    Box(S.IMAGE_BOX3D, "3dboxes"), Mix(S.IMAGE_MIX, "miximages"), Screenshot(S.IMAGE_SCREENSHOT, "screenshots"),
+    Title(S.IMAGE_TITLE, "titlescreens"), Marquee(S.IMAGE_MARQUEE, "marquees"), Fanart(S.IMAGE_FANART, "fanart"), Back(S.IMAGE_BACK, "backcovers");
+
+    /** Si al juego le falta esa imagen se ve su caja hecha con la carátula, y no la carátula sola. */
+    val boxed: Boolean get() = this == Flow || this == Box
+
+    companion object {
+        private val ORDER = listOf(Flat, Box, Flow, Media, Mix, Screenshot, Title, Marquee, Fanart, Back)
+
+        /** Las que se ofrecen: las de carpeta, solo si hay imágenes suyas; la elegida ([now]) está siempre. */
+        fun choices(now: Covers, available: Set<Covers> = Pictures.available): List<Covers> =
+            ORDER.filter { it.folder == null || it == now || it in available }
+    }
+}
 
 enum class Sort(private val text: S) {
     Name(S.SORT_NAME), Favorites(S.SORT_FAVORITES), Recent(S.SORT_RECENT);
@@ -568,10 +589,29 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putInt("view", ui.view.ordinal).apply()
     }
 
+    /** Lee la biblioteca y, antes de enseñarla, las imágenes elegidas para la lista y el escaparate. */
+    private suspend fun readLibrary(): List<GameSystem> {
+        val found = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+        loadPictures(found)
+        // Qué otras imágenes hay solo hace falta en los ajustes: no retrasa el arranque.
+        lifecycleScope.launch { Pictures.available = withContext(Dispatchers.IO) { availablePictures(applicationContext, found) } }
+        return found
+    }
+
+    private suspend fun loadPictures(library: List<GameSystem>) {
+        fun chosen() = setOf(ui.covers, Dual.stageCovers).filter { it.folder != null }
+        val looks = chosen()
+        val read = withContext(Dispatchers.IO) { looks.associateWith { readPictures(applicationContext, library, it) } }
+        // Mientras se leía se ha podido elegir otra: esa lectura ya trae lo suyo.
+        if (looks != chosen()) return
+        Pictures.images.keys.retainAll(looks.toSet())
+        Pictures.images.putAll(read)
+    }
+
     private fun rescan() {
         ui.loading = true
         lifecycleScope.launch {
-            val found = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+            val found = readLibrary()
             ui.library = found
             found.forEach {
                 ui.filters[it.def.id] = filterOf(it.def)
@@ -615,14 +655,14 @@ class MainActivity : ComponentActivity() {
     /** Fin de una búsqueda: aviso y, si llegó algo que lee la biblioteca, se vuelve a leer sin perder el juego elegido. */
     private fun scraped(found: Int, library: Boolean) {
         if (found > 0) ui.message = S.SCRAPE_FOUND.s(found)
-        if (library) reloadLibrary()
+        if (library) reloadLibrary() else if (found > 0) lifecycleScope.launch { loadPictures(ui.library) }
     }
 
     private fun reloadLibrary() {
         val system = ui.current ?: return
         val selected = ui.games(system).getOrNull(ui.indexOf(system))?.let { ui.key(system, it) }
         lifecycleScope.launch {
-            ui.library = withContext(Dispatchers.IO) { scanLibrary(applicationContext) }
+            ui.library = readLibrary()
             assemble()
             ui.systems.firstOrNull { it.def.id == system.def.id }?.let { fresh ->
                 if (selected != null) ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
@@ -1061,16 +1101,16 @@ class MainActivity : ComponentActivity() {
                 }
             })
         }
-        if (game.media == null && !hasMedia(def)) return false
+        if (game.media == null && !hasMedia(def)) return lift(irisSheets())
         val color = androidx.compose.ui.graphics.Color(def.color)
         val sheets = if (second == null) {
-            val spot = Curtain.spot ?: return false
-            if (ui.shown != Covers.Media || (Dual.target(this, def)?.displayId ?: displayId) != displayId) return false
+            val spot = Curtain.spot ?: return lift(irisSheets())
+            if (ui.shown != Covers.Media || (Dual.target(this, def)?.displayId ?: displayId) != displayId) return lift(irisSheets())
             val tilted = ui.view != ViewMode.Cube
             listOf(Curtain.Sheet(displayId) { done -> Insert(def, game, color, spot, launch = true, tilted = tilted, seated = done) })
         } else {
-            val spot = Curtain.stage ?: return false
-            if (!Dual.stageMedia) return false
+            val spot = Curtain.stage ?: return lift(irisSheets())
+            if (!Dual.stageMedia) return lift(irisSheets())
             val (list, stage) = if (Dual.listOnSecond) second.displayId to displayId else displayId to second.displayId
             listOf(
                 Curtain.Sheet(stage) { done -> Insert(def, game, color, spot, launch = true, tilted = true, seated = done) },
@@ -1081,6 +1121,17 @@ class MainActivity : ComponentActivity() {
             )
         }
         return lift(sheets)
+    }
+
+    /**
+     * Sin cartucho que entre, el telón se cierra en círculo en cada pantalla y así aguanta hasta que el juego
+     * está delante: tapa los parpadeos del emulador al arrancar.
+     */
+    private fun irisSheets(): List<Curtain.Sheet> = listOfNotNull(displayId, Dual.second?.displayId).map { screen ->
+        Curtain.Sheet(screen, tiles = true) { done ->
+            Iris(true)
+            androidx.compose.runtime.LaunchedEffect(Unit) { delay(IRIS_HOLD_MS); done() }
+        }
     }
 
     private suspend fun lift(sheets: List<Curtain.Sheet>): Boolean {
@@ -1365,8 +1416,9 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putBoolean("cart_sounds", CartSounds.enabled).apply()
             }
             31 -> {
-                Dual.stageCovers = step(Covers.entries, Dual.stageCovers, delta)
+                Dual.stageCovers = step(Covers.choices(Dual.stageCovers), Dual.stageCovers, delta)
                 prefs.edit().putInt("stage_covers", Dual.stageCovers.ordinal).apply()
+                lifecycleScope.launch { loadPictures(ui.library) }
             }
             32 -> {
                 Dual.listSize = (Dual.listSize + delta + 3) % 3
@@ -1448,10 +1500,15 @@ class MainActivity : ComponentActivity() {
                 fetchArt()
             }
             3 -> {
-                ui.covers = step(Covers.entries, ui.covers, delta)
+                ui.covers = step(Covers.choices(ui.covers), ui.covers, delta)
                 // La vista de cartucho (Y) taparía lo elegido aquí: al cambiarlo se vuelve a la fila, que lo enseña.
                 if (ui.view == ViewMode.Media) ui.view = ViewMode.Row
                 prefs.edit().putInt("covers", ui.covers.ordinal).putInt("view", ui.view.ordinal).apply()
+                lifecycleScope.launch { loadPictures(ui.library) }
+            }
+            56 -> {
+                ui.view = step(viewChoices(ui.covers), ui.view, delta)
+                prefs.edit().putInt("view", ui.view.ordinal).apply()
             }
             4 -> {
                 ui.oled = !ui.oled
@@ -1814,6 +1871,9 @@ class MainActivity : ComponentActivity() {
 
         /** Lo que tarda el telón en oscurecer la lista: antes no debe asomar la ventana del emulador. */
         const val CURTAIN_MS = 120L
+
+        /** Lo que aguanta cerrado el telón sin cartucho: lo que el emulador tarda en dejar de parpadear, como dura la del cartucho. */
+        const val IRIS_HOLD_MS = 1300L
         /** Cuándo contestó GitHub por última vez y qué versión se ha dejado para luego, en este arranque de la app. */
         private var checkedAt = 0L
         private var declined: String? = null

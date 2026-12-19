@@ -55,7 +55,8 @@ internal object Curtain {
         private set
 
     /** Lo que va en una pantalla; [content] avisa al acabar su animación. */
-    class Sheet(val display: Int, val content: @Composable (done: () -> Unit) -> Unit) {
+    /** Con [tiles], al levantarse se deshace despacio en baldosas, como al despertar, en vez de fundirse. */
+    class Sheet(val display: Int, val tiles: Boolean = false, val content: @Composable (done: () -> Unit) -> Unit) {
         internal val drawn = CompletableDeferred<Unit>()
         internal val done = CompletableDeferred<Unit>()
         internal val owner = Owner()
@@ -154,6 +155,7 @@ internal object Curtain {
     @Composable
     private fun Cloth(sheet: Sheet) {
         val alpha = remember { Animatable(1f) }
+        val out = remember { Animatable(0f) }
         LaunchedEffect(Unit) {
             repeat(2) { withFrameNanos { } }
             sheet.drawn.complete(Unit)
@@ -165,13 +167,14 @@ internal object Curtain {
         }
         LaunchedEffect(lifting) {
             if (!lifting) return@LaunchedEffect
-            alpha.animateTo(0f, tween(FADE_MS))
+            if (sheet.tiles) out.animateTo(1f, tween(TILES_MS, easing = androidx.compose.animation.core.LinearEasing)) else alpha.animateTo(0f, tween(FADE_MS))
             if (sheets.all { it === sheet || it.lifted }) drop() else sheet.lifted = true
         }
         // La misma escala que [KosApp]: el cartucho sale justo de donde estaba.
         BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }) {
             val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
-            CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { sheet.content { sheet.done.complete(Unit) } }
+            if (sheet.tiles && lifting) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { if (out.value < 1f) curtain(out.value) }
+            else CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { sheet.content { sheet.done.complete(Unit) } }
         }
     }
 
@@ -197,5 +200,6 @@ internal object Curtain {
     private const val LOAD_MS = 750L
     private const val USUAL_MS = 1100L
     private const val FADE_MS = 180
+    private const val TILES_MS = 1000
     private const val EXPIRE_MS = 7000L
 }

@@ -1155,7 +1155,7 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                     // Con soporte (cartucho o disco) solo el barrido: su animación propia manda y Insert lee su posición.
                     val lift = if (ui.shown == Covers.Media) Modifier else vfxFocus(it == index, accent, floatDp = 6f, key = index)
                     Box(Modifier.then(lift).then(vfxShine(it == index, index)), contentAlignment = Alignment.Center) {
-                        Cover(games[it], accent, 200.dp * k, media = mediaOf(games[it]), launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = games[it].home ?: system.def)
+                        Cover(games[it], accent, 200.dp * k, media = mediaOf(games[it]), launch = going && it == index, video = clip.takeIf { _ -> it == index }, chosen = it == index, tilt = it == index, box = games[it].home ?: system.def, look = ui.shown)
                     }
                 }
                 BasicText(title, modifier = Modifier.padding(end = 24.dp), style = text(24, FontWeight.Bold), maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -1182,9 +1182,9 @@ private fun GamesScreen(ui: UiState, system: GameSystem, accent: Color) {
                 // Con soporte (cartucho o disco) o en cubo solo el barrido, sin pop: su animación propia/la bisagra manda y Insert lee su posición.
                 val pop = if (cube || ui.shown == Covers.Media) Modifier else vfxFocus(chosen, accent, floatDp = lift, key = index)
                 Box(Modifier.then(pop).then(vfxShine(chosen, index)), contentAlignment = Alignment.Center) {
-                    if (cube) CubeFace(games[it], accent, k, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen)
+                    if (cube) CubeFace(games[it], accent, k, mediaOf(games[it]), going && chosen, clip.takeIf { chosen }, chosen, ui.shown)
                     else if (flow) Cover(games[it], accent, 250.dp * k, reflect = true, tilt = chosen, box = home)
-                    else Cover(games[it], accent, 300.dp * k, media = mediaOf(games[it]), launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = home)
+                    else Cover(games[it], accent, 300.dp * k, media = mediaOf(games[it]), launch = going && chosen, video = clip.takeIf { chosen }, chosen = chosen, tilt = chosen, box = home, look = ui.shown)
                 }
             }
             BasicText(
@@ -1382,7 +1382,7 @@ private fun PickList(picker: Picker, accent: Color, modifier: Modifier) {
 
 /** Cara del cubo: fondo opaco para que la cara vecina no se transparente al girar. */
 @Composable
-private fun CubeFace(game: Game, accent: Color, k: Float, media: SystemDef?, launch: Boolean, video: Clip?, chosen: Boolean) {
+private fun CubeFace(game: Game, accent: Color, k: Float, media: SystemDef?, launch: Boolean, video: Clip?, chosen: Boolean, look: Covers) {
     // El cartucho o el disco van sueltos, sin el recuadro de la cara.
     val loose = media != null && (game.media != null || hasMedia(media))
     Box(
@@ -1391,17 +1391,26 @@ private fun CubeFace(game: Game, accent: Color, k: Float, media: SystemDef?, lau
             .then(if (loose) Modifier else Modifier.background(Brush.verticalGradient(listOf(lerp(Ink, accent, 0.3f), lerp(Ink, accent, 0.08f)))))
             .padding(14.dp * k),
         contentAlignment = Alignment.Center,
-    ) { Cover(game, accent, 292.dp * k, media = media, launch = launch, video = video, chosen = chosen) }
+    ) { Cover(game, accent, 292.dp * k, media = media, launch = launch, video = video, chosen = chosen, look = look) }
 }
 
-/** Carátula del juego, o una caja con el título cuando no hay imagen. Con [media], su cartucho o disco. */
+/**
+ * Carátula del juego, o una caja con el título cuando no hay imagen. Con [media], su cartucho o disco;
+ * con un [look] de carpeta, esa imagen.
+ */
 @Composable
 internal fun Cover(
     game: Game, accent: Color, size: Dp, reflect: Boolean = false, media: SystemDef? = null,
     launch: Boolean = false, video: Clip? = null, chosen: Boolean = false, tilt: Boolean = false, box: SystemDef? = null,
+    look: Covers = Covers.Flat,
 ) {
     if (media != null && (game.media != null || hasMedia(media))) {
         MediaCover(media, game, accent, size, imageLoader(LocalContext.current), launch, video, chosen, tilt)
+        return
+    }
+    // Otra imagen elegida (caja 3D, captura, marquesina…): tal cual es, sin caja de cartón. Si el juego no la tiene, su carátula.
+    Pictures.of(look, game)?.let { picture ->
+        Cover(game.copy(cover = picture), accent, size, video = video)
         return
     }
     // Con caja modelada para el sistema, la carátula es su caja de cartón.

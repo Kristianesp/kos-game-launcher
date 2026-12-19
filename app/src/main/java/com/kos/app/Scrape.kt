@@ -210,6 +210,8 @@ class ScrapeWorker(private val context: Context) {
         if (needs(key, logo = false)) onDisk(CartLabels.labelsDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it; CartLabels.borrowed -= key } }
         if (needs(key, logo = true)) onDisk(CartLabels.logosDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) } }
         return ScrapeSettings.kinds.filter { kind ->
+            // De las recreativas, la «etiqueta» y el «soporte» son fotos del mueble: no se bajan.
+            if (def.id in MEDIA_IS_CABINET && (kind == MediaKind.Label || kind == MediaKind.Physical)) return@filter false
             when (kind) {
                 MediaKind.Label -> needs(key, logo = false)
                 // El logo solo hace falta en los cartuchos con franja de título.
@@ -240,6 +242,7 @@ class ScrapeWorker(private val context: Context) {
         val key = CartLabels.key(def.id, game)
         if (gameId != null) ScrapePins.put(context, key, gameId)
         val wanted = ScrapeSettings.kinds.filter { kind ->
+            if (def.id in MEDIA_IS_CABINET && (kind == MediaKind.Label || kind == MediaKind.Physical)) return@filter false
             // A mano la etiqueta se vuelve a bajar (es de K'Os, se puede rehacer); lo demás solo si falta.
             kind == MediaKind.Label || kind == MediaKind.Logo && hasTitleSlot(def) || ScrapePaths.existing(context, def, game, kind) == null
         }.toSet()

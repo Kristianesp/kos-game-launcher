@@ -2,7 +2,10 @@ package com.kos.app
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
@@ -182,6 +185,9 @@ fun storageRoots(context: Context): List<File> =
         if (cut > 0) File(path.substring(0, cut)) else null
     }
 
+/** Recreativas cuyo «soporte» en ScreenScraper es la foto del mueble: ahí va siempre el cartucho o la placa dibujados, con la carátula. */
+internal val MEDIA_IS_CABINET = setOf("arcade", "cps", "cps1", "cps2", "cps3", "naomi", "naomi2")
+
 fun scanLibrary(context: Context): List<GameSystem> {
     val roots = storageRoots(context)
     val romDirs = roots.flatMap { root ->
@@ -207,7 +213,7 @@ fun scanLibrary(context: Context): List<GameSystem> {
         }
         for (es in esDirs) {
             File(es, "downloaded_media/${def.id}/covers").listFiles()?.forEach { covers[it.nameWithoutExtension] = it }
-            File(es, "downloaded_media/${def.id}/physicalmedia").listFiles()?.forEach { media[it.nameWithoutExtension] = it }
+            if (def.id !in MEDIA_IS_CABINET) File(es, "downloaded_media/${def.id}/physicalmedia").listFiles()?.forEach { media[it.nameWithoutExtension] = it }
             File(es, "downloaded_media/${def.id}/videos").listFiles()?.forEach { videos[it.nameWithoutExtension] = it }
             readGamelist(File(es, "gamelists/${def.id}/gamelist.xml"), names)
         }
@@ -302,6 +308,37 @@ fun loadLabels(context: Context, def: SystemDef) {
         File(dir, folder).listFiles { f -> f.extension.lowercase() in IMAGES }?.forEach { found[it.nameWithoutExtension] = it }
     }
     if (Labels.chosen[def.id] == folder) Labels.images[def.id] = found
+}
+
+/** Imágenes de ES-DE que se pueden enseñar en vez de la carátula: solo se leen las elegidas. */
+object Pictures {
+    /** Clases de imagen que hay en alguna parte, para no ofrecer las que no. */
+    var available by mutableStateOf(emptySet<Covers>())
+
+    /** Por clase: ruta del juego -> imagen. */
+    val images = mutableStateMapOf<Covers, Map<String, File>>()
+
+    /** Imagen del juego de esa clase, o null si no la tiene o no es de carpeta. */
+    fun of(look: Covers, game: Game): File? = images[look]?.get(game.file.path)
+}
+
+/** Imágenes de la clase [look] de toda la biblioteca. Mira el disco: fuera del hilo de la interfaz. */
+fun readPictures(context: Context, library: List<GameSystem>, look: Covers): Map<String, File> {
+    val found = HashMap<String, File>()
+    for (system in library) {
+        val images = HashMap<String, File>()
+        for (dir in systemMedia(context, system.def)) {
+            File(dir, look.folder ?: return found).listFiles { f -> f.extension.lowercase() in IMAGES }?.forEach { images[it.nameWithoutExtension] = it }
+        }
+        if (images.isNotEmpty()) for (game in system.games) images[game.file.nameWithoutExtension]?.let { found[game.file.path] = it }
+    }
+    return found
+}
+
+/** Clases de imagen que tiene algún sistema de la biblioteca. Mira el disco: fuera del hilo de la interfaz. */
+fun availablePictures(context: Context, library: List<GameSystem>): Set<Covers> {
+    val media = library.flatMap { systemMedia(context, it.def) }
+    return Covers.entries.filter { look -> look.folder != null && media.any { !File(it, look.folder).list().isNullOrEmpty() } }.toSet()
 }
 
 /** Marquesinas ya buscadas en disco, por ruta del juego (vacía si no tiene). */

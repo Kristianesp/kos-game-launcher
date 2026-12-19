@@ -75,12 +75,12 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 
 /** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
 fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
-    Section.Look -> listOf(group(null, 23), group(null, 30, 21, 7), group(S.SAVER, 52, 53))
+    Section.Look -> listOf(group(null, 23), group(S.GROUP_EFFECTS, 30, 21, 7), group(S.SAVER, 52, 53))
     Section.Systems -> listOf(group(null, 48, 49, 2, 24), group(S.GROUP_CREATE, 27, 28))
-    Section.Games -> listOf(group(null, 3, 50, 6), group(null, 15, 51, 33), group(S.GROUP_PLAY, 54, 55))
+    Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33), group(S.GROUP_PLAY, 54, 55))
     Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
     Section.Scraper -> listOf(
-        group(null, 34, 35, 36),
+        group(S.GROUP_SEARCH, 34, 35, 36),
         SettingsGroup(S.GROUP_KINDS, MediaKind.entries.map { 37 + it.ordinal }.chunked(3)),
         SettingsGroup(null, listOf(listOf(46, 47))),
     )
@@ -110,14 +110,14 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
     fun flip(name: S, help: S, on: Boolean) = Setting(name.s, help.s, on = on)
     fun act(name: S, help: S, value: String) = Setting(name.s, help.s, value = value)
     fun size(name: S, help: S, at: Int) = pick(name, help, listOf(S.STAGE_SMALL.s, S.STAGE_MEDIUM.s, S.STAGE_LARGE.s), at)
-    val looks = listOf("2D", "3D", S.COVERS_MEDIA.s)
+    fun look(name: S, help: S, now: Covers) = Covers.choices(now).let { all -> pick(name, help, all.map { it.label.s }, all.indexOf(now)) }
     val worker = (context as? MainActivity)?.scrapeWorker
     val running = worker?.takeIf { it.total > 0 }?.let { S.SCRAPE_RUNNING.s(it.done, it.total) }
     return when (id) {
         0 -> filtersFor(def).let { all -> pick(S.FILTER, S.HELP_FILTER, all.map { it.label }, all.indexOf(ui.filters[def.id] ?: Filter.None)) }
         1 -> framesFor(def).let { all -> pick(S.FRAMING, S.HELP_FRAMING, all.map { it.label }, all.indexOf(ui.frames[def.id] ?: Frame.Original)) }
         2 -> pick(S.SYSTEM_CARDS, S.HELP_CARDS, CardStyle.entries.map { it.label }, ui.cards.ordinal)
-        3 -> pick(S.COVERS, S.HELP_COVERS, looks, ui.covers.ordinal)
+        3 -> look(S.STAGE_COVERS, S.HELP_COVERS, ui.covers)
         4 -> pick(S.BEZELS, S.HELP_BEZELS, listOf(S.BEZEL_COLOR.s, S.BEZEL_BLACK.s), if (ui.oled) 1 else 0)
         5 -> pick(S.LANGUAGE, S.HELP_LANGUAGE, listOf(S.AUTOMATIC.s) + Lang.entries.map { it.label }, I18n.choice?.let { it.ordinal + 1 } ?: 0)
         6 -> pick(S.GAME_ORDER, S.HELP_ORDER, Sort.entries.map { it.label }, ui.sort.ordinal)
@@ -146,7 +146,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         28 -> act(S.SHELF_NEW_APPS, S.HELP_SHELF_NEW_APPS, S.CREATE.s)
         29 -> act(S.EMU_APP, S.HELP_EMU_APP, Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
         30 -> flip(S.VISUAL_EFFECTS, S.HELP_VISUAL_EFFECTS, VisualEffects)
-        31 -> pick(S.STAGE_COVERS, S.HELP_STAGE_COVERS, looks, Dual.stageCovers.ordinal)
+        31 -> look(S.STAGE_COVERS, S.HELP_STAGE_COVERS, Dual.stageCovers)
         32 -> size(S.LIST_SIZE, S.HELP_LIST_SIZE, Dual.listSize)
         33 -> flip(S.CART_SOUNDS, S.HELP_CART_SOUNDS, CartSounds.enabled)
         34 -> act(S.SCRAPE_ACCOUNT, S.HELP_SCRAPE_ACCOUNT, if (ui.scrapeAccount) S.SCRAPE_ACCOUNT_OK.s else S.SCRAPE_NO_ACCOUNT.s)
@@ -165,6 +165,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem, id: Int): Setti
         50 -> size(S.SIZE, S.HELP_GAMES_SIZE, Dual.gamesSize)
         54 -> flip(S.KEEP_GAME, S.HELP_KEEP_GAME, ui.keepGame)
         55 -> flip(S.QUICK_KEYS, S.HELP_QUICK_KEYS, ui.quickKeys)
+        56 -> viewChoices(ui.covers).let { all -> pick(S.GAMES_VIEW, S.HELP_GAMES_VIEW, all.map { it.label.s }, all.indexOf(ui.view)) }
         else -> MediaKind.entries[id - 37].let { kind ->
             flip(kind.label, if (kind == MediaKind.Video) S.HELP_SCRAPE_VIDEO else S.HELP_SCRAPE_KIND, kind in ScrapeSettings.kinds)
         }
@@ -212,60 +213,129 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem, accent: Color) {
     if (ui.settingsPick >= 0) Choices(current, ui.settingsPick, accent)
 }
 
-/** Las secciones, con su icono. Con el mando en las opciones, la suya queda marcada sin encender. */
+/** Las secciones, con su icono de color. Con el mando en las opciones, la suya queda marcada sin encender. */
 @Composable
 private fun Rail(chosen: Section, focused: Boolean, panel: Color, accent: Color) {
-    BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 6.dp), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1)
-    Spacer(Modifier.height(14.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 8.dp), style = text(24, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.height(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (section in Section.shown()) {
             val on = section == chosen
             Row(
-                Modifier.fillMaxWidth().selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 12.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val tint = if (on) Paper else Muted
-                Canvas(Modifier.size(20.dp)) { icon(section, tint) }
+                IconTile(section.icon, 30.dp)
                 Spacer(Modifier.width(12.dp))
-                BasicText(section.title.s, style = text(15, FontWeight.Bold, tint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(section.title.s, style = text(15, FontWeight.Bold, if (on) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-/** El icono de cada sección, a trazo, dibujado por código. */
-private fun DrawScope.icon(section: Section, tint: Color) {
+/** Dibujos de los iconos, a trazo y por código. */
+private enum class G {
+    Look, Systems, Games, Dual, Download, Sliders, Sparkle, Reflect, Legend, Clock, Power, Layout, Size, Card, Frame, Plus, Apps,
+    View, Image, Sort, Play, Sound, Note, Bookmark, Bolt, Person, Globe, Update, Pad, Chip, Filter, Crop, Turn, Label,
+}
+
+/** Un icono: su dibujo sobre un cuadrado de color, como los de los ajustes de un teléfono. */
+private class Icon(val glyph: G, val color: Long)
+
+private const val PURPLE = 0xFFAF52DE
+private const val BLUE = 0xFF0A84FF
+private const val RED = 0xFFFF453A
+private const val TEAL = 0xFF30B0C7
+private const val GREEN = 0xFF34C759
+private const val GREY = 0xFF8E8E93
+private const val ORANGE = 0xFFFF9F0A
+private const val PINK = 0xFFFF375F
+private const val INDIGO = 0xFF5E5CE6
+private const val YELLOW = 0xFFE5B400
+
+private val Section.icon: Icon get() = when (this) {
+    Section.Look -> Icon(G.Look, PURPLE)
+    Section.Systems -> Icon(G.Systems, BLUE)
+    Section.Games -> Icon(G.Games, RED)
+    Section.Dual -> Icon(G.Dual, TEAL)
+    Section.Scraper -> Icon(G.Download, GREEN)
+    Section.App -> Icon(G.Sliders, GREY)
+}
+
+/** Icono de cada opción, por su número en [settingOf]. */
+private fun iconOf(id: Int): Icon = when (id) {
+    23 -> Icon(G.Look, PURPLE); 30 -> Icon(G.Sparkle, ORANGE); 21 -> Icon(G.Reflect, BLUE); 7 -> Icon(G.Legend, GREY)
+    52, 35 -> Icon(G.Clock, INDIGO); 53 -> Icon(G.Power, RED)
+    48 -> Icon(G.Layout, BLUE); 49, 50, 32, 26 -> Icon(G.Size, TEAL); 2 -> Icon(G.Card, ORANGE); 24, 4 -> Icon(G.Frame, GREY)
+    27 -> Icon(G.Plus, GREEN); 28, 29 -> Icon(G.Apps, GREEN)
+    56 -> Icon(G.View, BLUE); 3, 31 -> Icon(G.Image, PINK); 6 -> Icon(G.Sort, ORANGE)
+    15 -> Icon(G.Play, RED); 51 -> Icon(G.Sound, GREEN); 33 -> Icon(G.Note, PURPLE); 54 -> Icon(G.Bookmark, BLUE); 55 -> Icon(G.Bolt, YELLOW)
+    13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)
+    9 -> Icon(G.Update, GREEN); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
+    0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
+    else -> Icon(G.Sliders, GREY)
+}
+
+@Composable
+private fun IconTile(icon: Icon, side: Dp) {
+    val color = Color(icon.color)
+    Box(
+        Modifier.size(side).clip(RoundedCornerShape(side * 0.27f)).background(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.2f), color))),
+        contentAlignment = Alignment.Center,
+    ) { Canvas(Modifier.size(side * 0.56f)) { glyph(icon.glyph, Color.White) } }
+}
+
+private fun DrawScope.glyph(glyph: G, tint: Color) {
     val w = size.width
-    val line = Stroke(w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val line = Stroke(w * 0.1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     val round = CornerRadius(w * 0.12f)
     fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRoundRect(tint, Offset(w * x, w * y), Size(w * bw, w * bh), round, style = line)
-    fun path(vararg at: Float) = drawPath(Path().apply { moveTo(w * at[0], w * at[1]); for (i in 2 until at.size step 2) lineTo(w * at[i], w * at[i + 1]) }, tint, style = line)
-    when (section) {
+    fun shape(vararg at: Float) = Path().apply { moveTo(w * at[0], w * at[1]); for (i in 2 until at.size step 2) lineTo(w * at[i], w * at[i + 1]) }
+    fun path(vararg at: Float) = drawPath(shape(*at), tint, style = line)
+    fun fill(vararg at: Float) = drawPath(shape(*at).apply { close() }, tint)
+    fun dot(x: Float, y: Float, r: Float = 0.1f) = drawCircle(tint, w * r, Offset(w * x, w * y))
+    fun ring(x: Float = 0.5f, y: Float = 0.5f, r: Float = 0.42f) = drawCircle(tint, w * r, Offset(w * x, w * y), style = line)
+    fun arc(from: Float, sweep: Float, inset: Float = 0.1f) = drawArc(tint, from, sweep, false, Offset(w * inset, w * inset), Size(w * (1 - 2 * inset), w * (1 - 2 * inset)), style = line)
+    when (glyph) {
         // Círculo a medias: claro y oscuro.
-        Section.Look -> {
-            drawCircle(tint, w * 0.42f, style = line)
-            drawArc(tint, -90f, 180f, true, Offset(w * 0.08f, w * 0.08f), Size(w * 0.84f, w * 0.84f))
-        }
-        Section.Systems -> for (x in listOf(0.08f, 0.56f)) for (y in listOf(0.08f, 0.56f)) box(x, y, 0.36f, 0.36f)
+        G.Look -> { ring(); drawArc(tint, -90f, 180f, true, Offset(w * 0.08f, w * 0.08f), Size(w * 0.84f, w * 0.84f)) }
+        G.Systems -> for (x in listOf(0.08f, 0.56f)) for (y in listOf(0.08f, 0.56f)) box(x, y, 0.36f, 0.36f)
         // Un cartucho con su etiqueta.
-        Section.Games -> {
-            box(0.13f, 0.06f, 0.74f, 0.88f)
-            drawRoundRect(tint, Offset(w * 0.3f, w * 0.26f), Size(w * 0.4f, w * 0.34f), CornerRadius(w * 0.06f))
+        G.Games -> { box(0.13f, 0.06f, 0.74f, 0.88f); drawRoundRect(tint, Offset(w * 0.3f, w * 0.26f), Size(w * 0.4f, w * 0.34f), CornerRadius(w * 0.06f)) }
+        G.Dual -> { box(0.06f, 0.06f, 0.88f, 0.42f); box(0.2f, 0.6f, 0.6f, 0.34f) }
+        G.Download -> { path(0.5f, 0.08f, 0.5f, 0.62f); path(0.28f, 0.42f, 0.5f, 0.64f, 0.72f, 0.42f); path(0.08f, 0.68f, 0.08f, 0.92f, 0.92f, 0.92f, 0.92f, 0.68f) }
+        G.Sliders -> for ((y, knob) in listOf(0.18f to 0.68f, 0.5f to 0.3f, 0.82f to 0.58f)) { path(0.06f, y, 0.94f, y); dot(knob, y, 0.13f) }
+        G.Sparkle -> fill(0.5f, 0.02f, 0.62f, 0.38f, 0.98f, 0.5f, 0.62f, 0.62f, 0.5f, 0.98f, 0.38f, 0.62f, 0.02f, 0.5f, 0.38f, 0.38f)
+        G.Reflect -> { box(0.22f, 0.06f, 0.56f, 0.44f); path(0.08f, 0.66f, 0.92f, 0.66f); path(0.3f, 0.88f, 0.7f, 0.88f) }
+        G.Legend -> { ring(); path(0.34f, 0.7f, 0.5f, 0.3f, 0.66f, 0.7f); path(0.4f, 0.58f, 0.6f, 0.58f) }
+        G.Clock -> { ring(); path(0.5f, 0.26f, 0.5f, 0.5f, 0.68f, 0.6f) }
+        G.Power -> { arc(-60f, 300f); path(0.5f, 0.04f, 0.5f, 0.46f) }
+        G.Layout -> { box(0.3f, 0.12f, 0.4f, 0.76f); path(0.08f, 0.3f, 0.08f, 0.7f); path(0.92f, 0.3f, 0.92f, 0.7f) }
+        G.Size -> { path(0.14f, 0.86f, 0.86f, 0.14f); path(0.52f, 0.12f, 0.88f, 0.12f, 0.88f, 0.48f); path(0.12f, 0.52f, 0.12f, 0.88f, 0.48f, 0.88f) }
+        G.Card -> { box(0.14f, 0.06f, 0.72f, 0.88f); path(0.32f, 0.72f, 0.68f, 0.72f) }
+        G.Frame -> { box(0.06f, 0.12f, 0.88f, 0.76f); drawRect(tint, Offset(w * 0.26f, w * 0.32f), Size(w * 0.48f, w * 0.36f)) }
+        G.Plus -> { path(0.5f, 0.12f, 0.5f, 0.88f); path(0.12f, 0.5f, 0.88f, 0.5f) }
+        G.Apps -> for (x in listOf(0.24f, 0.76f)) for (y in listOf(0.24f, 0.76f)) dot(x, y, 0.17f)
+        G.View -> { box(0.02f, 0.3f, 0.22f, 0.4f); box(0.36f, 0.18f, 0.28f, 0.64f); box(0.76f, 0.3f, 0.22f, 0.4f) }
+        G.Image -> { box(0.06f, 0.12f, 0.88f, 0.76f); path(0.16f, 0.74f, 0.4f, 0.5f, 0.56f, 0.64f, 0.68f, 0.54f, 0.84f, 0.74f); dot(0.68f, 0.34f, 0.08f) }
+        G.Sort -> { path(0.1f, 0.2f, 0.9f, 0.2f); path(0.1f, 0.5f, 0.64f, 0.5f); path(0.1f, 0.8f, 0.38f, 0.8f) }
+        G.Play -> fill(0.24f, 0.1f, 0.9f, 0.5f, 0.24f, 0.9f)
+        G.Sound -> { fill(0.06f, 0.36f, 0.28f, 0.36f, 0.54f, 0.12f, 0.54f, 0.88f, 0.28f, 0.64f, 0.06f, 0.64f); path(0.72f, 0.32f, 0.82f, 0.5f, 0.72f, 0.68f) }
+        G.Note -> { path(0.36f, 0.76f, 0.36f, 0.2f, 0.82f, 0.1f, 0.82f, 0.66f); dot(0.24f, 0.78f, 0.14f); dot(0.7f, 0.68f, 0.14f) }
+        G.Bookmark -> fill(0.22f, 0.06f, 0.78f, 0.06f, 0.78f, 0.94f, 0.5f, 0.7f, 0.22f, 0.94f)
+        G.Bolt -> fill(0.6f, 0.02f, 0.16f, 0.58f, 0.46f, 0.58f, 0.4f, 0.98f, 0.84f, 0.42f, 0.54f, 0.42f)
+        G.Person -> { ring(0.5f, 0.3f, 0.2f); path(0.12f, 0.92f, 0.2f, 0.7f, 0.5f, 0.62f, 0.8f, 0.7f, 0.88f, 0.92f) }
+        G.Globe -> { ring(); path(0.08f, 0.5f, 0.92f, 0.5f); drawOval(tint, Offset(w * 0.3f, w * 0.08f), Size(w * 0.4f, w * 0.84f), style = line) }
+        G.Update -> { path(0.5f, 0.92f, 0.5f, 0.12f); path(0.2f, 0.42f, 0.5f, 0.1f, 0.8f, 0.42f) }
+        G.Pad -> { box(0.02f, 0.24f, 0.96f, 0.52f); path(0.2f, 0.5f, 0.42f, 0.5f); path(0.31f, 0.39f, 0.31f, 0.61f); dot(0.72f, 0.5f, 0.08f) }
+        G.Chip -> {
+            box(0.22f, 0.22f, 0.56f, 0.56f)
+            for (at in listOf(0.38f, 0.62f)) { path(at, 0.04f, at, 0.2f); path(at, 0.8f, at, 0.96f); path(0.04f, at, 0.2f, at); path(0.8f, at, 0.96f, at) }
         }
-        Section.Dual -> {
-            box(0.06f, 0.06f, 0.88f, 0.42f)
-            box(0.2f, 0.6f, 0.6f, 0.34f)
-        }
-        Section.Scraper -> {
-            path(0.5f, 0.08f, 0.5f, 0.62f)
-            path(0.28f, 0.42f, 0.5f, 0.64f, 0.72f, 0.42f)
-            path(0.08f, 0.68f, 0.08f, 0.92f, 0.92f, 0.92f, 0.92f, 0.68f)
-        }
-        // Deslizadores.
-        Section.App -> for ((y, knob) in listOf(0.18f to 0.68f, 0.5f to 0.3f, 0.82f to 0.58f)) {
-            path(0.06f, y, 0.94f, y)
-            drawCircle(tint, w * 0.13f, Offset(w * knob, w * y))
-        }
+        G.Filter -> { box(0.06f, 0.12f, 0.88f, 0.76f); path(0.24f, 0.38f, 0.76f, 0.38f); path(0.24f, 0.62f, 0.76f, 0.62f) }
+        G.Crop -> { path(0.26f, 0.04f, 0.26f, 0.74f, 0.96f, 0.74f); path(0.04f, 0.26f, 0.74f, 0.26f, 0.74f, 0.96f) }
+        G.Turn -> { arc(180f, 270f, 0.14f); path(0.66f, 0.7f, 0.48f, 0.86f, 0.66f, 1f) }
+        G.Label -> { path(0.08f, 0.08f, 0.5f, 0.08f, 0.92f, 0.5f, 0.5f, 0.92f, 0.08f, 0.5f, 0.08f, 0.08f); dot(0.3f, 0.3f, 0.07f) }
     }
 }
 
@@ -305,16 +375,19 @@ private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>,
                 if (tiles) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = 0.05f)).padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(if (tiles) 6.dp else 0.dp),
             ) {
-                for (line in group.lines) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                group.lines.forEachIndexed { n, line ->
+                if (!tiles && n > 0) Box(Modifier.padding(start = 48.dp, end = 10.dp).fillMaxWidth().height(1.dp).background(Paper.copy(alpha = 0.07f)))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (id in line) key(id) {
                         val selected = id == ui.settingsRow && !(ui.settingsGeneral && ui.settingsRail)
                         val view = remember { BringIntoViewRequester() }
                         LaunchedEffect(selected, system.def.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView() }
                         val setting = settingOf(context, ui, system, id)
                         Box(Modifier.weight(1f).bringIntoViewRequester(view)) {
-                            if (tiles) Tile(setting, selected, accent) else Option(setting, selected, width - 8.dp, accent, arrows = !ui.settingsGeneral)
+                            if (tiles) Tile(setting, selected, accent) else Option(id, setting, selected, width - 8.dp, accent, arrows = !ui.settingsGeneral)
                         }
                     }
+                }
                 }
             }
         }
@@ -323,7 +396,7 @@ private fun Groups(ui: UiState, system: GameSystem, groups: List<SettingsGroup>,
 
 /** Una opción en su fila: con sitio enseña todos sus valores; si no, el elegido. [arrows]: lo cambian las flechas. */
 @Composable
-private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color, arrows: Boolean) {
+private fun Option(id: Int, setting: Setting, selected: Boolean, width: Dp, accent: Color, arrows: Boolean) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Se miran los anchos una vez por texto: hasta tres valores, si caben junto al nombre.
@@ -331,13 +404,15 @@ private fun Option(setting: Setting, selected: Boolean, width: Dp, accent: Color
         setting.options.size in 2..3 && with(density) {
             val name = measurer.measure(setting.name, text(16, FontWeight.Bold)).size.width.toDp()
             val all = setting.options.fold(0.dp) { sum, option -> sum + measurer.measure(option, text(13, FontWeight.Bold)).size.width.toDp() + 20.dp }
-            name + all + 28.dp + 16.dp + 6.dp <= width
+            name + all + 28.dp + 16.dp + 6.dp + 38.dp <= width
         }
     }
     Row(
-        Modifier.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(12.dp)).height(44.dp).padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(12.dp)).height(46.dp).padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconTile(iconOf(id), 26.dp)
+        Spacer(Modifier.width(12.dp))
         BasicText(setting.name, style = text(16, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.width(16.dp))
         Spacer(Modifier.weight(0.001f))

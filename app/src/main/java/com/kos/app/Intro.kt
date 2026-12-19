@@ -61,7 +61,7 @@ private fun settle(t: Float): Float = 1 - (1 - t) * (1 - t) * (1 - t)
 private fun overshoot(t: Float): Float = 1 + 2.70158f * (t - 1) * (t - 1) * (t - 1) + 1.70158f * (t - 1) * (t - 1)
 
 /** Telón negro que se deshace en baldosas desde el centro según avanza [out], de 0 a 1. */
-private fun DrawScope.curtain(out: Float) {
+internal fun DrawScope.curtain(out: Float) {
     if (out <= 0f) return drawRect(Color.Black)
     val cell = size.height / TILE_ROWS
     val columns = ceil(size.width / cell).toInt()
