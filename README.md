@@ -445,8 +445,8 @@ service, and that permission must be granted by hand by each person. If you down
    K'Os *App info* screen, tap **⋮ → Allow restricted settings**, and repeat step 2.
 
 **If K'Os is not in the list** (this happens on the **Retroid Pocket Classic**, whose accessibility
-screen does not show installed apps), it cannot be turned on from the console itself. Do it once
-from a computer:
+screen does not show installed apps), you can play with RetroArch's menu without doing anything. If
+you prefer the K'Os one, turn it on once from a computer:
 
 1. On the console, turn on *USB debugging* in the developer options and connect it over USB.
 2. On the computer, with [ADB](https://developer.android.com/tools/releases/platform-tools), run:
@@ -466,8 +466,9 @@ taps invisible spots in RetroArch's corners when you choose to save, load, turbo
 a button press for itself, does not read the screen and sends nothing anywhere. You
 can turn it off whenever you like in Android's accessibility settings.
 
-**If you do not turn it on**, there is no menu: in RetroArch, SELECT + START quits the game directly
-(RetroArch handles it itself), and standalone emulators are left from their own menu.
+**If you do not turn it on** (or K'Os is not in the list), nothing else is needed: in RetroArch,
+SELECT + START opens RetroArch's own menu to save, load, restart or quit, and SELECT + X closes the
+game directly. Standalone emulators are left from their own menu.
 
 ### RetroArch shortcuts
 
@@ -478,7 +479,7 @@ that system; they work with or without the service:
 | --- | --- |
 | **SELECT + R1** | Save state |
 | **SELECT + L1** | Load state |
-| **SELECT + X** | RetroArch quick menu (aspect ratio, shaders, cheats…) |
+| **SELECT + X** | RetroArch quick menu (aspect ratio, shaders, cheats…); without the service, closes the game |
 
 The game's own save is flushed to disk every few seconds, so exiting from the menu loses nothing. If
 you keep your own RetroArch override for a games folder, K'Os leaves it alone and the shortcuts are

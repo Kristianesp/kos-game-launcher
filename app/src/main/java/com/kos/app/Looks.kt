@@ -99,16 +99,16 @@ private fun ours(file: File) = !file.exists() || file.useLines { it.firstOrNull(
  * Atajos que RetroArch atiende por sí mismo con el mando de Android (los números son códigos de
  * tecla): SELECT + R1 guarda el estado, SELECT + L1 lo carga y SELECT + X abre el menú rápido de
  * RetroArch. SELECT + START abre el menú de K'Os; si ese menú no está activado ([nativeExit]),
- * RetroArch se cierra él mismo con esa combinación. El guardado de la partida se vuelca cada pocos
+ * esa combinación abre el de RetroArch, que no necesita permisos, y SELECT + X cierra el juego. El guardado de la partida se vuelca cada pocos
  * segundos para que cerrar desde el menú no pierda nada.
  */
 private fun hotkeys(nativeExit: Boolean): List<String> = listOf(
     "input_enable_hotkey_btn = \"${KeyEvent.KEYCODE_BUTTON_SELECT}\"",
     "input_save_state_btn = \"${KeyEvent.KEYCODE_BUTTON_R1}\"",
     "input_load_state_btn = \"${KeyEvent.KEYCODE_BUTTON_L1}\"",
-    "input_menu_toggle_btn = \"${KeyEvent.KEYCODE_BUTTON_X}\"",
+    "input_menu_toggle_btn = \"${if (nativeExit) KeyEvent.KEYCODE_BUTTON_START else KeyEvent.KEYCODE_BUTTON_X}\"",
     "autosave_interval = \"3\"",
-) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_START}\"", "quit_press_twice = \"false\"") else listOf("quit_press_twice = \"true\"")
+) + if (nativeExit) listOf("input_exit_emulator_btn = \"${KeyEvent.KEYCODE_BUTTON_X}\"", "quit_press_twice = \"false\"") else listOf("quit_press_twice = \"true\"")
 
 /**
  * Centro, en fracción de pantalla, de las zonas táctiles: guardar estado, cargarlo, cargar el siguiente shader, poner o quitar el turbo y salir.

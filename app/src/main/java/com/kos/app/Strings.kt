@@ -881,12 +881,12 @@ enum class S(private vararg val t: String) {
         "Attiva «K'Os» in questo elenco per usare SELECT + START nei giochi", "Ativa «K'Os» nesta lista para usar SELECT + START nos jogos",
     ),
     IN_GAME_MISSING(
-        "The in-game menu is still off. If K'Os is not in that list, it has to be turned on once from a computer: see «In-game menu» in the README.",
-        "El menú en el juego sigue desactivado. Si K'Os no sale en esa lista, hay que activarlo una vez desde un ordenador: mira «Menú en el juego» en el README.",
-        "Le menu en jeu est toujours désactivé. Si K'Os n'est pas dans cette liste, il faut l'activer une fois depuis un ordinateur : voir « In-game menu » dans le README.",
-        "Das Spielmenü ist weiterhin aus. Fehlt K'Os in dieser Liste, muss es einmal vom Computer aus aktiviert werden: siehe «In-game menu» im README.",
-        "Il menu di gioco è ancora disattivato. Se K'Os non è in quell'elenco, va attivato una volta da un computer: vedi «In-game menu» nel README.",
-        "O menu no jogo continua desativado. Se K'Os não aparece nessa lista, é preciso ativá-lo uma vez a partir de um computador: vê «In-game menu» no README.",
+        "No problem if K'Os is not in that list: in RetroArch games, SELECT + START opens RetroArch's own menu to save, load or quit.",
+        "Si K'Os no sale en esa lista, no pasa nada: en los juegos de RetroArch, SELECT + START abre el menú de RetroArch para guardar, cargar o salir.",
+        "Si K'Os n'est pas dans cette liste, pas de souci : dans les jeux RetroArch, SELECT + START ouvre le menu de RetroArch pour sauvegarder, charger ou quitter.",
+        "Fehlt K'Os in dieser Liste, ist das kein Problem: In RetroArch-Spielen öffnet SELECT + START das RetroArch-Menü zum Speichern, Laden oder Beenden.",
+        "Se K'Os non è in quell'elenco, nessun problema: nei giochi RetroArch, SELECT + START apre il menu di RetroArch per salvare, caricare o uscire.",
+        "Se K'Os não aparece nessa lista, não faz mal: nos jogos do RetroArch, SELECT + START abre o menu do RetroArch para guardar, carregar ou sair.",
     ),
     IN_GAME_READY(
         "In a game, SELECT + START opens the menu; hold them to exit", "En un juego, SELECT + START abre el menú; mantenlos para salir",

@@ -435,8 +435,8 @@ accesibilidad, y ese permiso lo tiene que dar cada persona a mano. Si has descar
    repite el paso 2.
 
 **Si K'Os no aparece en la lista** (pasa en la **Retroid Pocket Classic**, cuya pantalla de
-accesibilidad no enseña las apps instaladas), no se puede activar desde la consola. Hazlo una vez
-desde un ordenador:
+accesibilidad no enseña las apps instaladas), puedes jugar con el menú de RetroArch, sin hacer nada.
+Si prefieres el de K'Os, actívalo una vez desde un ordenador:
 
 1. En la consola, activa la *Depuración USB* en las opciones de desarrollador y conéctala por USB.
 2. En el ordenador, con [ADB](https://developer.android.com/tools/releases/platform-tools), ejecuta:
@@ -456,8 +456,9 @@ puntos invisibles en las esquinas de RetroArch cuando eliges guardar, cargar, el
 queda con la pulsación, no lee la pantalla y no envía nada a ningún sitio. Puedes desactivarlo
 cuando quieras en los ajustes de accesibilidad de Android.
 
-**Si no lo activas**, el menú no existe: en RetroArch, SELECT + START cierra el juego directamente
-(lo atiende el propio RetroArch) y en los emuladores independientes se sale desde su propio menú.
+**Si no lo activas** (o K'Os no sale en la lista), no hace falta nada más: en RetroArch,
+SELECT + START abre el menú del propio RetroArch, para guardar, cargar, reiniciar o salir, y
+SELECT + X cierra el juego directamente. De los emuladores independientes se sale desde su menú.
 
 ### Atajos de RetroArch
 
@@ -468,7 +469,7 @@ para ese sistema; funcionan con el servicio activado o sin él:
 | --- | --- |
 | **SELECT + R1** | Guardar estado |
 | **SELECT + L1** | Cargar estado |
-| **SELECT + X** | Menú rápido de RetroArch (aspecto, shaders, trucos…) |
+| **SELECT + X** | Menú rápido de RetroArch (aspecto, shaders, trucos…); sin el servicio, cierra el juego |
 
 La partida guardada del propio juego se vuelca a disco cada pocos segundos, así que salir desde el
 menú no pierde nada. Si tienes tu propio override de RetroArch para una carpeta de juegos, K'Os no
