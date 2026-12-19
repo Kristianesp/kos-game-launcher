@@ -60,6 +60,12 @@ fun contrast(a: Long, b: Long): Double = (max(luma(a), luma(b)) + 0.05) / (min(l
 /** Sobre este color se lee mejor la tinta oscura que el blanco. */
 fun darkInkOn(argb: Long): Boolean = contrast(argb, DARK_INK) > contrast(argb, WHITE)
 
+/**
+ * El acento tiñe fuerte los paneles Pop solo si es oscuro como los colores Pop (o un paso de la transición
+ * entre dos): con uno claro el texto blanco no se leería. El margen sobre [MAX_LUMA] cubre esa transición.
+ */
+fun washesStrong(accent: Long): Boolean = luma(accent) <= 0.3
+
 /** Oscurece lo justo para que el blanco se lea encima. */
 private fun readable(h: Float, s: Float, from: Float): Long {
     var v = from

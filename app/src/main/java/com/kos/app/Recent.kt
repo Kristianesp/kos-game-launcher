@@ -110,7 +110,7 @@ private fun RecentCard(game: Game, snap: Snap?, chosen: Boolean) {
     val shape = RoundedCornerShape(14.dp)
     Box(
         Modifier.size(cardSize(snap?.aspect ?: (4f / 3f))).shadow(if (chosen) 18.dp else 6.dp, shape).clip(shape)
-            .background(lerp(Panel, accent, wash(0.18f)))
+            .background(lerp(Panel, accent, wash(0.18f, accent)))
             .border(if (chosen) 3.dp else 1.dp, if (chosen) lerp(accent, Color.White, 0.25f) else Paper.copy(alpha = 0.12f), shape),
         contentAlignment = Alignment.Center,
     ) {

@@ -198,7 +198,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
     val groups = settingsGroups(ui, system?.def)
     val current = settingOf(context, ui, system, ui.settingsRow)
     val rail = ui.settingsGeneral && ui.settingsRail
-    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel))))
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel))))
     BoxWithConstraints(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 22.dp)) {
         val side = (maxWidth * 0.27f).coerceIn(150.dp, 220.dp)
         val gap = if (maxWidth > 700.dp) 24.dp else 14.dp
@@ -521,7 +521,7 @@ private fun Choices(setting: Setting, at: Int, accent: Color) {
     val shape = RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(lerp(panel, accent, wash(0.10f)))
+            Modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(lerp(panel, accent, wash(0.10f, accent)))
                 .border(1.dp, Paper.copy(alpha = 0.12f), shape).padding(14.dp),
         ) {
             BasicText(setting.name.uppercase(), modifier = Modifier.padding(start = 12.dp, bottom = 10.dp, top = 2.dp), style = text(12, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1)

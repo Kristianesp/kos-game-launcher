@@ -120,8 +120,12 @@ enum class Theme(
     val label: String get() = text.s
 }
 
-/** Cuánto tiñe el acento paneles y cuadros: lo de siempre ([usual]) o, en Pop, mucho. */
-internal fun wash(usual: Float): Float = if (skin.vivid) 0.55f else usual
+/**
+ * Cuánto tiñe [accent] paneles y cuadros: lo de siempre ([usual]) o, en Pop, mucho; pero no con el recambio
+ * sin sistema (Muted, casi blanco), que dejaría el texto blanco sobre lavanda claro.
+ */
+internal fun wash(usual: Float, accent: Color): Float =
+    if (skin.vivid && washesStrong(accent.toArgb().toLong() and 0xFFFFFFFFL)) 0.55f else usual
 
 private val POP = HashMap<String, Pair<Color, Color>>()
 
@@ -1191,7 +1195,7 @@ private fun AskPanel(title: String, body: String, hints: String, accent: Color) 
     val shape = RoundedCornerShape(22.dp)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(24.dp).widthIn(max = 520.dp).clip(shape).background(panel).then(if (skin.vivid) Modifier.background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0f)), panel))) else Modifier).border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(horizontal = 28.dp, vertical = 24.dp),
+            Modifier.padding(24.dp).widthIn(max = 520.dp).clip(shape).background(panel).then(if (skin.vivid) Modifier.background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0f, accent)), panel))) else Modifier).border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(horizontal = 28.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BasicText(title.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp))
@@ -1220,7 +1224,7 @@ private fun CartPanel(ui: UiState, accent: Color) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(18.dp).widthIn(max = 760.dp).fillMaxWidth().clip(shape)
-                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel)))
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
                 .border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(20.dp),
         ) {
             BasicText(
@@ -1375,7 +1379,7 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(18.dp).widthIn(max = 560.dp).fillMaxWidth().clip(shape)
-                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel)))
+                .background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
                 .border(1.dp, Paper.copy(alpha = 0.10f), shape).padding(20.dp),
         ) {
             BasicText(system.def.name.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1416,7 +1420,7 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
 @Composable
 private fun PickerPanel(picker: Picker, accent: Color) {
     val panel = Panel
-    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel))))
+    Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel))))
     Column(Modifier.fillMaxSize().padding(horizontal = 30.dp).padding(top = 26.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText(picker.title.uppercase(), modifier = Modifier.weight(1f), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)

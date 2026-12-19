@@ -34,6 +34,13 @@ class PopTest {
     }
 
     @Test
+    fun onlySystemAccentsWashPanelsStrongly() {
+        for (def in SYSTEMS) assertTrue(def.id, washesStrong(popPair(def.color, def.color, def.color).first))
+        // El recambio sin sistema del tema Pop, casi blanco: tiñe lo de siempre.
+        assertFalse(washesStrong(0xFFF0ECF8))
+    }
+
+    @Test
     fun darkInkOnlyOnLightColours() {
         assertTrue(darkInkOn(0xFFB9BCC2))
         assertTrue(darkInkOn(0xFFFFE066))

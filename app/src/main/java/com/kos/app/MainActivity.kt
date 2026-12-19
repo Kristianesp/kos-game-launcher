@@ -1728,6 +1728,8 @@ class MainActivity : ComponentActivity() {
             63 -> if (def != null && delta > 0) {
                 // Se cierra el panel: el sistema ya no está en la lista y el aviso dice dónde volver a verlo.
                 ui.settingsOpen = false
+                // Sin esto la próxima Y abriría otro sistema con «ocultar» ya elegida, a un A de ocultarlo también.
+                ui.settingsRow = systemGroups(def).first().lines.first().first()
                 setHidden(ui.hidden + def.id)
                 ui.message = S.SYSTEM_HIDDEN.s(def.name)
             }
@@ -1892,9 +1894,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setHidden(ids: Set<String>) {
+        val previous = ui.hidden
         ui.hidden = ids
         prefs.edit().putStringSet("hidden_systems", ids).apply()
+        val shown = !ids.containsAll(previous)
         assemble()
+        // Los que vuelven no tienen arte cargado si ya estaban ocultos al arrancar; lo descargado sale del disco.
+        if (shown) fetchArt()
     }
 
     private fun pickApps(shelf: Shelf) {

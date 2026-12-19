@@ -472,7 +472,7 @@ class MenuActivity : ComponentActivity() {
         Column(
             Modifier.then(entrance).width(430.dp).clip(shape)
                 .background(panel)
-                .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f)), panel)))
+                .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
                 .border(1.dp, (if (skin.light) Color.Black else Color.White).copy(alpha = 0.10f), shape)
                 .padding(horizontal = 26.dp, vertical = 24.dp),
         ) {
