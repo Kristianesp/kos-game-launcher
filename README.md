@@ -297,6 +297,9 @@ edit and share. K'Os reads it on start and again when you come back to it if the
 file has a mistake, K'Os does not use it and never overwrites it: it renames it to
 `emulators-broken-<number>.json` and tells you; fix it and rename it back. An entry K'Os cannot
 understand is skipped with a message naming what is not supported, and the rest still work.
+Comments (`//`, `#`) are accepted, but when K'Os saves a choice made with the controller it rewrites
+the file without them: before that, if the file has your own comments or layout, it keeps it as it
+was in `emulators.json.bak`.
 
 Each entry has a `name`, the `systems` it is offered for (the folder names, like `psp` or `nes`), the
 `package`, and either loose fields or a single `command`:

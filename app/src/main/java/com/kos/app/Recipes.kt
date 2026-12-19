@@ -125,6 +125,8 @@ private fun finish(recipe: Recipe): Parsed {
     if (done.pkg.isNotEmpty() && !PACKAGE.matches(done.pkg)) return Parsed.Unsupported(done.pkg)
     if (!ACTIVITY.matches(done.activity)) return Parsed.Unsupported(done.activity)
     if (done.core != null && !CORE.matches(done.core)) return Parsed.Unsupported(done.core)
+    // Con targetSdk 34 Android no deja dar file:// a otra app (falla al abrir): se avisa al leerla, no al jugar.
+    if ((listOfNotNull(done.data) + done.extras.filter { it.type == ExtraType.Uri }.map { it.value }).any { it.trim().startsWith("file:", true) }) return Parsed.Unsupported("file://")
     return Parsed.Ok(done)
 }
 
@@ -303,16 +305,22 @@ private fun recipeJson(r: Recipe): JSONObject = JSONObject().apply {
     if (r.noHistory) put("noHistory", true)
 }
 
+// org.json escribe «\/»: se deja la barra sola, que el archivo es para leerlo y editarlo a mano.
+private fun pretty(root: JSONObject): String = root.toString(2).replace(Regex("""(?<!\\)((?:\\\\)*)\\/"""), "$1/")
+
 /**
  * Cambia la lista del archivo sin tocar lo demás (entradas que no entiende, claves propias) y lo escribe de una
  * vez: primero a un temporal y luego en su sitio. false, sin escribir nada, si el archivo no se entiende.
+ * Escribirlo pierde los comentarios y el formato propios: si el archivo los tiene, antes se guarda tal cual en
+ * emulators.json.bak.
  */
 private fun editRecipes(file: File, change: (JSONArray) -> Unit): Boolean = runCatching {
-    val root = if (file.isFile) JSONObject(file.readText()) else JSONObject().put("version", 1)
+    val original = if (file.isFile) file.readText() else null
+    val root = original?.let(::JSONObject) ?: JSONObject().put("version", 1)
+    if (original != null && original.trimEnd() != pretty(root)) File(file.parentFile, file.name + ".bak").writeText(original)
     val list = if (root.has("emulators")) root.getJSONArray("emulators") else JSONArray().also { root.put("emulators", it) }
     change(list)
-    // org.json escribe «\/»: se deja la barra sola, que el archivo es para leerlo y editarlo a mano.
-    val text = root.toString(2).replace(Regex("""(?<!\\)((?:\\\\)*)\\/"""), "$1/")
+    val text = pretty(root)
     val temp = File(file.parentFile, file.name + ".tmp")
     temp.writeText(text + "\n")
     if (!temp.renameTo(file)) { temp.delete(); error("rename") }

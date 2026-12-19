@@ -288,6 +288,9 @@ que puedes editar y compartir. K'Os lo lee al arrancar y otra vez al volver a é
 archivo tiene un error, K'Os no lo usa y nunca lo pisa: lo renombra a
 `emulators-broken-<número>.json` y te lo dice; corrígelo y devuélvele el nombre. Una entrada que K'Os
 no entiende se salta con un aviso que dice qué no admite, y las demás siguen funcionando.
+Se admiten comentarios (`//`, `#`), pero cuando K'Os guarda una elección hecha con el mando reescribe
+el archivo sin ellos: antes, si el archivo tiene comentarios o formato tuyos, lo guarda tal cual en
+`emulators.json.bak`.
 
 Cada entrada lleva un `name`, los `systems` donde se ofrece (los nombres de carpeta, como `psp` o
 `nes`), el `package`, y o bien campos sueltos o bien una sola `command`:

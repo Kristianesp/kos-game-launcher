@@ -60,6 +60,9 @@ class RecipesTest {
         assertEquals(Parsed.Unsupported("-S"), parseCommand("-S -n a.b/.C", base))
         assertEquals(Parsed.Unsupported("--ei"), parseCommand("-n a.b/.C --ei n many", base))
         assertEquals(Parsed.NoPackage, parseCommand("-a android.intent.action.VIEW -d {file.uri}", base))
+        assertEquals(Parsed.Unsupported("file://"), parseCommand("-n a.b/.C -d file://{file.path}", base))
+        assertEquals(Parsed.Unsupported("file://"), parseCommand("%DATA%=file://%ROM%", base.copy(pkg = "a.b")))
+        assertEquals(Parsed.Unsupported("file://"), parseCommand("-n a.b/.C --eu game file:///sdcard/x.iso", base))
     }
 
     @Test
