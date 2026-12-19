@@ -926,7 +926,8 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
             Modifier
                 .size(270.dp)
                 .then(focus)
-                .shadow(24.dp, square)
+                // Solo la elegida: las vecinas van atenuadas y su sombra se transparentaba como un recuadro.
+                .shadow(if (chosen) 24.dp else 0.dp, square)
                 .then(shine)
                 .clip(square)
                 .background(tileFace(system.def))
@@ -1029,7 +1030,7 @@ private fun TileMark(def: SystemDef, logo: java.io.File?, ink: Color, side: Dp, 
     var solid by remember(logo) { mutableStateOf(if (logo == null) true else SOLID[logo.path]) }
     Box(modifier, contentAlignment = Alignment.Center) {
         if (logo != null && solid != true) {
-            SystemArt(logo, def, CardStyle.Logo, Modifier.fillMaxSize().graphicsLayer { alpha = if (solid == false) 1f else 0f }, tint = ink) { solid = it }
+            SystemArt(logo, def, CardStyle.Logo, Modifier.fillMaxSize().drawWithContent { if (solid == false) drawContent() }, tint = ink) { solid = it }
         }
         if (solid == true) BasicText(
             def.short,

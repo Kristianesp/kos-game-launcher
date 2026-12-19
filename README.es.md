@@ -97,6 +97,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Altura del logo del sistema** (arriba, por defecto o abajo): arriba deja sitio a tarjetas grandes en pantallas bajas; abajo lo pega a ellas.
 - **Tamaño de los juegos** (cartuchos, discos y carátulas) en todas las vistas, y por separado el de la lista y el del escaparate en consolas de dos pantallas.
 - **Cuatro temas**: oscuro, claro, OLED (negro puro, que en pantallas OLED no gasta en el fondo) y **Pop**, con un fondo de dos colores vivos para cada consola; y marcos del juego con color o en negro.
+  ![Tema Pop: fondo de dos colores por consola, con mandos o con baldosas de color](docs/tema-pop.png)
 - **Letras de los botones a tu mando** (**Ajustes › Aspecto › Letras de los botones**): Xbox (A abajo) o Nintendo (B abajo), para que la leyenda diga la letra que lleva tu consola. Solo cambian las letras; cada botón hace lo mismo.
 - **Cinco estilos de tarjeta** de sistema (texto, logo, mando, consola o **baldosa de color**), con o sin recuadro de fondo.
 - **Reloj y batería** arriba; cada uno se puede ocultar (**Ajustes › Aspecto**).
@@ -163,6 +164,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
   ![Los últimos juegos, con la foto de donde se dejaron](docs/recientes.png)
 - **Buscar un juego por su nombre.** Mantén **SELECT** en la lista de sistemas o en la de juegos, o pulsa **Y** en los recientes, y escribe parte del título con el teclado de K'Os: busca entre todos los juegos de todos los sistemas que no hayas ocultado, sin que importen tildes ni mayúsculas, y sigue yendo rápido con miles de juegos. Al elegir uno, K'Os salta a él en la lista de su sistema, listo para jugar con **A**. Si aún no has jugado a nada, **SELECT** abre directamente la búsqueda.
 - **Ficha del juego.** **X** sobre un juego enseña su ficha: la imagen, el título y, si ES-DE los ha descargado a su `gamelist.xml`, año, género, desarrollador, editor, jugadores, valoración y la descripción, que se desplaza con **↑ ↓**. **A** juega y **X** pone el vídeo o la carátula a pantalla completa. Sin esa información lo dice y sugiere descargarla con el scraper de ES-DE. K'Os lee la información solo la primera vez que abres una ficha de cada sistema, así que no frena la lectura de la biblioteca.
+  ![Ficha del juego con los datos de ES-DE y búsqueda de juegos por nombre](docs/ficha-buscar.png)
 - **Botones más rápidos.** En las consolas 2D, RetroArch se adelanta un fotograma a lo que pulsas (*preemptive
   frames*, con un solo fotograma). Solo repite trabajo al pulsar algo, así que apenas gasta: en una AYN Thor no se nota en SNES ni en
   Mega Drive y sube un 12 % el uso de CPU en Game Boy Advance. Se apaga en **Ajustes › Emulación › Botones más rápidos**.
@@ -270,10 +272,10 @@ por defecto y, donde tiene sentido, alternativas: pulsa **Y** sobre un sistema y
 emulador de ese sistema, todo con el mando y sin escribir:
 
 1. Eliges la app en la lista de apps instaladas.
-2. Eliges cómo le da K'Os el juego: **Abrir el juego (normal)** (lo de siempre: el juego como
-   documento de la carpeta a la que diste acceso), **Enviar como contenido compartido** (un enlace de
+2. Eliges cómo le da K'Os el juego: **Abrir el juego** (lo de siempre: el juego como
+   documento de la carpeta a la que diste acceso), **Archivo compartido** (un enlace de
    solo lectura que hace K'Os para ese juego; no hace falta permiso de carpeta, solo juegos de un
-   archivo), **Enviar la ruta del archivo** (la ruta en un extra `ROM`, para apps con acceso a todos
+   archivo), **Ruta del archivo** (la ruta en un extra `ROM`, para apps con acceso a todos
    los archivos) o **Solo abrir la app** (el juego se elige dentro). Primero salen las recetas de esa
    app que haya en `emulators.json`. K'Os busca la pantalla de la app que abre documentos y la usa si
    la hay.
@@ -285,6 +287,8 @@ emulador de ese sistema, todo con el mando y sin escribir:
 `emulators.json` nunca se borran desde K'Os). Si la app no acepta juegos de otras apps, K'Os la abre
 sin él y lo avisa. El emulador elegido se recuerda por un identificador fijo, no por su nombre, así
 que dos emuladores que se llamen igual ya no se confunden.
+
+![Opciones de un sistema: emulador, otra app y probar con un juego](docs/emulador-a-mano.png)
 
 #### Tus propios emuladores: emulators.json
 

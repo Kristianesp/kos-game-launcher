@@ -31,7 +31,7 @@ private val ALIASES = mapOf(
 )
 
 private val ESDE_VAR = Regex("""%[A-Z][A-Z0-9_]*%""")
-private val CURLY = Regex("""\{[A-Za-z0-9_.]+}""")
+private val CURLY = Regex("""\{[A-Za-z0-9_.]+\}""")
 private val PACKAGE = Regex("""[A-Za-z0-9_.]+""")
 private val ACTIVITY = Regex("""[A-Za-z0-9_.$]*""")
 private val CORE = Regex("""[A-Za-z0-9_]+""")

@@ -165,9 +165,9 @@ enum class S(private vararg val t: String) {
         "Abre este jogo com o emulador escolhido acima, para ver se o arranca.",
     ),
     PICK_TEMPLATE("How to open games in {0}", "Cómo abrir juegos en {0}", "Comment ouvrir les jeux dans {0}", "Wie {0} Spiele öffnet", "Come aprire i giochi in {0}", "Como abrir jogos em {0}"),
-    TEMPLATE_STANDARD("Open the game (standard)", "Abrir el juego (normal)", "Ouvrir le jeu (standard)", "Spiel öffnen (Standard)", "Apri il gioco (standard)", "Abrir o jogo (normal)"),
-    TEMPLATE_SHARED("Send as shared content", "Enviar como contenido compartido", "Envoyer comme contenu partagé", "Als geteilten Inhalt senden", "Invia come contenuto condiviso", "Enviar como conteúdo partilhado"),
-    TEMPLATE_PATH("Send the file path", "Enviar la ruta del archivo", "Envoyer le chemin du fichier", "Dateipfad senden", "Invia il percorso del file", "Enviar o caminho do ficheiro"),
+    TEMPLATE_STANDARD("Open the game", "Abrir el juego", "Ouvrir le jeu", "Spiel öffnen", "Apri il gioco", "Abrir o jogo"),
+    TEMPLATE_SHARED("Shared file", "Archivo compartido", "Fichier partagé", "Geteilte Datei", "File condiviso", "Ficheiro partilhado"),
+    TEMPLATE_PATH("File path", "Ruta del archivo", "Chemin du fichier", "Dateipfad", "Percorso del file", "Caminho do ficheiro"),
     TEMPLATE_APP("Only open the app", "Solo abrir la app", "Ouvrir seulement l'appli", "Nur die App öffnen", "Apri solo l'app", "Só abrir a app"),
     TEMPLATE_SAVED(
         "Saved in emulators.json. Try it with a game", "Guardado en emulators.json. Pruébalo con un juego", "Enregistré dans emulators.json. Essayez-le avec un jeu",

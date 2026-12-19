@@ -97,6 +97,7 @@ on taste or screen size can be adjusted from the controller:
 - **System logo position** (higher, default or lower): higher leaves room for big cards on short screens; lower brings it next to them.
 - **Game size** (cartridges, discs and covers) in every view, and separately for the list and the showcase on dual-screen handhelds.
 - **Four themes**: dark, light, OLED (pure black, which costs nothing on OLED panels) and **Pop**, with a bright two-colour background for each console; and in-game bezels in colour or black.
+  ![Pop theme: a two-colour background per console, with controllers or colour tiles](docs/tema-pop.png)
 - **Five system card styles** (text, logo, controller, console or **colour tile**), with or without the background box.
 - **Clock and battery** at the top, each one can be hidden (**Settings › Look**).
 - **Hide systems** you don't use (**Y** › *Hide this system*); **Settings › Systems › Hidden systems** brings them back. Their games are not touched.
@@ -174,6 +175,7 @@ on taste or screen size can be adjusted from the controller:
   ![The latest games, with a picture of where you left them](docs/recientes.png)
 - **Find a game by name.** Hold **SELECT** in the system list or the game list, or press **Y** in the recent games, and type part of the title with K'Os' keyboard: it searches every game of every system you have not hidden, regardless of accents and capitals, and stays fast with thousands of games. Pick one and K'Os jumps to it in its system's list, ready to play with **A**. With nothing played yet, **SELECT** opens the search straight away.
 - **Game sheet.** **X** on a game shows its sheet: the picture, the title and, if ES-DE has scraped them into its `gamelist.xml`, year, genre, developer, publisher, players, rating and the description, which scrolls with **↑ ↓**. **A** plays and **X** shows the video or cover full screen. Without that information it says so and suggests scraping the game with ES-DE. K'Os reads the information only the first time you open a sheet of each system, so it does not slow down the library scan.
+  ![Game sheet with ES-DE's data and game search by name](docs/ficha-buscar.png)
 - **Faster buttons.** On 2D consoles, RetroArch runs one frame ahead of what you press (*preemptive frames*, a
   single frame). It only repeats work when you press something, so it costs very little: on an AYN Thor it does not show on SNES or
   Mega Drive and adds 12 % CPU use on Game Boy Advance. Turn it off in **Settings › Emulation › Faster buttons**.
@@ -280,8 +282,8 @@ An emulator K'Os does not know? The **Other app** row lets you add any installed
 that system's emulator, all with the controller and without typing:
 
 1. Pick the app from the list of installed apps.
-2. Pick how K'Os hands it the game: **Open the game (standard)** (the usual way: the game as a
-   document from the folder you gave access to), **Send as shared content** (a read-only link made
+2. Pick how K'Os hands it the game: **Open the game** (the usual way: the game as a
+   document from the folder you gave access to), **Shared file** (a read-only link made
    by K'Os just for that game; no folder permission needed, single-file games only), **Send the file
    path** (the path in a `ROM` extra, for apps with access to all files) or **Only open the app**
    (you pick the game inside it). Launch recipes for that app found in `emulators.json` are listed
@@ -294,6 +296,8 @@ that system's emulator, all with the controller and without typing:
 `emulators.json` are never deleted from K'Os). If the app does not take games from other apps, K'Os
 opens it without one and tells you. The chosen emulator is remembered by a fixed id, not by its
 name, so two emulators with the same name never get mixed up.
+
+![A system's options: emulator, another app and test with a game](docs/emulador-a-mano.png)
 
 #### Your own emulators: emulators.json
 
