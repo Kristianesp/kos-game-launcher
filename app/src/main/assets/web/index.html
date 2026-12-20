@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>K'Os</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">K'Os</span><span class="sep">·</span><span data-t="title"></span></div>
+  <button id="logout" class="ghost" type="button" data-t="logout" hidden></button>
+</header>
+
+<main>
+  <section id="login" class="card login" hidden>
+    <form id="login-form" autocomplete="off">
+      <label for="pin" data-t="pinAsk"></label>
+      <input id="pin" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required>
+      <button type="submit" class="primary" data-t="enter"></button>
+      <p id="login-msg" class="msg" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab" data-tab="systems" data-t="systems"></button>
+      <button type="button" class="tab" data-tab="bios" data-t="bios"></button>
+      <button type="button" class="tab" data-tab="apk" data-t="app"></button>
+    </nav>
+
+    <section id="space" class="volumes" aria-live="polite"></section>
+
+    <section id="tab-systems" class="pane">
+      <div id="systems" class="grid"></div>
+      <div id="system" hidden>
+        <div class="bar">
+          <button id="back" type="button" class="ghost" data-t="back"></button>
+          <h2 id="system-name"></h2>
+          <label class="primary file"><span data-t="upload"></span><input id="game-files" type="file" multiple></label>
+        </div>
+        <ul id="game-uploads" class="uploads"></ul>
+        <ul id="games" class="files"></ul>
+      </div>
+    </section>
+
+    <section id="tab-bios" class="pane" hidden>
+      <div class="bar">
+        <h2 data-t="bios"></h2>
+        <label class="primary file"><span data-t="upload"></span><input id="bios-files" type="file" multiple></label>
+      </div>
+      <ul id="bios-uploads" class="uploads"></ul>
+      <ul id="bios" class="files"></ul>
+    </section>
+
+    <section id="tab-apk" class="pane" hidden>
+      <div class="bar">
+        <h2 data-t="app"></h2>
+        <label class="primary file"><span data-t="upload"></span><input id="apk-file" type="file" accept=".apk,application/vnd.android.package-archive"></label>
+      </div>
+      <p class="hint" data-t="appHelp"></p>
+      <ul id="apk-uploads" class="uploads"></ul>
+      <div id="apk-state" class="apk" hidden>
+        <strong id="apk-label"></strong>
+        <code id="apk-package"></code>
+        <span id="apk-version"></span>
+        <span id="apk-status" class="status"></span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot" data-t="plain"></footer>
+</body>
+</html>

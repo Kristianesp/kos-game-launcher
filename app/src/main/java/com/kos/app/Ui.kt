@@ -253,6 +253,7 @@ private fun Screens(ui: UiState) {
         if (ui.askUpdate && !ui.intro) ui.update?.let { new ->
             AskPanel(S.UPDATE.s, if (ui.updating) ui.updateStatus else S.UPDATE_ASK.s(new.version), if (ui.updating) "" else S.UPDATE_ASK_HINTS.s, accent)
         }
+        ui.web?.let { WebPanelScreen(it, accent) }
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
@@ -582,7 +583,44 @@ internal fun Modifier.keycap(fill: Color, rim: Color, radius: Dp): Modifier {
 internal object Press {
     var cap by mutableStateOf("")
     var count by mutableStateOf(0)
+
+    /** En una tele, la última tecla vino del mando a distancia y no de un mando de juego: la leyenda habla de él. */
+    var remote by mutableStateOf(false)
 }
+
+/**
+ * Teclas del mando a distancia de la tele que abren los ajustes (hacen de START). Muchos mandos no tienen MENÚ:
+ * vale cualquiera de las de menú, información o guía que traiga. Las de un mando de juego no cuentan.
+ */
+internal val REMOTE_SETTINGS_KEYS = setOf(
+    android.view.KeyEvent.KEYCODE_MENU, android.view.KeyEvent.KEYCODE_SETTINGS, android.view.KeyEvent.KEYCODE_INFO,
+    android.view.KeyEvent.KEYCODE_GUIDE, android.view.KeyEvent.KEYCODE_BOOKMARK, android.view.KeyEvent.KEYCODE_PROG_RED,
+    android.view.KeyEvent.KEYCODE_TV_CONTENTS_MENU, android.view.KeyEvent.KEYCODE_TV_MEDIA_CONTEXT_MENU,
+)
+
+/** La leyenda de la pantalla de sistemas: con el mando a distancia ([remote]), la de sus teclas (OK, OK mantenido, MENÚ). */
+internal fun systemsHints(def: SystemDef, remote: Boolean): S = when {
+    def.id == MUSIC -> if (remote) S.HINTS_PLAYER_TV else S.HINTS_PLAYER
+    def.own -> if (remote) S.HINTS_SHELF_TV else S.HINTS_SHELF
+    else -> if (remote) S.HINTS_SYSTEMS_TV else S.HINTS_SYSTEMS
+}
+
+/**
+ * Si [keyCode] abre los ajustes desde el mando a distancia; [fromPad] si viene de un mando de juego. Fuera de la
+ * tele ([tv]) solo MENÚ, como siempre: las demás siguen siendo de Android.
+ */
+internal fun remoteSettingsKey(keyCode: Int, fromPad: Boolean, tv: Boolean): Boolean =
+    !fromPad && (keyCode == android.view.KeyEvent.KEYCODE_MENU || tv && keyCode in REMOTE_SETTINGS_KEYS)
+
+/** Lo que hay que mantener OK en el mando de la tele para que haga de Y; con la marca de Android, algo menos. */
+internal const val LONG_OK_MS = 500L
+internal const val LONG_OK_MIN_MS = 400L
+
+/**
+ * OK del mando de la tele pulsado [heldMs]: si ya cuenta como mantenido (Y). La marca de pulsación larga de Android
+ * ([longPress]) sola no basta: con mandos que repiten ellos mismos llega en la primera repetición, a veces a 250 ms.
+ */
+internal fun okLongPress(heldMs: Long, longPress: Boolean): Boolean = heldMs >= LONG_OK_MS || longPress && heldMs >= LONG_OK_MIN_MS
 
 /**
  * Las letras de los botones en pantalla. Android llama A al de abajo (como Xbox); en las consolas con letras
@@ -608,6 +646,7 @@ internal fun pressCap(keyCode: Int): String? = when (keyCode) {
     android.view.KeyEvent.KEYCODE_BUTTON_START -> "START"
     android.view.KeyEvent.KEYCODE_BUTTON_L1 -> "L1"
     android.view.KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
+    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> "OK"
     android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> "↑"
     android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> "←"
     else -> null
@@ -719,6 +758,10 @@ private fun HintKey(cap: String, tint: Color?, accent: Color?, textColor: Color)
  * Carrusel centrado en [selected]. Solo compone los elementos cercanos y los coloca con
  * transformaciones, así que desplazarse por miles de juegos cuesta lo mismo que por diez.
  */
+/** Margen de la capa de cada tarjeta de sistema en el carrusel, para que quepa su sombra. */
+private val CARD_BLEED_X = 48.dp
+private val CARD_BLEED_Y = 96.dp
+
 private const val FLOW_ANGLE = 52f
 private const val FLOW_GAP = 0.45f
 
@@ -852,7 +895,8 @@ private fun SystemsScreen(ui: UiState) {
         val lift = when (ui.logoHeight) { 0 -> (-30).dp; 2 -> 14.dp; else -> 0.dp }
         Box(Modifier.height(56.dp).offset(y = (if (loose) 9.dp else 3.dp) + closer + lift), contentAlignment = Alignment.Center) {
             if (logo != null) SystemLogo(logo, system.def.name)
-            else BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
+            // La tarjeta de logo ya dice el nombre: no se repite encima. Sin logo que enseñar, sí.
+            else if (ui.cards != CardStyle.Logo || system.def.own || ui.arts[artKey(CardStyle.Logo, system.def)] == null) BasicText(system.def.name, style = text(24, FontWeight.Bold, align = TextAlign.Center))
         }
         val k = SYSTEM_SCALES[ui.systemsSize.coerceIn(0, 2)]
         // El logo grande sobresale de su franja: la cuadrícula empieza algo más abajo para no pisarlo.
@@ -865,15 +909,30 @@ private fun SystemsScreen(ui: UiState) {
             // El aura va detrás del centro del carrusel, antes de su recorte: nunca se corta.
             modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(colorOf(system.def), 200.dp * k, key = ui.systemIndex)),
         ) { index ->
-            // Más pequeños: la misma tarjeta a escala, sin rehacer su dibujo.
-            Box(Modifier.graphicsLayer { scaleX = k; scaleY = k }) {
+            // Más pequeños: la misma tarjeta a escala, sin rehacer su dibujo. Con efectos, cada tarjeta (con su
+            // sombra, que cabe en el margen) se pinta en su propia capa: el carrusel atenúa las vecinas modulando
+            // el alfa de cada trazo, y la sombra de elevación, que no se pinta bajo una tarjeta opaca, asomaba
+            // a través de la tarjeta translúcida como un recuadro claro descuadrado (muy visible en la tele).
+            // El margen no cuenta al medir (como en vfxShine): la tarjeta conserva su tamaño y su sitio. Abajo la
+            // sombra llega lejos: con menos margen se cortaba en seco.
+            Box(
+                Modifier
+                    .layout { measurable, c ->
+                        val x = CARD_BLEED_X.roundToPx()
+                        val y = CARD_BLEED_Y.roundToPx()
+                        val p = measurable.measure(c.offset(2 * x, 2 * y))
+                        layout((p.width - 2 * x).coerceAtLeast(0), (p.height - 2 * y).coerceAtLeast(0)) { p.place(-x, -y) }
+                    }
+                    .graphicsLayer { scaleX = k; scaleY = k; if (VisualEffects) compositingStrategy = CompositingStrategy.Offscreen }
+                    .padding(horizontal = CARD_BLEED_X, vertical = CARD_BLEED_Y),
+            ) {
                 SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack, index == ui.systemIndex, if (inCard) countOf(ui, ui.systems[index]) else null)
             }
         }
         Box(Modifier.fillMaxWidth().height(34.dp), contentAlignment = Alignment.Center) {
             if (below) BasicText(count.uppercase(), style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 2.4.sp), maxLines = 1)
         }
-        Hints((if (system.def.id == MUSIC) S.HINTS_PLAYER else if (system.def.own) S.HINTS_SHELF else S.HINTS_SYSTEMS).s, visible = ui.legend, accent = colorOf(system.def))
+        Hints(systemsHints(system.def, Press.remote).s, visible = ui.legend, accent = colorOf(system.def))
     }
 }
 

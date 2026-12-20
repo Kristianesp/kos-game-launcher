@@ -79,6 +79,12 @@ private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filter
 /** Primera de las opciones de modelo de los ajustes generales: una por consola con varios modelos, en el orden de [MODELS]. */
 const val MODEL_ROWS = 69
 
+/** «Ajustes de K'Os» en las opciones de un sistema: abre los generales. Con el mando de la tele, OK mantenido llega siempre aquí. */
+const val GENERAL_ROW = 99
+
+/** «Panel web» en los ajustes generales: abre su pantalla, con el servidor en marcha mientras se ve. */
+const val WEB_ROW = 98
+
 /** La consola cuyo modelo cambia la opción [id]: la del sistema abierto (68) o la de su fila en los generales. */
 fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
     if (id == 68) def else MODELS.keys.elementAtOrNull(id - MODEL_ROWS)?.let { key -> ui.library.firstOrNull { it.def.id == key && key !in ui.hidden }?.def }
@@ -111,7 +117,7 @@ fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (se
         SettingsGroup(null, listOf(listOf(46, 47))),
         group(S.SAVER, 52, 53),
     )
-    Section.App -> listOf(group(null, 5, 9))
+    Section.App -> listOf(group(null, 5, 9, WEB_ROW))
 }.filter { it.lines.isNotEmpty() }
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
@@ -123,6 +129,7 @@ fun systemGroups(def: SystemDef, ui: UiState): List<SettingsGroup> = listOf(
     group(S.SYSTEM_CARDS, 68.takeIf { def.id in MODELS && ui.cards == CardStyle.Real }),
     // Ocultar: solo los sistemas encontrados; las colecciones se borran desde su cuadro.
     group(null, 63.takeIf { !def.own }),
+    group(null, GENERAL_ROW),
 ).filter { it.lines.isNotEmpty() }
 
 /** Lo que hay ahora mismo en el panel de ajustes. Sin ningún sistema [def] es null y solo quedan los generales. */
@@ -168,6 +175,8 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
             Setting(if (id == 68) S.MODEL.s else d.name, S.HELP_MODEL.s, all.map { it.label }, (modelPick[d.id] ?: 0).coerceIn(all.indices))
         } } ?: none
         63 -> if (def == null) none else act(S.HIDE_SYSTEM, S.HELP_HIDE_SYSTEM, S.HIDE_GO.s)
+        GENERAL_ROW -> act(S.KOS_SETTINGS, S.HELP_KOS_SETTINGS, S.KOS_SETTINGS_GO.s)
+        WEB_ROW -> act(S.WEB_PANEL, S.HELP_WEB_PANEL, S.WEB_PANEL_GO.s)
         64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else S.HIDDEN_COUNT.s(n)) }
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)
         8 -> if (def == null) none else pick(
@@ -332,6 +341,8 @@ private fun iconOf(id: Int): Icon = when (id) {
     13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)
     65 -> Icon(G.Image, ORANGE); 67 -> Icon(G.Sliders, PURPLE); 66 -> Icon(G.Sparkle, PINK)
     61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
+    GENERAL_ROW -> Icon(G.Sliders, INDIGO)
+    WEB_ROW -> Icon(G.Globe, TEAL)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
     68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> Icon(G.Card, PINK)

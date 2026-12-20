@@ -117,6 +117,8 @@
         </service>
 
         <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- Respuesta del instalador a una app enviada desde el panel web, tras confirmarla en la pantalla. -->
+        <receiver android:name=".WebPanelReceiver" android:exported="false" />
 
         <!-- Juegos para los emuladores de emulators.json que los piden como contenido ({romprovider}): cada uno
              se cede al abrirlo, solo para leer. No lo puede abrir ninguna otra app por su cuenta. -->

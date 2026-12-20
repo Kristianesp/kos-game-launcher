@@ -196,6 +196,9 @@ class UiState {
 
     /** Cuadro que ofrece instalar la versión nueva. */
     var askUpdate by mutableStateOf(false)
+
+    /** Panel web abierto: su servidor solo vive mientras se ve. */
+    var web by mutableStateOf<WebPanel?>(null)
     var cartRow by mutableStateOf(17)
 
     /** Imágenes del juego que pueden ir en la etiqueta de su cartucho, buscadas al abrir el cuadro. */
@@ -384,6 +387,14 @@ class MainActivity : ComponentActivity() {
         ui.battery = prefs.getBoolean("show_battery", true)
         ui.hidden = prefs.getStringSet("hidden_systems", emptySet())!!.toSet()
         Pad.nintendo = prefs.getBoolean("pad_nintendo", false)
+        // En una tele sin mando de juego conectado, la leyenda empieza hablando del mando a distancia. Hay teles con
+        // dispositivos internos que dicen ser gamepad (el de búsqueda por voz de TCL): cuenta solo el que tiene
+        // palancas o va enchufado de fuera.
+        if (tv) Press.remote = InputDevice.getDeviceIds().none { id ->
+            InputDevice.getDevice(id)?.let { d ->
+                d.supportsSource(InputDevice.SOURCE_GAMEPAD) && (d.supportsSource(InputDevice.SOURCE_JOYSTICK) || (Build.VERSION.SDK_INT >= 29 && d.isExternal))
+            } == true
+        }
         ui.quickKeys = prefs.getBoolean("quick_keys", true)
         ui.keepGame = prefs.getBoolean("keep_game", true)
         Reflections = prefs.getBoolean("reflections", true)
@@ -446,6 +457,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         ui.music.interrupt()
         asleep = !getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (asleep) closeWebPanel()
         if (asleep) Dual.slept = true
         super.onStop()
     }
@@ -456,6 +468,51 @@ class MainActivity : ComponentActivity() {
         Dual.second?.finish()
         ui.music.release()
         super.onDestroy()
+    }
+
+    /** Espera al instalador abierto desde el panel web; pasado el tiempo, el panel se cierra igual. */
+    private var installerWait: kotlinx.coroutines.Job? = null
+
+    /** Abre el panel web: arranca su servidor en la red local y enseña dirección y PIN. */
+    private fun openWebPanel() {
+        if (ui.web != null) return
+        ui.web = WebPanel(this).also { it.start() }
+        // Lo que llega por la web no cuenta como uso: sin esto la pantalla (o el salvapantallas) cortaría las subidas.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Con el instalador del sistema delante no llega ningún aviso propio al apagar la pantalla: se escucha aquí.
+        screenOff = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = closeWebPanel()
+        }.also {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, it, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
+    }
+
+    /** Apagado de pantalla mientras el panel web está abierto. */
+    private var screenOff: android.content.BroadcastReceiver? = null
+
+    /** Cierra el panel web y su servidor. Si se subió o borró algún juego, se vuelve a leer la biblioteca. */
+    private fun closeWebPanel() {
+        val web = ui.web ?: return
+        installerWait?.cancel()
+        screenOff?.let { runCatching { unregisterReceiver(it) } }
+        screenOff = null
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        web.stop()
+        ui.web = null
+        if (web.changed) rescan()
+    }
+
+    /** Con el panel web delante: confirmar o rechazar el APK subido y, si no hay ninguno, cerrar. */
+    private fun onWebKey(web: WebPanel, code: Int, repeat: Int) {
+        if (repeat != 0) return
+        val back = code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK
+        if (web.offer != null) {
+            if (code in CONFIRM) web.accept() else if (back) web.reject()
+            return
+        }
+        if (back || code == KeyEvent.KEYCODE_BUTTON_START) closeWebPanel()
     }
 
     /** Los últimos juegos, con la foto de donde se dejó cada uno. */
@@ -539,6 +596,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        installerWait?.cancel()
+        ui.web?.installerOpen = false
         val access = checkAccess()
         displaysChanged()
         returned(displayId)
@@ -659,6 +718,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         covered(displayId)
+        // El panel web se cierra al tapar K'Os, salvo con el instalador que se abrió desde él tras confirmar en la
+        // tele, y aun así no más de unos minutos ni con la pantalla apagada.
+        val web = ui.web
+        if (web != null && web.installerOpen && getSystemService(android.os.PowerManager::class.java).isInteractive) {
+            installerWait?.cancel()
+            installerWait = lifecycleScope.launch { delay(INSTALLER_MS); closeWebPanel() }
+        } else closeWebPanel()
         scrapeWorker.stop()
         if (ui.paintOpen) savePaint()
         super.onPause()
@@ -979,20 +1045,27 @@ class MainActivity : ComponentActivity() {
     private var okDown = false
     private var okHeld = false
 
+    /** Es una tele: la leyenda puede hablar del mando a distancia. */
+    private val tv by lazy { isTelevision(this) }
+
     /**
      * Botón pulsado en cualquiera de las dos ventanas. Devuelve null si le toca a Android. El mando de la tele
-     * no tiene START ni Y: MENÚ hace de START y OK mantenido de Y, por eso OK se atiende al soltarlo.
+     * no tiene START ni Y: MENÚ (o la de ajustes, info o guía que traiga) hace de START y OK mantenido de Y, por
+     * eso OK se atiende al soltarlo.
      */
     fun key(event: KeyEvent): Boolean? {
-        if (event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return handleKey(event)
+        val pad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+        // La leyenda sigue a lo último pulsado: el mando de juego o el de la tele. Volumen y demás no cuentan.
+        if (tv && event.action == KeyEvent.ACTION_DOWN && (event.keyCode in HANDLED || remoteSettingsKey(event.keyCode, pad, tv))) Press.remote = !pad
+        if (pad) return handleKey(event)
+        if (remoteSettingsKey(event.keyCode, pad, tv)) return handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_START))
         when (event.keyCode) {
-            KeyEvent.KEYCODE_MENU -> return handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_START))
             KeyEvent.KEYCODE_DPAD_CENTER -> when (event.action) {
                 KeyEvent.ACTION_DOWN -> {
                     if (event.repeatCount == 0) {
                         okDown = true
                         okHeld = false
-                    } else if (okDown && !okHeld && event.eventTime - event.downTime >= LONG_OK_MS) {
+                    } else if (okDown && !okHeld && okLongPress(event.eventTime - event.downTime, event.isLongPress)) {
                         okHeld = true
                         handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.ACTION_DOWN, 0))
                         handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.ACTION_UP, 0))
@@ -1084,6 +1157,10 @@ class MainActivity : ComponentActivity() {
             if (repeat == 0 && (code in CONFIRM || code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BUTTON_X || code == KeyEvent.KEYCODE_BACK)) ui.viewer = null
             return true
         }
+        ui.web?.let { web ->
+            onWebKey(web, code, repeat)
+            return true
+        }
         if (ui.askKeys != 0) {
             if (repeat == 0 && code in CONFIRM) answerGameKeys(true)
             if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK)) answerGameKeys(false)
@@ -1114,7 +1191,9 @@ class MainActivity : ComponentActivity() {
             if (ui.settingsOpen) onSettingsKey(null, code, repeat)
             else if (code == KeyEvent.KEYCODE_BACK) return false
             else if (repeat == 0 && code == KeyEvent.KEYCODE_BUTTON_X && !ui.loading) rescan()
-            else if (repeat == 0 && code == KeyEvent.KEYCODE_BUTTON_START) openSettings(general = true)
+            // OK también: con el mando de la tele, que no tiene X ni quizá MENÚ, es la única forma de llegar a ellos.
+            // Solo el OK del mando o del teclado: la A del mando de juego sigue sin hacer nada aquí.
+            else if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_START || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) openSettings(general = true)
             return true
         }
         if (ui.shelfOpen) {
@@ -1710,6 +1789,7 @@ class MainActivity : ComponentActivity() {
         val def = system?.def
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
+            WEB_ROW -> if (delta > 0) openWebPanel()
             27, 28 -> {
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
@@ -1928,6 +2008,8 @@ class MainActivity : ComponentActivity() {
                 ui.message = S.SYSTEM_HIDDEN.s(def.name)
             }
             64 -> if (delta > 0) pickHidden()
+            // De las opciones de un sistema a los generales: el camino que no pide ninguna tecla especial.
+            GENERAL_ROW -> if (delta > 0) openSettings(general = true)
             65 -> {
                 backdropPick = step(Backdrop.entries, backdropPick, delta)
                 prefs.edit().putString("backdrop", backdropPick.name).apply()
@@ -2438,9 +2520,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val QUICK_EXIT_MS = 10_000L
-
-        /** Lo que hay que mantener OK en el mando de la tele para que haga de Y. */
-        const val LONG_OK_MS = 500L
         const val REPLACE_MS = 600L
 
         /** Lo que tarda el cuadro de WatermelonDS en atender, y él en cargar el juego nuevo. */
@@ -2458,6 +2537,8 @@ class MainActivity : ComponentActivity() {
         private var declined: String? = null
         const val RECHECK_MS = 10 * 60_000L
         val RETRY_MS = listOf(5_000L, 15_000L, 45_000L)
+        /** Lo más que el panel web sigue abierto tras abrir el instalador del sistema sin volver a K'Os. */
+        const val INSTALLER_MS = 3 * 60_000L
         val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)
         val HANDLED = CONFIRM + setOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

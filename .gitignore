@@ -9,3 +9,4 @@ keystore.properties
 screenscraper.properties
 # Núcleos libretro de licencia no comercial: solo para el APK de depuración propio, nunca en git.
 app/cores-personal/
+.kotlin/
