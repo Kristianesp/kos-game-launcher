@@ -794,6 +794,29 @@ internal fun countOf(ui: UiState, system: GameSystem): String {
     return if (n == 1) (if (apps) S.APPS_ONE else S.GAMES_ONE).s else (if (apps) S.APPS_COUNT else S.GAMES_COUNT).s(n)
 }
 
+/**
+ * La pantalla de sistemas en pequeño, de [width] de ancho: la misma composición a otra escala, para ver en los
+ * ajustes lo que cambia una opción sin salir de ellos.
+ */
+@Composable
+internal fun SystemsMiniature(ui: UiState, width: Dp, tall: Dp) {
+    val density = LocalDensity.current
+    val metrics = LocalContext.current.resources.displayMetrics
+    // La pantalla entera, en las medidas de la app.
+    val w = metrics.widthPixels / density.density
+    val h = metrics.heightPixels / density.density
+    val k = min(width.value / w, tall.value / h)
+    val shape = RoundedCornerShape(8.dp)
+    Box(Modifier.size((w * k).dp, (h * k).dp).clip(shape).background(Ink).border(1.dp, Paper.copy(alpha = 0.30f), shape)) {
+        CompositionLocalProvider(LocalDensity provides Density(density.density * k, density.fontScale)) {
+            Box(Modifier.fillMaxSize().then(backdrop(ui.face))) {
+                SystemsScreen(ui)
+                StatusBar(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 24.dp, end = 22.dp, top = 12.dp), Muted, ui.clock, ui.battery)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SystemsScreen(ui: UiState) {
     val system = ui.current ?: return

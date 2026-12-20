@@ -246,8 +246,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
                         Rail(ui.settingsSection, rail, panel, accent)
                         // En el hueco que queda bajo las secciones, lo que cambia la opción elegida.
                         if (system != null && !rail) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
-                            val room = minOf(maxWidth, maxHeight)
-                            if (room >= 56.dp) Sample(ui, system, accent, room)
+                            if (minOf(maxWidth, maxHeight) >= 56.dp) Sample(ui, system, accent, maxWidth, maxHeight)
                         }
                     } else Preview(ui, system, accent, side)
                 }
@@ -431,11 +430,17 @@ private fun Preview(ui: UiState, system: GameSystem, accent: Color, side: Dp) {
     BasicText(caption, style = text(13, color = Muted, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
+/** Opciones que cambian la pantalla de sistemas entera: tema, fondo, acento, reloj, batería, leyenda y letras, y la disposición, el tamaño, el logo, la cuenta y el fondo de las tarjetas. */
+private val SCREEN_ROWS = setOf(23, 65, 66, 61, 62, 7, 59, 48, 49, 57, 58, 24)
+
 /** En los ajustes generales, la muestra de lo que cambia la opción elegida: la tarjeta de un sistema o la imagen de un juego. Nada si no cambia ninguna imagen. */
 @Composable
-private fun Sample(ui: UiState, system: GameSystem, accent: Color, size: Dp) {
+private fun Sample(ui: UiState, system: GameSystem, accent: Color, wide: Dp, tall: Dp) {
     val row = ui.settingsRow
+    val size = minOf(wide, tall)
     when {
+        // Lo que cambia la pantalla de sistemas entera se ve en ella, en pequeño.
+        row in SCREEN_ROWS -> SystemsMiniature(ui, wide, tall)
         row == 2 -> ui.arts[artKey(ui.cards, system.def)]?.let { SystemArt(it, system.def, ui.cards, Modifier.size(size)) }
         row >= MODEL_ROWS -> modelDef(ui, system.def, row)?.let { def -> ui.arts[artKey(CardStyle.Real, def)]?.let { SystemArt(it, def, CardStyle.Real, Modifier.size(size)) } }
         row == 3 -> ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
