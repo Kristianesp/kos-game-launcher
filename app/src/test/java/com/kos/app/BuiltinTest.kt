@@ -28,7 +28,7 @@ class BuiltinTest {
             "gb" to listOf("mgba", "gambatte"), "gbc" to listOf("mgba", "gambatte"), "gba" to listOf("mgba"), "nes" to listOf("fceumm"),
             "snes" to listOf("snes9x"), "mastersystem" to listOf("genesis_plus_gx"), "megadrive" to listOf("genesis_plus_gx"),
             "gamegear" to listOf("genesis_plus_gx"), "neogeo" to listOf("fbneo"), "arcade" to listOf("fbneo"), "cps" to listOf("fbneo"),
-            "cps1" to listOf("fbneo"), "cps2" to listOf("fbneo"), "cps3" to listOf("fbneo"),
+            "cps1" to listOf("fbneo"), "cps2" to listOf("fbneo"), "cps3" to listOf("fbneo"), "psx" to listOf("pcsx_rearmed"),
         )
         val actual = SYSTEMS.associate { def -> def.id to def.alternatives.filterIsInstance<Launch.Builtin>().map { it.core } }.filterValues { it.isNotEmpty() }
         assertEquals(expected, actual)

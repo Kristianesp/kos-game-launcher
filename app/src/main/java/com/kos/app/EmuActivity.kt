@@ -44,7 +44,7 @@ import java.util.zip.ZipFile
  * Núcleos que pueden venir dentro de K'Os; ningún otro se carga. mgba y fceumm van en todos los APK; los demás, solo
  * en el de depuración propio (cores-personal), y [builtinInstalled] dice si están de verdad.
  */
-val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus_gx", "fbneo")
+val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus_gx", "fbneo", "pcsx_rearmed")
 
 internal const val EXTRA_CORE = "core"
 internal const val EXTRA_ROM = "rom"
