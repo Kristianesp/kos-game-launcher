@@ -67,6 +67,9 @@ private fun baseName(def: SystemDef, style: CardStyle) = if (style == CardStyle.
 /** Portátiles: no tienen mando aparte, así que su «mando» es la propia consola. */
 private val HANDHELDS = setOf("gb", "gbc", "gba", "nds", "n3ds", "switch", "gamegear", "psp", "ngpc", "pico8")
 
+/** Si el arte de «mando» del sistema es ya la propia consola. */
+fun isHandheld(def: SystemDef): Boolean = def.id in HANDHELDS
+
 /** Placas de recreativa: comparten la palanca y los botones de «arcade». */
 private val BOARDS = setOf("cps", "cps1", "cps2", "cps3", "naomi", "naomi2", "atomiswave")
 

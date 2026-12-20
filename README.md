@@ -100,7 +100,14 @@ on taste or screen size can be adjusted from the controller:
   ![Pop theme: a two-colour background per console, with controllers or colour tiles](docs/tema-pop.png)
 - **Six system card styles** (text, logo, controller, console, **colour tile** or **realistic**), with or without the background box.
 
-  ![Realistic style: controllers and consoles with volume, here the clear purple Game Boy Color](docs/tarjetas-realistas.png)
+  ![Realistic style: controllers and consoles with volume in the carousel](docs/tarjetas-realistas.png)
+
+  | | |
+  |:---:|:---:|
+  | ![Grid in the Realistic style, with Favourites and the consoles](docs/realista-cuadricula.png) | ![Arcade boards with their stick in each colour, PICO-8 and Music](docs/realista-recreativas.png) |
+  | ![Choosing the Game Boy Color model in the system settings](docs/modelo-consola.png) | ![Two screens: systems on top and the chosen console large below](docs/dual-realista.png) |
+
+  With two screens, the lower one keeps showing the console of the chosen system; for handhelds it is the same realistic image, large.
 
 - **Clock and battery** at the top, each one can be hidden (**Settings › Look**).
 - **Hide systems** you don't use (**Y** › *Hide this system*); **Settings › Systems › Hidden systems** brings them back. Their games are not touched.

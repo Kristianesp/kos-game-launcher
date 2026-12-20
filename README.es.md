@@ -101,7 +101,14 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Letras de los botones a tu mando** (**Ajustes › Aspecto › Letras de los botones**): Xbox (A abajo) o Nintendo (B abajo), para que la leyenda diga la letra que lleva tu consola. Solo cambian las letras; cada botón hace lo mismo.
 - **Seis estilos de tarjeta** de sistema (texto, logo, mando, consola, **baldosa de color** o **realista**), con o sin recuadro de fondo.
 
-  ![Estilo Realista: mandos y consolas con volumen, aquí la Game Boy Color morada transparente](docs/tarjetas-realistas.png)
+  ![Estilo Realista: mandos y consolas con volumen en el carrusel](docs/tarjetas-realistas.png)
+
+  | | |
+  |:---:|:---:|
+  | ![Cuadrícula en estilo Realista, con Favoritos y las consolas](docs/realista-cuadricula.png) | ![Recreativas con su mando de palanca de cada color, PICO-8 y Música](docs/realista-recreativas.png) |
+  | ![Elegir el modelo de Game Boy Color en los ajustes del sistema](docs/modelo-consola.png) | ![Dos pantallas: los sistemas arriba y la consola elegida en grande abajo](docs/dual-realista.png) |
+
+  Con dos pantallas, la de abajo sigue enseñando la consola del sistema elegido; en las portátiles es la misma imagen realista en grande.
 
 - **Reloj y batería** arriba; cada uno se puede ocultar (**Ajustes › Aspecto**).
 - **Ocultar sistemas** que no usas (**Y** › *Ocultar este sistema*); **Ajustes › Sistemas › Sistemas ocultos** los devuelve. Sus juegos no se tocan.

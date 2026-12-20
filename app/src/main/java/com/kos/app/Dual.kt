@@ -520,7 +520,8 @@ fun Stage(ui: UiState) {
                 }
                 if (ui.screen != Screen.Games) {
                     // Lo que no enseñan ya las tarjetas: la consola, o su mando si las tarjetas son de consolas.
-                    val first = if (ui.cards == CardStyle.Console) CardStyle.Controller else CardStyle.Console
+                    // En Realista las portátiles ya son la consola: se enseña esa misma imagen en grande, no su dibujo plano.
+                    val first = when { ui.cards == CardStyle.Real && isHandheld(system.def) -> CardStyle.Real; ui.cards == CardStyle.Console -> CardStyle.Controller; else -> CardStyle.Console }
                     val style = listOf(first, CardStyle.Console, CardStyle.Controller).firstOrNull { ui.arts[artKey(it, system.def)] != null }
                     if (style != null) {
                         // Imagen quieta: aura ceñida que levita, con pop y brillo al cambiar (se para sola unos segundos tras la última pulsación).
