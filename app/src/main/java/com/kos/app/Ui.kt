@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.draw.drawBehind
@@ -627,7 +628,7 @@ internal fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolea
     }
     val vfx = VisualEffects
     // Cada ayuda es «BOTÓN  acción»: el botón se dibuja como una tecla física con relieve y la acción al lado.
-    Row(modifier.padding(bottom = 15.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(bottom = 15.dp).fitWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         hints.split("     ").forEachIndexed { index, hint ->
             if (index > 0) Spacer(Modifier.width(14.dp))
             val cap = hint.substringBefore("  ")
@@ -649,6 +650,15 @@ internal fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolea
             BasicText(hint.substringAfter("  ", ""), style = text(12, color = if (primary) Paper.copy(alpha = 0.9f) else Muted), maxLines = 1)
         }
     }
+}
+
+/** Si no cabe a lo ancho, se encoge entera hasta caber, con algo de margen: una leyenda larga no se corta en una pantalla estrecha. */
+private fun Modifier.fitWidth(): Modifier = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    val room = constraints.maxWidth - 24.dp.roundToPx()
+    val k = if (constraints.hasBoundedWidth && placed.width > room) room.toFloat() / placed.width else 1f
+    val width = (placed.width * k).roundToInt()
+    layout(width, placed.height) { placed.placeWithLayer((width - placed.width) / 2, 0) { scaleX = k; scaleY = k } }
 }
 
 /**
@@ -833,7 +843,7 @@ private fun SystemsScreen(ui: UiState) {
         Spacer(Modifier.height(18.dp))
         // El nombre arriba, pegado a las tarjetas. Es el logo del sistema cuando lo hay y la tarjeta
         // no lo enseña ya; si no, el texto.
-        val logo = ui.arts[artKey(CardStyle.Logo, system.def)].takeIf { ui.cards != CardStyle.Logo && ui.cards != CardStyle.Tile && !system.def.own }
+        val logo = (if (system.def.own) ui.arts[nameKey(system.def)] else ui.arts[artKey(CardStyle.Logo, system.def)]).takeIf { ui.cards != CardStyle.Logo && ui.cards != CardStyle.Tile }
         // Sin recuadro, el dibujo deja aire en su hueco: el nombre baja a buscarlo.
         val loose = ui.cards.dark && !ui.cardBack
         // El carrusel encoge las tarjetas hacia su centro: el nombre se acerca lo mismo.

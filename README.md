@@ -12,6 +12,12 @@ you install it and open it like any other app.
 
 ![System selector](docs/sistemas-10.png)
 
+## In motion
+
+| Retroid Pocket Classic | AYN Thor (two screens) |
+| --- | --- |
+| ![K'Os on the Retroid Pocket Classic: systems, game list and its views](docs/teaser-retroid.webp) | ![K'Os on the AYN Thor: systems on top and the box or cartridge below](docs/teaser-thor.webp) |
+
 ## Screenshots
 
 | 3D carousel | Row |
@@ -34,7 +40,7 @@ you install it and open it like any other app.
 
 | Systems menu as a grid | Master System with its real label |
 | --- | --- |
-| ![Systems in a grid of tiles, in the colours of the dark theme](docs/sistemas-cuadricula.png) | ![Master System cartridge: the real label on the top band and smooth plastic below](docs/soporte-mastersystem.png) |
+| ![Systems in a grid of tiles, in the colours of the Pop theme](docs/sistemas-cuadricula.png) | ![Master System cartridge: the real label on the top band and smooth plastic below](docs/soporte-mastersystem.png) |
 
 | Discs | Mega Drive |
 | --- | --- |
@@ -68,7 +74,7 @@ K'Os is tested on every release on an **AYN Thor** (two screens: the list on top
 
 | Game Boy Color | Super Nintendo | PlayStation 2 |
 | --- | --- | --- |
-| ![Game Boy Color boxes on top and the Pokémon Crystal cartridge below](docs/thor-gbc.png) | ![Super Nintendo boxes on top and their cartridge below](docs/thor-snes.png) | ![PlayStation 2 boxes on top and the disc below](docs/thor-ps2.png) |
+| ![Game Boy Color boxes on top and the Wario Land 3 cartridge below](docs/thor-gbc.png) | ![Super Nintendo boxes on top and their cartridge below](docs/thor-snes.png) | ![PlayStation 2 boxes on top and the disc below](docs/thor-ps2.png) |
 
 **Retroid Pocket Classic**
 
@@ -104,7 +110,7 @@ on taste or screen size can be adjusted from the controller:
 
   | | |
   |:---:|:---:|
-  | ![Grid in the Realistic style, with Favourites and the consoles](docs/realista-cuadricula.png) | ![Arcade boards with their stick in each colour, PICO-8 and Music](docs/realista-recreativas.png) |
+  | ![Grid in the Realistic style, with the Favourites logo and the consoles](docs/realista-cuadricula.png) | ![Arcade boards with their stick in each colour, PICO-8 and Music with its logo](docs/realista-recreativas.png) |
   | ![Systems settings: Realistic card style and, below it, the model of each console](docs/modelo-consola.png) | ![Two screens: systems on top and the chosen console large below](docs/dual-realista.png) |
 
   With two screens, the lower one keeps showing the console of the chosen system, and for handhelds it shows **the box it was sold in**: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 3DS, Switch, Game Gear, PSP and Neo Geo Pocket Color. For Nintendo DS and 3DS the box is that of the chosen model (DSi XL or DS Lite, 3DS or New 3DS XL). PICO-8 and Switch 2, which have no box, show the realistic image of the console, large.
@@ -126,7 +132,7 @@ on taste or screen size can be adjusted from the controller:
 | System logo higher and lower |
 | --- |
 | ![The system logo higher and lower above the cards](docs/altura-logo.png) |
-| ![The game count under the cards and on each card's colour strip](docs/numero-juegos.png) |
+| ![The game count above and under the cards](docs/numero-juegos.png) |
 
 | AYN Pocket Micro (960 × 640) |
 | --- |
@@ -193,7 +199,7 @@ on taste or screen size can be adjusted from the controller:
   Mega Drive and adds 12 % CPU use on Game Boy Advance. Turn it off in **Settings › Emulation › Faster buttons**.
 - **No RetroArch pop-ups.** Games opened from K'Os do not show its notices (saved, loaded, configuration…).
 - **Collections and favourites.** Games marked with **SELECT** form the **Favourites** collection on
-  their own, first in the system list. **Settings › Systems › New collection** creates others with games
+  their own, first in the system list. Favourites and Music have their own logo, with the name in K'Os' language. **Settings › Systems › New collection** creates others with games
   from any system: type a name and pick the games with a search and K'Os' own keyboard, driven with
   the d-pad. Each game opens with its own system's emulator. **Y** on a collection changes its name,
   games or colour, or deletes it (the games are left alone).

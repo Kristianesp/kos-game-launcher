@@ -123,6 +123,27 @@ suspend fun downloadBox(context: Context, def: SystemDef): File? =
         runCatching { file.takeIf { fetch("$KOS/box/$name.webp", it) } }.getOrNull()
     }
 
+/** Favoritos y música no tienen logo de marca: K'Os trae el suyo, con el nombre en cada idioma (el portugués lo escribe como el español). */
+private fun nameCode(): String = if (I18n.lang == Lang.Pt) Lang.Es.code else I18n.lang.code
+
+/** Dónde va el logo con el nombre de [def], en el idioma de ahora, en la lista de arte ya leído. */
+fun nameKey(def: SystemDef): String = "Name/${def.id}/${nameCode()}"
+
+/** El logo con el nombre ya descargado, o null. */
+fun nameFile(context: Context, def: SystemDef): File? =
+    File(context.getExternalFilesDir("logos"), "${def.id}-name-${nameCode()}.webp").takeIf { def.id in REAL_OWN && it.exists() }
+
+/** El logo con el nombre de favoritos o de música: el ya descargado o, si falta, recién bajado. */
+suspend fun downloadName(context: Context, def: SystemDef): File? =
+    withContext(Dispatchers.IO) {
+        if (def.id !in REAL_OWN) return@withContext null
+        nameFile(context, def)?.let { return@withContext it }
+        val folder = context.getExternalFilesDir("logos") ?: return@withContext null
+        folder.mkdirs()
+        val code = nameCode()
+        runCatching { File(folder, "${def.id}-name-$code.webp").takeIf { fetch("$KOS/name/${def.id}-$code.webp", it) } }.getOrNull()
+    }
+
 /** Arte del sistema para [style]: el ya descargado o, si falta, recién bajado. null si no lo hay. */
 suspend fun downloadArt(context: Context, def: SystemDef, style: CardStyle): File? =
     withContext(Dispatchers.IO) {

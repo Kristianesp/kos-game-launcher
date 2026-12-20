@@ -12,6 +12,12 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 ![Selector de sistemas](docs/sistemas-10.png)
 
+## En movimiento
+
+| Retroid Pocket Classic | AYN Thor (dos pantallas) |
+| --- | --- |
+| ![K'Os en la Retroid Pocket Classic: sistemas, lista de juegos y sus vistas](docs/teaser-retroid.webp) | ![K'Os en la AYN Thor: sistemas arriba y la caja o el cartucho abajo](docs/teaser-thor.webp) |
+
 ## Capturas
 
 | Carrusel 3D | Fila |
@@ -34,7 +40,7 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 | Menú de sistemas en cuadrícula | Master System con su etiqueta real |
 | --- | --- |
-| ![Sistemas en una cuadrícula de baldosas, con los colores del tema oscuro](docs/sistemas-cuadricula.png) | ![Cartucho de Master System: la etiqueta real en la franja de arriba y el plástico liso debajo](docs/soporte-mastersystem.png) |
+| ![Sistemas en una cuadrícula de baldosas, con los colores del tema Pop](docs/sistemas-cuadricula.png) | ![Cartucho de Master System: la etiqueta real en la franja de arriba y el plástico liso debajo](docs/soporte-mastersystem.png) |
 
 | Discos | Mega Drive |
 | --- | --- |
@@ -68,7 +74,7 @@ K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arr
 
 | Game Boy Color | Super Nintendo | PlayStation 2 |
 | --- | --- | --- |
-| ![Cajas de Game Boy Color arriba y el cartucho de Pokémon Cristal abajo](docs/thor-gbc.png) | ![Cajas de Super Nintendo arriba y su cartucho abajo](docs/thor-snes.png) | ![Cajas de PlayStation 2 arriba y el disco abajo](docs/thor-ps2.png) |
+| ![Cajas de Game Boy Color arriba y el cartucho de Wario Land 3 abajo](docs/thor-gbc.png) | ![Cajas de Super Nintendo arriba y su cartucho abajo](docs/thor-snes.png) | ![Cajas de PlayStation 2 arriba y el disco abajo](docs/thor-ps2.png) |
 
 **Retroid Pocket Classic**
 
@@ -105,7 +111,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 
   | | |
   |:---:|:---:|
-  | ![Cuadrícula en estilo Realista, con Favoritos y las consolas](docs/realista-cuadricula.png) | ![Recreativas con su mando de palanca de cada color, PICO-8 y Música](docs/realista-recreativas.png) |
+  | ![Cuadrícula en estilo Realista, con el logo de Favoritos y las consolas](docs/realista-cuadricula.png) | ![Recreativas con su mando de palanca de cada color, PICO-8 y Música con su logo](docs/realista-recreativas.png) |
   | ![Ajustes de sistemas: estilo de tarjeta Realista y, debajo, el modelo de cada consola](docs/modelo-consola.png) | ![Dos pantallas: los sistemas arriba y la consola elegida en grande abajo](docs/dual-realista.png) |
 
   Con dos pantallas, la de abajo sigue enseñando la consola del sistema elegido, y en las portátiles enseña **la caja en que se vendía**: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 3DS, Switch, Game Gear, PSP y Neo Geo Pocket Color. En Nintendo DS y 3DS la caja es la del modelo elegido (DSi XL o DS Lite, 3DS o New 3DS XL). PICO-8 y Switch 2, sin caja, enseñan la imagen realista de la consola en grande.
@@ -126,7 +132,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 | Logo del sistema arriba y abajo |
 | --- |
 | ![El logo del sistema más arriba y más abajo sobre las tarjetas](docs/altura-logo.png) |
-| ![El número de juegos bajo las tarjetas y dentro de la franja de cada tarjeta](docs/numero-juegos.png) |
+| ![El número de juegos arriba y bajo las tarjetas](docs/numero-juegos.png) |
 
 | AYN Pocket Micro (960 × 640) |
 | --- |
@@ -182,7 +188,7 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
   Mega Drive y sube un 12 % el uso de CPU en Game Boy Advance. Se apaga en **Ajustes › Emulación › Botones más rápidos**.
 - **Sin carteles de RetroArch.** Los juegos abiertos desde K'Os no enseñan sus avisos (guardado, cargado, configuración…).
 - **Colecciones y favoritos.** Los juegos marcados con **SELECT** forman solos la colección
-  **Favoritos**, al principio de la lista de sistemas. En **Ajustes › Sistemas › Nueva colección** se
+  **Favoritos**, al principio de la lista de sistemas. Favoritos y Música llevan su propio logo, con el nombre en el idioma de K'Os. En **Ajustes › Sistemas › Nueva colección** se
   crean otras con juegos de cualquier sistema: se escribe el nombre y se eligen los juegos con un
   buscador y un teclado propio que se maneja con la cruceta. Cada juego se abre con el emulador de su
   sistema. **Y** sobre una colección cambia su nombre, sus juegos o su color, o la borra (los juegos no

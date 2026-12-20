@@ -1816,6 +1816,7 @@ class MainActivity : ComponentActivity() {
                 val options = listOf<Lang?>(null) + Lang.entries
                 I18n.choice = step(options, I18n.choice, delta)
                 prefs.edit().putInt("lang", I18n.choice?.ordinal ?: -1).apply()
+                fetchArt()
             }
             8 -> if (def != null) {
                 if (def.options.size < 2) { ui.message = S.ONLY_EMULATOR.s(def.name); return }
@@ -1916,6 +1917,9 @@ class MainActivity : ComponentActivity() {
                 if (wanted == CardStyle.Real) for (def in ui.systems.map { it.def }.filter { it.id in REAL_OWN }) launch {
                     gate.withPermit { downloadArt(applicationContext, def, CardStyle.Real) }?.let { ui.arts[artKey(CardStyle.Real, def)] = it }
                 }
+                for (def in ui.systems.map { it.def }.filter { it.id in REAL_OWN }) launch {
+                    gate.withPermit { downloadName(applicationContext, def) }?.let { ui.arts[nameKey(def)] = it }
+                }
                 // La caja de las portátiles solo se ve abajo, con dos pantallas y tarjetas realistas.
                 if (wanted == CardStyle.Real && Dual.available) for (def in systems.filter { boxName(it) != null }) launch {
                     gate.withPermit { downloadBox(applicationContext, def) }?.let { ui.arts[boxKey(def)] = it }
@@ -1996,6 +2000,7 @@ class MainActivity : ComponentActivity() {
             val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
             for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
             // En Realista, favoritos y música tienen imagen propia; mientras no esté bajada, y en el resto, su dibujo.
+            nameFile(applicationContext, system.def)?.let { ui.arts[nameKey(system.def)] = it }
             ui.arts[artKey(CardStyle.Real, system.def)] = system.def.takeIf { it.id in REAL_OWN }?.let { artFile(applicationContext, it, CardStyle.Real) } ?: art
         }
         ui.systems = own + found + music
