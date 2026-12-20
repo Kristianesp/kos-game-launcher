@@ -1863,19 +1863,19 @@ class MainActivity : ComponentActivity() {
                 ui.battery = !ui.battery
                 prefs.edit().putBoolean("show_battery", ui.battery).apply()
             }
-            68 -> MODELS[def?.id]?.let { all ->
-                val id = def!!.id
+            68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> modelDef(ui, def, ui.settingsRow)?.let { def -> MODELS[def.id]?.let { all ->
+                val id = def.id
                 modelPick[id] = ((modelPick[id] ?: 0) + delta + all.size) % all.size
                 prefs.edit().putInt("model_$id", modelPick[id] ?: 0).apply()
                 // La imagen es otra: se suelta la de antes y se pide la del modelo elegido.
                 ui.arts.remove(artKey(CardStyle.Real, def))
                 fetchArt()
-            }
+            } }
             63 -> if (def != null && delta > 0) {
                 // Se cierra el panel: el sistema ya no está en la lista y el aviso dice dónde volver a verlo.
                 ui.settingsOpen = false
                 // Sin esto la próxima Y abriría otro sistema con «ocultar» ya elegida, a un A de ocultarlo también.
-                ui.settingsRow = systemGroups(def).first().lines.first().first()
+                ui.settingsRow = systemGroups(def, ui).first().lines.first().first()
                 setHidden(ui.hidden + def.id)
                 ui.message = S.SYSTEM_HIDDEN.s(def.name)
             }

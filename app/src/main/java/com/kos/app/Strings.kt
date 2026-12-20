@@ -562,6 +562,8 @@ enum class S(private vararg val t: String) {
         "Cosa mostra ogni gioco; si cambia anche con L2 / R2 nell'elenco. La scatola 3D è quella scaricata; il carosello 3D la crea dalla copertina. Se manca l'immagine, si usa la copertina.",
         "O que mostra cada jogo; também se muda com L2 / R2 na lista. A caixa 3D é a descarregada; o carrossel 3D cria-a com a capa. Se faltar essa imagem, aparece a capa.",
     ),
+    GROUP_BUTTONS("Buttons", "Botones", "Boutons", "Tasten", "Pulsanti", "Botões"),
+    CARD_STYLE("Style", "Estilo", "Style", "Stil", "Stile", "Estilo"),
     GROUP_EFFECTS("Effects", "Efectos", "Effets", "Effekte", "Effetti", "Efeitos"),
     GROUP_LIST("List", "Lista", "Liste", "Liste", "Elenco", "Lista"),
     GROUP_SOUND("Videos and sound", "Vídeos y sonido", "Vidéos et son", "Videos und Ton", "Video e audio", "Vídeos e som"),

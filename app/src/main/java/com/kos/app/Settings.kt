@@ -73,14 +73,35 @@ class SettingsGroup(val title: S?, val lines: List<List<Int>>)
 
 private fun group(title: S?, vararg ids: Int?) = SettingsGroup(title, ids.filterNotNull().map { listOf(it) })
 
-/** Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity. */
-fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
+/** Primera de las opciones de modelo de los ajustes generales: una por consola con varios modelos, en el orden de [MODELS]. */
+const val MODEL_ROWS = 69
+
+/** La consola cuyo modelo cambia la opción [id]: la del sistema abierto (68) o la de su fila en los generales. */
+fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
+    if (id == 68) def else MODELS.keys.elementAtOrNull(id - MODEL_ROWS)?.let { key -> ui.library.firstOrNull { it.def.id == key && key !in ui.hidden }?.def }
+
+/**
+ * Opciones de una sección de los ajustes generales. Los números son los de [settingOf] y los del cambio en MainActivity.
+ * Lo que depende de otra opción solo sale cuando esa lo pide: nada que elegir sin efecto.
+ */
+fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (section) {
     // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
-    Section.Look -> listOf(group(null, 23, 65, 67.takeIf { backdropPick == Backdrop.Custom }, 66), group(S.GROUP_BAR, 61, 62), group(S.GROUP_EFFECTS, 30, 21, 7, 59))
-    Section.Systems -> listOf(group(null, 48, 49, 57, 58, 2, 24, 64), group(S.GROUP_CREATE, 27, 28))
-    Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51, 33))
+    Section.Look -> listOf(
+        group(null, 23, 65, 67.takeIf { backdropPick == Backdrop.Custom }, 66), group(S.GROUP_BAR, 61, 62),
+        group(S.GROUP_EFFECTS, 30, 21), group(S.GROUP_BUTTONS, 7, 59),
+    )
+    Section.Systems -> listOf(
+        group(S.GROUP_LIST, 48, 49, 57, 58),
+        // El recuadro solo existe en los dibujos sueltos (mando, consola, realista).
+        group(S.SYSTEM_CARDS, 2, 24.takeIf { ui.cards.dark }),
+        // El modelo solo cambia la imagen realista: sin ese estilo no hay nada que elegir.
+        group(S.MODEL, *MODELS.keys.indices.map { (MODEL_ROWS + it).takeIf { id -> ui.cards == CardStyle.Real && modelDef(ui, null, id) != null } }.toTypedArray()),
+        group(S.GROUP_CREATE, 27, 28), group(null, 64),
+    )
+    Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51.takeIf { Dual.videos }, 33))
     Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4), group(S.GROUP_PLAY, 54, 55))
-    Section.Dual -> listOf(group(null, 13, 32), group(S.GROUP_STAGE, 31, 26))
+    // Cada modo tiene lo suyo: el tamaño de la lista o el escaparate.
+    Section.Dual -> listOf(group(null, 13, 32.takeIf { Dual.mode == 2 }), group(S.GROUP_STAGE, 31.takeIf { Dual.mode == 1 }, 26.takeIf { Dual.mode == 1 }))
     Section.Scraper -> listOf(
         group(S.GROUP_SEARCH, 34, 35, 36),
         SettingsGroup(S.GROUP_KINDS, MediaKind.entries.map { 37 + it.ordinal }.chunked(3)),
@@ -88,19 +109,21 @@ fun sectionGroups(section: Section): List<SettingsGroup> = when (section) {
         group(S.SAVER, 52, 53),
     )
     Section.App -> listOf(group(null, 5, 9))
-}
+}.filter { it.lines.isNotEmpty() }
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
-fun systemGroups(def: SystemDef): List<SettingsGroup> = listOf(
+fun systemGroups(def: SystemDef, ui: UiState): List<SettingsGroup> = listOf(
     group(S.GROUP_OPEN, 8, 29, 60, 14.takeIf { Dual.available }),
     group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
+    // El modelo, solo con las tarjetas realistas, que son las que lo enseñan.
+    group(S.SYSTEM_CARDS, 68.takeIf { def.id in MODELS && ui.cards == CardStyle.Real }),
     // Ocultar: solo los sistemas encontrados; las colecciones se borran desde su cuadro.
-    group(null, 68.takeIf { def.id in MODELS }, 63.takeIf { !def.own }),
+    group(null, 63.takeIf { !def.own }),
 ).filter { it.lines.isNotEmpty() }
 
 /** Lo que hay ahora mismo en el panel de ajustes. Sin ningún sistema [def] es null y solo quedan los generales. */
-fun settingsGroups(ui: UiState, def: SystemDef?): List<SettingsGroup> = if (ui.settingsGeneral || def == null) sectionGroups(ui.settingsSection) else systemGroups(def)
+fun settingsGroups(ui: UiState, def: SystemDef?): List<SettingsGroup> = if (ui.settingsGeneral || def == null) sectionGroups(ui.settingsSection, ui) else systemGroups(def, ui)
 
 /** Una opción: [options] son todos sus valores y [at] el elegido; [on] la hace un interruptor; si no, es un botón con [value]. */
 class Setting(val name: String, val help: String, val options: List<String> = emptyList(), val at: Int = -1, val on: Boolean? = null, val value: String = "",
@@ -126,7 +149,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
     return when (id) {
         0 -> if (def == null) none else filtersFor(def).let { all -> pick(S.FILTER, S.HELP_FILTER, all.map { it.label }, all.indexOf(ui.filters[def.id] ?: Filter.None)) }
         1 -> if (def == null) none else framesFor(def).let { all -> pick(S.FRAMING, S.HELP_FRAMING, all.map { it.label }, all.indexOf(ui.frames[def.id] ?: Frame.Original)) }
-        2 -> pick(S.SYSTEM_CARDS, S.HELP_CARDS, CardStyle.entries.map { it.label }, ui.cards.ordinal)
+        2 -> pick(S.CARD_STYLE, S.HELP_CARDS, CardStyle.entries.map { it.label }, ui.cards.ordinal)
         3 -> look(S.STAGE_COVERS, S.HELP_COVERS, ui.covers)
         4 -> pick(S.BEZELS, S.HELP_BEZELS, listOf(S.BEZEL_COLOR.s, S.BEZEL_BLACK.s), if (ui.oled) 1 else 0)
         5 -> pick(S.LANGUAGE, S.HELP_LANGUAGE, listOf(S.AUTOMATIC.s) + Lang.entries.map { it.label }, I18n.choice?.let { it.ordinal + 1 } ?: 0)
@@ -137,7 +160,10 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         66 -> Setting(S.ACCENT.s, S.HELP_ACCENT.s, AccentPick.entries.map { it.label }, accentPick.ordinal, swatches = AccentPick.entries.map { if (it.color == 0L) emptyList() else listOf(it.color) })
         61 -> flip(S.CLOCK, S.HELP_CLOCK, ui.clock)
         62 -> flip(S.BATTERY, S.HELP_BATTERY, ui.battery)
-        68 -> MODELS[def?.id]?.let { all -> pick(S.MODEL, S.HELP_MODEL, all.map { it.label }, (modelPick[def?.id] ?: 0).coerceIn(all.indices)) } ?: none
+        // En los generales la fila lleva el nombre de la consola; en los de un sistema ya se sabe cuál es.
+        68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> modelDef(ui, def, id)?.let { d -> MODELS[d.id]?.let { all ->
+            Setting(if (id == 68) S.MODEL.s else d.name, S.HELP_MODEL.s, all.map { it.label }, (modelPick[d.id] ?: 0).coerceIn(all.indices))
+        } } ?: none
         63 -> if (def == null) none else act(S.HIDE_SYSTEM, S.HELP_HIDE_SYSTEM, S.HIDE_GO.s)
         64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else S.HIDDEN_COUNT.s(n)) }
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)
@@ -298,6 +324,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
+    68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> Icon(G.Card, PINK)
     else -> Icon(G.Sliders, GREY)
 }
 
