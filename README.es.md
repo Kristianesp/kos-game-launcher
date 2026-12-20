@@ -10,7 +10,7 @@ K'Os es una aplicación Android para consolas portátiles: ordena tus juegos por
 carátulas que falten, aplica filtros de imagen y abre cada juego en el emulador que toque. No es un
 lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
-![Selector de sistemas](docs/sistemas-9.png)
+![Selector de sistemas](docs/sistemas-10.png)
 
 ## Capturas
 
