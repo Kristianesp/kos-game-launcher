@@ -30,6 +30,9 @@ android {
         fun quoted(key: String) = "\"" + (ss?.getProperty(key)?.trim().orEmpty()).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
         buildConfigField("String", "SS_DEV_ID", quoted("devid"))
         buildConfigField("String", "SS_DEV_PASSWORD", quoted("devpassword"))
+
+        // Los núcleos integrados (jniLibs) solo vienen para ARM; LibretroDroid trae además x86, que sobra.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     // Clave de publicación: vive fuera del repositorio y se indica en keystore.properties (ignorado
     // por git) o en la variable KOS_KEYSTORE_PROPERTIES. Sin ella se firma con la de depuración.
@@ -50,10 +53,18 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
+        // Otro paquete: se instala junto al K'Os de verdad sin tocarlo.
+        debug {
+            applicationIdSuffix = ".dev"
+        }
     }
+    // Núcleos de licencia no comercial (snes9x, genesis_plus_gx, fbneo): solo en el APK de depuración propio, nunca en release ni en git.
+    if (file("cores-personal").isDirectory) sourceSets["debug"].jniLibs.srcDir("cores-personal")
+    // Los núcleos ya vienen preparados: sin NDK no se pueden recortar, y así no lo intenta.
+    packaging { jniLibs { keepDebugSymbols += "**/*_libretro_android.so" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -70,5 +81,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
+    // Motor libretro dentro de K'Os (GLRetroView). JitPack no está entre los repositorios: va el AAR tal cual.
+    implementation(files("libs/LibretroDroid-0.14.0.aar"))
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.5.1")
     testImplementation("junit:junit:4.13.2")
 }

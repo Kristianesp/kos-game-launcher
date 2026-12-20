@@ -915,6 +915,14 @@ enum class S(private vararg val t: String) {
     MENU_LOAD("Load state", "Cargar estado", "Charger l'état", "Stand laden", "Carica stato", "Carregar estado"),
     MENU_APPLY("Apply changes", "Aplicar cambios", "Appliquer les changements", "Änderungen anwenden", "Applica modifiche", "Aplicar alterações"),
     MENU_EXIT("Exit to K'Os", "Salir a K'Os", "Quitter vers K'Os", "Zurück zu K'Os", "Esci a K'Os", "Sair para o K'Os"),
+    STATE_SAVE_FAILED(
+        "Couldn't save the state", "No se pudo guardar el estado", "Impossible de sauvegarder l'état",
+        "Stand konnte nicht gespeichert werden", "Impossibile salvare lo stato", "Não foi possível guardar o estado",
+    ),
+    STATE_LOAD_FAILED(
+        "Couldn't load the state", "No se pudo cargar el estado", "Impossible de charger l'état",
+        "Stand konnte nicht geladen werden", "Impossibile caricare lo stato", "Não foi possível carregar o estado",
+    ),
     MENU_CHANGES(
         "Applying reopens the game where you left it", "Al aplicar, el juego se reabre donde lo dejaste", "Appliquer rouvre le jeu là où vous l'avez laissé",
         "Beim Anwenden öffnet sich das Spiel an derselben Stelle neu", "Applicando, il gioco si riapre dove l'hai lasciato", "Ao aplicar, o jogo reabre onde o deixaste",

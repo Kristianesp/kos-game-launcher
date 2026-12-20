@@ -119,6 +119,11 @@ fun gameKeysEnabled(context: Context): Boolean =
     Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
         .split(':').any { it.startsWith(context.packageName + "/") }
 
+/** Es una tele (Android TV o Google TV). */
+fun isTelevision(context: Context): Boolean =
+    context.getSystemService(android.app.UiModeManager::class.java)?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+        context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+
 /** La lista de servicios de accesibilidad de Android con [service] añadido, sin quitar los demás. */
 fun withService(enabled: String?, service: String): String =
     (enabled.orEmpty().split(':').filter { it.isNotBlank() && it != "null" } + service).distinct().joinToString(":")
@@ -397,6 +402,8 @@ class GameKeys : AccessibilityService() {
         val pkg = Session.pkg ?: return
         val front = Session.foreground
         if (!Session.inGame || Session.launcherVisible || Session.menu != null || Session.closing != null || Session.busy) return
+        // El motor integrado ve él mismo los botones y sale con ellos.
+        if (Session.system?.active is Launch.Builtin) return
         if (front != null && front != pkg && front != packageName) return
         startActivity(Intent(this, MenuActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         handler.postDelayed({ if (held.size == 2 && Session.inGame && !Session.launcherVisible) exitGame(this) }, HOLD_TO_EXIT_MS)
@@ -431,6 +438,72 @@ private const val NEXT_TAP_MS = 250L
 private const val BACKUP = ".kos"
 
 private enum class MenuRow { Continue, Save, Load, Turbo, Filter, Framing, Restart, Exit }
+
+/** Fila del menú en el juego ya escrita: su nombre y, si se cambia con ← →, su valor. */
+internal class MenuLine(val name: String, val value: String? = null)
+
+/** Velo sobre el juego y escala del menú según la pantalla; con muchas filas, algo más pequeño. */
+@androidx.compose.runtime.Composable
+internal fun MenuScreen(rows: Int, content: @androidx.compose.runtime.Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)), contentAlignment = Alignment.Center) {
+        val scale = min(constraints.maxHeight / (if (rows > 7) 600f else 540f), constraints.maxWidth / 620f)
+        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { content() }
+    }
+}
+
+/** Panel del menú en el juego: título, filas con la elegida resaltada, nota opcional y leyendas. */
+@androidx.compose.runtime.Composable
+internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, selected: Int, note: String?, hints: List<String>) {
+    // Panel oscuro de siempre; con el tema claro, claro (su texto es oscuro) y en Pop, el del tema.
+    val panel = if (skin.light || skin.vivid) Panel else Color(0xFF1B1D24)
+    // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin efectos no hay capa.
+    val enter = remember { Animatable(if (VisualEffects) 0f else 1f) }
+    if (VisualEffects) LaunchedEffect(Unit) { enter.animateTo(1f, tween(200)) }
+    val entrance = if (VisualEffects) Modifier.graphicsLayer {
+        val t = enter.value
+        alpha = t
+        scaleX = 0.94f + 0.06f * t
+        scaleY = 0.94f + 0.06f * t
+    } else Modifier
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.then(entrance).width(430.dp).clip(shape)
+            .background(panel)
+            .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
+            .border(1.dp, (if (skin.light) Color.Black else Color.White).copy(alpha = 0.10f), shape)
+            .padding(horizontal = 26.dp, vertical = 24.dp),
+    ) {
+        BasicText(
+            title.uppercase(),
+            style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(16.dp))
+        lines.forEachIndexed { index, line ->
+            val active = index == selected
+            val value = line.value
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectedRow(active, panel, accent, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(line.name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
+                if (value != null) BasicText(
+                    if (active) "‹  $value  ›" else value,
+                    style = text(16, color = if (active) Paper else Muted),
+                    modifier = Modifier.valuePulse(active, value, TransformOrigin(1f, 0.5f)),
+                )
+            }
+        }
+        if (note != null) {
+            Spacer(Modifier.height(8.dp))
+            BasicText(note, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        hints.forEach { Hints(it, accent = accent) }
+    }
+}
 
 /** Menú translúcido sobre el juego. Al abrirse, el emulador queda en pausa por perder el foco. */
 class MenuActivity : ComponentActivity() {
@@ -473,12 +546,7 @@ class MenuActivity : ComponentActivity() {
                 MenuRow.Exit,
             )
         }
-        setContent {
-            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)), contentAlignment = Alignment.Center) {
-                val scale = min(constraints.maxHeight / (if (rows.size > 7) 600f else 540f), constraints.maxWidth / 620f)
-                CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { Panel() }
-            }
-        }
+        setContent { MenuScreen(rows.size) { Panel() } }
     }
 
     override fun onDestroy() {
@@ -489,71 +557,33 @@ class MenuActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun Panel() {
         val accent = Session.system?.let { colorOf(it) } ?: Muted
-        // Panel oscuro de siempre; con el tema claro, claro (su texto es oscuro) y en Pop, el del tema.
-        val panel = if (skin.light || skin.vivid) Panel else Color(0xFF1B1D24)
-        // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin efectos no hay capa.
-        val enter = remember { Animatable(if (VisualEffects) 0f else 1f) }
-        if (VisualEffects) LaunchedEffect(Unit) { enter.animateTo(1f, tween(200)) }
-        val entrance = if (VisualEffects) Modifier.graphicsLayer {
-            val t = enter.value
-            alpha = t
-            scaleX = 0.94f + 0.06f * t
-            scaleY = 0.94f + 0.06f * t
-        } else Modifier
-        val shape = RoundedCornerShape(22.dp)
-        Column(
-            Modifier.then(entrance).width(430.dp).clip(shape)
-                .background(panel)
-                .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
-                .border(1.dp, (if (skin.light) Color.Black else Color.White).copy(alpha = 0.10f), shape)
-                .padding(horizontal = 26.dp, vertical = 24.dp),
-        ) {
-            BasicText(
-                (Session.game?.title ?: "K'Os").uppercase(),
-                style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(16.dp))
-            rows.forEachIndexed { index, row ->
-                val active = index == selected
-                val value = when (row) {
-                    MenuRow.Turbo -> "×${if (turbo) TURBO_SPEED else 1}"
-                    MenuRow.Filter -> filter.label
-                    MenuRow.Framing -> frame.label
-                    else -> null
-                }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectedRow(active, panel, accent, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 14.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val name = when (row) {
-                        MenuRow.Continue -> S.MENU_CONTINUE.s
-                        MenuRow.Save -> S.MENU_SAVE.s
-                        MenuRow.Load -> S.MENU_LOAD.s
-                        MenuRow.Turbo -> "Turbo"
-                        MenuRow.Filter -> S.FILTER.s
-                        MenuRow.Framing -> S.FRAMING.s
-                        MenuRow.Restart -> if (changed && !live) S.MENU_APPLY.s else S.MENU_RESTART.s
-                        MenuRow.Exit -> S.MENU_EXIT.s
-                    }
-                    BasicText(name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
-                    if (value != null) BasicText(
-                        if (active) "‹  $value  ›" else value,
-                        style = text(16, color = if (active) Paper else Muted),
-                        modifier = Modifier.valuePulse(active, value, TransformOrigin(1f, 0.5f)),
-                    )
-                }
+        val lines = rows.map { row ->
+            val name = when (row) {
+                MenuRow.Continue -> S.MENU_CONTINUE.s
+                MenuRow.Save -> S.MENU_SAVE.s
+                MenuRow.Load -> S.MENU_LOAD.s
+                MenuRow.Turbo -> "Turbo"
+                MenuRow.Filter -> S.FILTER.s
+                MenuRow.Framing -> S.FRAMING.s
+                MenuRow.Restart -> if (changed && !live) S.MENU_APPLY.s else S.MENU_RESTART.s
+                MenuRow.Exit -> S.MENU_EXIT.s
             }
-            if (changed) {
-                Spacer(Modifier.height(8.dp))
-                BasicText((if (live) S.MENU_LIVE else S.MENU_CHANGES).s, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
+            val value = when (row) {
+                MenuRow.Turbo -> "×${if (turbo) TURBO_SPEED else 1}"
+                MenuRow.Filter -> filter.label
+                MenuRow.Framing -> frame.label
+                else -> null
             }
-            Spacer(Modifier.height(18.dp))
-            if (Session.system?.active is Launch.RetroArch) Hints(S.HINTS_STATES.s, accent = accent)
-            Hints(S.HINTS_MENU.s, accent = accent)
+            MenuLine(name, value)
         }
+        MenuPanel(
+            title = Session.game?.title ?: "K'Os",
+            accent = accent,
+            lines = lines,
+            selected = selected,
+            note = if (changed) (if (live) S.MENU_LIVE else S.MENU_CHANGES).s else null,
+            hints = listOfNotNull(S.HINTS_STATES.s.takeIf { Session.system?.active is Launch.RetroArch }, S.HINTS_MENU.s),
+        )
     }
 
     private fun <T> step(options: List<T>, current: T, delta: Int): T = options[(options.indexOf(current) + delta + options.size) % options.size]

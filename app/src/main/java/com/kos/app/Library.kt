@@ -35,6 +35,11 @@ sealed interface Launch {
         val alone: Boolean = false,
     ) : Launch
 
+    /** Núcleo libretro que viene dentro de K'Os y se juega en [EmuActivity], sin RetroArch. */
+    data class Builtin(val core: String) : Launch {
+        override val label: String get() = "K'Os · ${CORE_NAMES[core] ?: core}"
+    }
+
     /** Colecciones y sistemas propios: cada juego se abre con el de su sistema, y cada app sola. */
     data object Own : Launch {
         override val label: String get() = "K'Os"
@@ -52,6 +57,7 @@ sealed interface Launch {
  */
 val Launch.key: String get() = when (this) {
     is Launch.RetroArch -> "retroarch:$core"
+    is Launch.Builtin -> "builtin:$core"
     is Launch.App -> "app:$pkg/$activity"
     is Launch.User -> "user:${recipe.id}"
     Launch.Own -> "own"
@@ -60,7 +66,7 @@ val Launch.key: String get() = when (this) {
 /** Un núcleo sin paquete es RetroArch con ese núcleo; lo demás, la app de la receta. */
 val Recipe.launch: Launch get() = if (core != null && pkg.isEmpty()) Launch.RetroArch(core) else Launch.User(this)
 
-/** Emulador elegido para cada sistema (por su [key]; antes, por su [Launch.label]); sin elección, el primero. */
+/** Emulador elegido para cada sistema (por su [key]; antes, por su [Launch.label]); sin elección, ver [activeLaunch]. */
 object Emulators {
     val chosen = mutableStateMapOf<String, String>()
 
@@ -69,6 +75,27 @@ object Emulators {
 
     /** Recetas de emulators.json: cada una se ofrece en sus sistemas. */
     var recipes by mutableStateOf<List<Recipe>>(emptyList())
+
+    /** Emuladores (por [key]) que no están instalados, de los sistemas con núcleo integrado. Se mira al volver a K'Os. */
+    var missing by mutableStateOf(emptySet<String>())
+}
+
+/** Lo que [Emulators.missing] debe tener ahora: el de por defecto y los integrados de cada sistema que tenga alguno. */
+fun missingEmulators(context: Context): Set<String> =
+    SYSTEMS.filter { def -> def.alternatives.any { it is Launch.Builtin } }
+        .flatMap { def -> listOf(def.launch) + def.alternatives.filterIsInstance<Launch.Builtin>() }
+        .distinctBy { it.key }
+        .filterNot { installed(context, it) }
+        .map { it.key }.toSet()
+
+/**
+ * El emulador con el que se abre un sistema. Lo elegido a mano manda siempre ([chosen] por su key; antes, por su
+ * nombre). Sin elección, el de por defecto; si falta y hay un núcleo integrado instalado, ese.
+ */
+internal fun activeLaunch(options: List<Launch>, default: Launch, chosen: String?, missing: Set<String>): Launch {
+    if (chosen != null) return options.firstOrNull { it.key == chosen } ?: options.firstOrNull { it.label == chosen } ?: default
+    if (default.key !in missing) return default
+    return options.firstOrNull { it is Launch.Builtin && it.key !in missing } ?: default
 }
 
 data class SystemDef(
@@ -82,8 +109,8 @@ data class SystemDef(
     val options: List<Launch> get() =
         (listOf(launch) + alternatives + listOfNotNull(Emulators.extra[id]) + Emulators.recipes.filter { id in it.systems }.map { it.launch }).distinctBy { it.key }
 
-    /** El emulador con el que se abre ahora mismo el sistema. Las elecciones de antes se guardaron por nombre. */
-    val active: Launch get() = Emulators.chosen[id].let { chosen -> options.let { all -> all.firstOrNull { it.key == chosen } ?: all.firstOrNull { it.label == chosen } } } ?: launch
+    /** El emulador con el que se abre ahora mismo el sistema; ver [activeLaunch]. */
+    val active: Launch get() = activeLaunch(options, launch, Emulators.chosen[id], Emulators.missing)
 }
 
 /** [media]: imagen real del cartucho o disco, si el usuario la tiene. */
@@ -115,6 +142,7 @@ fun coreFolder(core: String): String? = if (core == "dolphin") "dolphin-emu" els
 
 private fun ra(core: String) = Launch.RetroArch(core)
 private fun cores(vararg cores: String): List<Launch> = cores.map { Launch.RetroArch(it) }
+private fun builtin(vararg cores: String): List<Launch> = cores.map { Launch.Builtin(it) }
 
 private val DUCKSTATION = Launch.App("DuckStation", "com.github.stenzek.duckstation", ".EmulationActivity", "bootPath")
 private val AETHERSX2 = Launch.App("AetherSX2 / NetherSX2", "xyz.aethersx2.android", ".EmulationActivity", "bootPath")
@@ -141,11 +169,11 @@ private val FLYCAST_ALTERNATIVES = listOf(FLYCAST)
  * El primer emulador es el de por defecto y los demás se pueden elegir en las opciones del sistema.
  */
 val SYSTEMS = listOf(
-    SystemDef("gb", "Game Boy", "GB", 0xFFA51E5C, ra("mgba"), cores("gambatte", "sameboy")),
-    SystemDef("gbc", "Game Boy Color", "GBC", 0xFF7B4FBF, ra("mgba"), cores("gambatte", "sameboy")),
-    SystemDef("gba", "Game Boy Advance", "GBA", 0xFF4B58C8, ra("mgba"), cores("vbam")),
-    SystemDef("nes", "Nintendo Entertainment System", "NES", 0xFFC8343A, ra("fceumm"), cores("nestopia", "mesen")),
-    SystemDef("snes", "Super Nintendo", "SNES", 0xFF6F62B5, ra("snes9x"), cores("snes9x2010", "bsnes")),
+    SystemDef("gb", "Game Boy", "GB", 0xFFA51E5C, ra("mgba"), cores("gambatte", "sameboy") + builtin("mgba", "gambatte")),
+    SystemDef("gbc", "Game Boy Color", "GBC", 0xFF7B4FBF, ra("mgba"), cores("gambatte", "sameboy") + builtin("mgba", "gambatte")),
+    SystemDef("gba", "Game Boy Advance", "GBA", 0xFF4B58C8, ra("mgba"), cores("vbam") + Launch.Builtin("mgba")),
+    SystemDef("nes", "Nintendo Entertainment System", "NES", 0xFFC8343A, ra("fceumm"), cores("nestopia", "mesen") + Launch.Builtin("fceumm")),
+    SystemDef("snes", "Super Nintendo", "SNES", 0xFF6F62B5, ra("snes9x"), cores("snes9x2010", "bsnes") + builtin("snes9x")),
     SystemDef("n64", "Nintendo 64", "N64", 0xFF2E8B57, ra("mupen64plus_next_gles3"), cores("parallel_n64") + M64PLUS),
     SystemDef("nds", "Nintendo DS", "NDS", 0xFF8C9199, ra("melondsds"), cores("melonds", "desmume") + MELONDS + WATERMELONDS),
     SystemDef("n3ds", "Nintendo 3DS", "3DS", 0xFFB9BCC2, AZAHAR),
@@ -153,9 +181,9 @@ val SYSTEMS = listOf(
     SystemDef("wii", "Wii", "Wii", 0xFF3AA0D8, DOLPHIN, cores("dolphin")),
     SystemDef("switch", "Nintendo Switch", "NSW", 0xFFE60012, EDEN, listOf(EDEN_NIGHTLY)),
     SystemDef("switch2", "Nintendo Switch 2", "NS2", 0xFFD3161E, NX2),
-    SystemDef("mastersystem", "Master System", "SMS", 0xFFD0392B, ra("genesis_plus_gx"), cores("picodrive")),
-    SystemDef("megadrive", "Mega Drive", "MD", 0xFF2A6FD6, ra("genesis_plus_gx"), cores("picodrive")),
-    SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, ra("genesis_plus_gx")),
+    SystemDef("mastersystem", "Master System", "SMS", 0xFFD0392B, ra("genesis_plus_gx"), cores("picodrive") + builtin("genesis_plus_gx")),
+    SystemDef("megadrive", "Mega Drive", "MD", 0xFF2A6FD6, ra("genesis_plus_gx"), cores("picodrive") + builtin("genesis_plus_gx")),
+    SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, ra("genesis_plus_gx"), builtin("genesis_plus_gx")),
     SystemDef("sega32x", "Sega 32X", "32X", 0xFFB58A2E, ra("picodrive")),
     SystemDef("dreamcast", "Dreamcast", "DC", 0xFFE0762A, ra("flycast"), listOf(FLYCAST, REDREAM)),
     SystemDef("psx", "PlayStation", "PSX", 0xFF7D8590, DUCKSTATION, cores("swanstation", "pcsx_rearmed", "mednafen_psx_hw")),
@@ -163,12 +191,12 @@ val SYSTEMS = listOf(
     SystemDef("psp", "PSP", "PSP", 0xFF5B6A8A, PPSSPP, listOf(PPSSPP_GOLD) + cores("ppsspp")),
     SystemDef("tg16", "TurboGrafx-16", "TG16", 0xFFE08A1E, ra("mednafen_pce_fast"), cores("mednafen_pce")),
     SystemDef("ngpc", "Neo Geo Pocket Color", "NGPC", 0xFF3E8E5A, ra("mednafen_ngp"), cores("race")),
-    SystemDef("neogeo", "Neo Geo", "NEO", 0xFFC9A227, ra("fbneo"), cores("mame2003_plus")),
-    SystemDef("arcade", "Arcade", "ARC", 0xFFD64B7A, ra("fbneo"), cores("mame2003_plus")),
-    SystemDef("cps", "Capcom Play System", "CPS", 0xFF3A76C4, ra("fbneo"), cores("mame2003_plus")),
-    SystemDef("cps1", "Capcom Play System 1", "CPS1", 0xFF3F9B5B, ra("fbneo"), cores("mame2003_plus")),
-    SystemDef("cps2", "Capcom Play System 2", "CPS2", 0xFF3A76C4, ra("fbneo"), cores("mame2003_plus")),
-    SystemDef("cps3", "Capcom Play System 3", "CPS3", 0xFF7F8794, ra("fbneo"), cores("mame2003_plus")),
+    SystemDef("neogeo", "Neo Geo", "NEO", 0xFFC9A227, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
+    SystemDef("arcade", "Arcade", "ARC", 0xFFD64B7A, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
+    SystemDef("cps", "Capcom Play System", "CPS", 0xFF3A76C4, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
+    SystemDef("cps1", "Capcom Play System 1", "CPS1", 0xFF3F9B5B, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
+    SystemDef("cps2", "Capcom Play System 2", "CPS2", 0xFF3A76C4, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
+    SystemDef("cps3", "Capcom Play System 3", "CPS3", 0xFF7F8794, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
     SystemDef("naomi", "Naomi", "NAO", 0xFFD9682B, ra("flycast"), FLYCAST_ALTERNATIVES),
     SystemDef("naomi2", "Naomi 2", "NA2", 0xFFB5532A, ra("flycast"), FLYCAST_ALTERNATIVES),
     SystemDef("atomiswave", "Atomiswave", "AW", 0xFF8E44AD, ra("flycast"), FLYCAST_ALTERNATIVES),

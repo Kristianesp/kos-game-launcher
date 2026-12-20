@@ -56,9 +56,11 @@ private fun readStatus(context: Context, battery: Intent?): DeviceStatus {
     val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
     val state = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+    // Sin batería (una tele) Android dice 0 %: no se enseña.
+    val present = battery?.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true) ?: false
     return DeviceStatus(
         time = DateFormat.getTimeFormat(context).format(Date()),
-        battery = if (level < 0 || scale <= 0) -1 else level * 100 / scale,
+        battery = if (!present || level < 0 || scale <= 0) -1 else level * 100 / scale,
         charging = state == BatteryManager.BATTERY_STATUS_CHARGING || state == BatteryManager.BATTERY_STATUS_FULL,
         wifi = runCatching { context.applicationContext.getSystemService(WifiManager::class.java).isWifiEnabled }.getOrDefault(false),
         bluetooth = runCatching { context.getSystemService(BluetoothManager::class.java).adapter.isEnabled }.getOrDefault(false),

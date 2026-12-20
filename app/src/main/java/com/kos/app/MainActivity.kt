@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -546,6 +547,10 @@ class MainActivity : ComponentActivity() {
         offerUpdate()
         if (access && !ui.loading) findLabels(force = false)
         readRecipes()
+        // Sin RetroArch (una tele recién puesta), los sistemas con núcleo integrado se abren con él.
+        lifecycleScope.launch {
+            Emulators.missing = withContext(Dispatchers.IO) { missingEmulators(applicationContext) }
+        }
     }
 
     /** Fecha del emulators.json leído: al volver a K'Os solo se relee si ha cambiado (lo editan a mano). */
@@ -596,7 +601,8 @@ class MainActivity : ComponentActivity() {
         if (ui.gameKeys) {
             ui.askKeys = 0
             if (!was) prefs.edit().putBoolean("in_game_on", true).apply()
-        } else if (ui.hasAccess && !Session.inGame && (was || !prefs.getBoolean("in_game_asked", false))) {
+        } else if (ui.hasAccess && !Session.inGame && (was || !prefs.getBoolean("in_game_asked", false)) && !isTelevision(this)) {
+            // En la tele no se pregunta: el motor integrado tiene su propio menú y el ajuste a mano sigue ahí.
             ui.askKeys = if (was) 2 else 1
         }
     }
@@ -969,8 +975,48 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = key(event) ?: super.dispatchKeyEvent(event)
 
-    /** Botón pulsado en cualquiera de las dos ventanas. Devuelve null si le toca a Android. */
+    /** OK del mando de la tele pulsado y aún sin soltar; [okHeld] si ya hizo de Y por mantenerlo. */
+    private var okDown = false
+    private var okHeld = false
+
+    /**
+     * Botón pulsado en cualquiera de las dos ventanas. Devuelve null si le toca a Android. El mando de la tele
+     * no tiene START ni Y: MENÚ hace de START y OK mantenido de Y, por eso OK se atiende al soltarlo.
+     */
     fun key(event: KeyEvent): Boolean? {
+        if (event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return handleKey(event)
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_MENU -> return handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_START))
+            KeyEvent.KEYCODE_DPAD_CENTER -> when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    if (event.repeatCount == 0) {
+                        okDown = true
+                        okHeld = false
+                    } else if (okDown && !okHeld && event.eventTime - event.downTime >= LONG_OK_MS) {
+                        okHeld = true
+                        handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.ACTION_DOWN, 0))
+                        handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.ACTION_UP, 0))
+                    }
+                    return true
+                }
+                KeyEvent.ACTION_UP -> {
+                    val short = okDown && !okHeld
+                    okDown = false
+                    okHeld = false
+                    if (!short) return true
+                    handleKey(remap(event, event.keyCode, KeyEvent.ACTION_DOWN, 0))
+                    return handleKey(event)
+                }
+            }
+        }
+        return handleKey(event)
+    }
+
+    /** La misma pulsación con otra tecla, acción o repetición. */
+    private fun remap(event: KeyEvent, code: Int, action: Int = event.action, repeat: Int = event.repeatCount) =
+        KeyEvent(event.downTime, event.eventTime, action, code, repeat, event.metaState, event.deviceId, event.scanCode, event.flags, event.source)
+
+    private fun handleKey(event: KeyEvent): Boolean? {
         val code = event.keyCode
         if (code !in HANDLED) return null
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -2392,6 +2438,9 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val QUICK_EXIT_MS = 10_000L
+
+        /** Lo que hay que mantener OK en el mando de la tele para que haga de Y. */
+        const val LONG_OK_MS = 500L
         const val REPLACE_MS = 600L
 
         /** Lo que tarda el cuadro de WatermelonDS en atender, y él en cargar el juego nuevo. */

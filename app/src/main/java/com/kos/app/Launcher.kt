@@ -28,6 +28,7 @@ fun installed(context: Context, pkg: String): Boolean =
 /** Si el emulador activo del sistema está instalado. */
 fun installed(context: Context, launch: Launch): Boolean = when (launch) {
     is Launch.RetroArch -> RETROARCH_PACKAGES.any { installed(context, it) }
+    is Launch.Builtin -> builtinInstalled(context, launch.core)
     is Launch.App -> installed(context, launch.pkg)
     is Launch.User -> launch.recipe.pkg.isNotEmpty() && installed(context, launch.recipe.pkg)
     Launch.Own -> true
@@ -118,6 +119,7 @@ fun quitRetroArch(context: Context): Boolean = runCatching {
 /** Paquete que se abre para ese emulador. */
 fun packageOf(context: Context, launch: Launch): String = when (launch) {
     is Launch.RetroArch -> retroArchPackage(context)
+    is Launch.Builtin -> context.packageName
     is Launch.App -> launch.pkg
     is Launch.User -> launch.recipe.pkg
     Launch.Own -> context.packageName
@@ -146,6 +148,8 @@ fun launchGame(context: Context, system: SystemDef, game: Game): LaunchResult {
             putExtra("CONFIGFILE", "/storage/emulated/0/Android/data/$pkg/files/retroarch.cfg")
         }
 
+        // En K'Os mismo, encima del lanzador: sin vaciar su tarea.
+        is Launch.Builtin -> return startBuiltin(context, system, game, launch.core)
         Launch.Own -> return game.app?.let { openApp(context, it, system) } ?: LaunchResult.Failed(S.LAUNCH_FAILED.s(system.name))
         is Launch.App -> {
             if (!installed(context, launch.pkg)) return LaunchResult.Failed(S.EMULATOR_MISSING.s(launch.label))

@@ -18,6 +18,11 @@
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Android TV: se puede instalar sin pantalla táctil ni mando. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
     <queries>
         <package android:name="com.retroarch" />
         <package android:name="com.retroarch.aarch64" />
@@ -43,6 +48,7 @@
     </queries>
 
     <application
+        android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
         android:label="K\'Os"
         android:requestLegacyExternalStorage="true"
@@ -57,8 +63,19 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Juego con el motor integrado, en su propio proceso: al salir se cierra entero. -->
+        <activity
+            android:name=".EmuActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":game"
+            android:screenOrientation="userLandscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <!-- Ventana de la segunda pantalla en consolas que la tienen: escaparate o lista. -->
         <activity
