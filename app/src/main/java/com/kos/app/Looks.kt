@@ -158,6 +158,9 @@ internal fun fraction(context: Context, def: SystemDef, frame: Frame): PointF? {
     return PointF(view.width() / screen.x, view.height() / screen.y)
 }
 
+/** Forma de la pantalla en la que se juega a ese sistema: ancho entre alto. */
+internal fun screenAspect(context: Context, def: SystemDef): Float = screenSize(context, def).let { it.x.toFloat() / it.y }
+
 /** Mayor rectángulo centrado con la proporción original del sistema. */
 private fun fit(geometry: Geometry, screen: Point): RectF {
     val aspect = geometry.aspect ?: (geometry.width.toFloat() / geometry.lines)

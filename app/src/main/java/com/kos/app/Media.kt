@@ -1770,6 +1770,13 @@ private val DISCS = mapOf(
 /** Recorte de la carátula elegido por sistema; sin elegir manda el del cartucho. */
 internal val MediaCrop = mutableStateMapOf<String, Boolean>()
 
+/**
+ * La foto real del cartucho o disco del juego. Con otra imagen elegida para su sistema no hay foto: lo elegido
+ * manda y va en el cartucho dibujado, que es el que tiene etiqueta que cambiar.
+ */
+internal fun photoOf(def: SystemDef, game: Game): java.io.File? =
+    game.media?.takeIf { Labels.chosen[def.id] == null || !hasMedia(def) }
+
 /** Si el sistema usa cartucho, que es donde se puede recortar la carátula. */
 fun hasCartridge(def: SystemDef): Boolean = def.id in CARTRIDGES
 
@@ -1797,9 +1804,9 @@ private val GROWS = setOf("snes", "mastersystem", "megadrive", "sega32x", "tg16"
 internal fun mediaGrow(def: SystemDef, game: Game): Float {
     if (def.id !in GROWS) return 1f
     // La foto crece igual que el dibujado, para que todos los del sistema midan lo mismo.
-    val aspect = (if (game.media != null) CARTRIDGES[def.id] else cartridge(def, game))?.aspect ?: return 1f
+    val aspect = (if (photoOf(def, game) != null) CARTRIDGES[def.id] else cartridge(def, game))?.aspect ?: return 1f
     // El cartucho ocupa algo más en la foto (0,983 del ancho) que el dibujado en su cuadro (0,97).
-    return kotlin.math.sqrt(0.80f / min(aspect, 1f / aspect)).coerceIn(1f, 1.25f) * if (game.media != null) 0.97f / 0.983f else 1f
+    return kotlin.math.sqrt(0.80f / min(aspect, 1f / aspect)).coerceIn(1f, 1.25f) * if (photoOf(def, game) != null) 0.97f / 0.983f else 1f
 }
 
 /** Giro del soporte elegido, en grados: se muestra de frente, y el canto asoma al mecerse. */
@@ -1907,7 +1914,7 @@ internal fun MediaCover(
 
 /** El cartucho dibujado que da grosor y dorso al del juego; con foto, tumbado como ella. Null si es un disco. */
 private fun modelOf(def: SystemDef, game: Game): Cartridge? =
-    if (def.id in DISCS) null else if (game.media == null) cartridge(def, game) else cartridge(def, game, up = false)
+    if (def.id in DISCS) null else if (photoOf(def, game) == null) cartridge(def, game) else cartridge(def, game, up = false)
 
 /**
  * El soporte con grosor: tras la cara van copias teñidas del color de la carcasa, desplazadas según
@@ -1924,7 +1931,7 @@ internal fun Solid(
     // El cartucho dibujado por código tiene contorno: con él se le hace el dorso y se le da luz.
     // Una foto solo trae el frente: el grosor, su color y el dorso son los del cartucho dibujado.
     val model = modelOf(def, game)
-    val cart = model.takeIf { game.media == null }
+    val cart = model.takeIf { photoOf(def, game) == null }
     val depth = with(LocalDensity.current) { size.toPx() } * 0.97f * (model?.deep ?: 0.075f)
     fun Modifier.face(z: Float, shown: (Float) -> Boolean = { true }): Modifier = graphicsLayer {
         val angle = turn()
@@ -1960,7 +1967,7 @@ internal fun Solid(
                     Shape(def, game, accent, size, loader, if (model != null) null else lerp(Plain, Color.Black, 0.5f - 0.25f * i * 2 / EDGE), model)
                 }
                 Box(Modifier.face(-0.5f) { it < 0f }) {
-                    val real = game.media
+                    val real = photoOf(def, game)
                     if (baked != null && model != null && real != null) PhotoBack(real, model, baked.back, size, loader)
                     else Shape(def, game, accent, size, loader, lerp(Plain, Color.Black, 0.12f), null)
                 }
@@ -2267,18 +2274,18 @@ private val FACES = object : LinkedHashMap<FaceKey, ImageBitmap>(16, 0.75f, true
 
 /** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
 fun launchMillis(def: SystemDef, game: Game): Long =
-    if (game.media == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600
+    if (photoOf(def, game) == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600
 
 /** Parte del alto de su cuadrado que ocupa el soporte del juego, de 0 a 1: el cartucho apaisado deja hueco arriba y abajo. */
 internal fun mediaHeight(def: SystemDef, game: Game): Float {
-    if (game.media != null || def.id in DISCS) return 1f
+    if (photoOf(def, game) != null || def.id in DISCS) return 1f
     val aspect = cartridge(def, game)?.aspect ?: return 1f
     return if (aspect > 1f) 1f / aspect else 1f
 }
 
 @Composable
 internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float = { 0f }) {
-    val real = game.media
+    val real = photoOf(def, game)
     // Foto de un cartucho de Game Boy: el vídeo va en su ventana, como en el dibujado, y no tapa el cartucho.
     if (real != null && def.id in PHOTO_WINDOW) return PhotoCart(real, game, size, loader, video, cropsMedia(def)) {
         // Foto que no sirve (no carga o no es un cartucho): el cartucho dibujado, con el vídeo en su ventana.

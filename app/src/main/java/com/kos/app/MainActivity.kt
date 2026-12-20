@@ -245,7 +245,7 @@ class UiState {
         val game = games(shown).getOrNull(indexOf(shown)) ?: return null
         val system = home(shown, game)
         if (!hasCartridge(system.def)) return null
-        return if (game.media == null) system to game else null
+        return if (photoOf(system.def, game) == null) system to game else null
     }
 
     /** Juegos del sistema en el orden elegido. Se calcula una vez y se reutiliza hasta [reorder]. */

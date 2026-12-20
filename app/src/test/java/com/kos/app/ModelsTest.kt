@@ -33,4 +33,15 @@ class ModelsTest {
         modelPick.clear()
         assertEquals("nds", boxName(def("nds")))
     }
+
+    @Test
+    fun `another image chosen for the system wins over the real photo`() {
+        val gb = SYSTEMS.first { it.id == "gb" }
+        val game = Game(java.io.File("/roms/gb/Alfa.gb"), "Alfa", null, java.io.File("/media/gb/physicalmedia/Alfa.png"))
+        Labels.chosen.remove("gb")
+        assertEquals(game.media, photoOf(gb, game))
+        Labels.chosen["gb"] = COVERS_CHOICE
+        assertEquals(null, photoOf(gb, game))
+        Labels.chosen.remove("gb")
+    }
 }

@@ -47,7 +47,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -239,7 +242,14 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.weight(1f)) {
                 Column(Modifier.width(side).fillMaxHeight(), horizontalAlignment = if (ui.settingsGeneral) Alignment.Start else Alignment.CenterHorizontally) {
-                    if (ui.settingsGeneral || system == null) Rail(ui.settingsSection, rail, panel, accent) else Preview(ui, system, accent, side)
+                    if (ui.settingsGeneral || system == null) {
+                        Rail(ui.settingsSection, rail, panel, accent)
+                        // En el hueco que queda bajo las secciones, lo que cambia la opción elegida.
+                        if (system != null && !rail) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                            val room = minOf(maxWidth, maxHeight)
+                            if (room >= 56.dp) Sample(ui, system, accent, room)
+                        }
+                    } else Preview(ui, system, accent, side)
                 }
                 Spacer(Modifier.width(gap))
                 Groups(ui, system, groups, width, accent)
@@ -265,15 +275,16 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
 @Composable
 private fun Rail(chosen: Section, focused: Boolean, panel: Color, accent: Color) {
     BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 8.dp), style = text(24, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Spacer(Modifier.height(12.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Spacer(Modifier.height(8.dp))
+    // Apretadas, para dejar debajo sitio a la muestra de lo que se cambia.
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (section in Section.shown()) {
             val on = section == chosen
             Row(
-                Modifier.fillMaxWidth().selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 9.dp),
+                Modifier.fillMaxWidth().selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconTile(section.icon, 30.dp)
+                IconTile(section.icon, 26.dp)
                 Spacer(Modifier.width(12.dp))
                 BasicText(section.title.s, style = text(15, FontWeight.Bold, if (on) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -402,9 +413,61 @@ private fun Preview(ui: UiState, system: GameSystem, accent: Color, side: Dp) {
     }
     Spacer(Modifier.height(18.dp))
     val game = ui.games(system).getOrNull(ui.indexOf(system)) ?: return
-    key(def.id) { Box(Modifier.size(side), contentAlignment = Alignment.Center) { Cover(game, accent, side - 10.dp, media = def, tilt = true) } }
+    // Enseña lo que cambia la opción elegida: la consola con su modelo, la pantalla con el encuadre o, si no, el cartucho.
+    val console = ui.arts[artKey(CardStyle.Real, def)].takeIf { ui.settingsRow == 68 }
+    val context = LocalContext.current
+    val frame = (ui.frames[def.id] ?: Frame.Original).takeIf { ui.settingsRow == 1 }
+    val shown = frame?.let { fraction(context, def, it) }
+    val whole = fraction(context, def, Frame.Original)
+    Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+        when {
+            console != null -> SystemArt(console, def, CardStyle.Real, Modifier.size(side - 10.dp))
+            frame != null && shown != null && whole != null -> ScreenPreview(game, screenAspect(context, def), shown, whole, frame == Frame.Bezel, accent, side - 10.dp)
+            else -> key(def.id) { Cover(game, accent, side - 10.dp, media = def, tilt = true) }
+        }
+    }
     Spacer(Modifier.height(14.dp))
-    BasicText(game.title, style = text(13, color = Muted, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val caption = if (console != null) MODELS[def.id]?.getOrNull(modelPick[def.id] ?: 0)?.label ?: def.name else game.title
+    BasicText(caption, style = text(13, color = Muted, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** En los ajustes generales, la muestra de lo que cambia la opción elegida: la tarjeta de un sistema o la imagen de un juego. Nada si no cambia ninguna imagen. */
+@Composable
+private fun Sample(ui: UiState, system: GameSystem, accent: Color, size: Dp) {
+    val row = ui.settingsRow
+    when {
+        row == 2 -> ui.arts[artKey(ui.cards, system.def)]?.let { SystemArt(it, system.def, ui.cards, Modifier.size(size)) }
+        row >= MODEL_ROWS -> modelDef(ui, system.def, row)?.let { def -> ui.arts[artKey(CardStyle.Real, def)]?.let { SystemArt(it, def, CardStyle.Real, Modifier.size(size)) } }
+        row == 3 -> ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
+            val def = game.home ?: system.def
+            key(ui.covers) { Cover(game, accent, size, media = def.takeIf { ui.covers == Covers.Media }, tilt = ui.covers == Covers.Media, box = def.takeIf { ui.covers.boxed }, look = ui.covers) }
+        }
+    }
+}
+
+/**
+ * La pantalla en pequeño con el juego dentro, del tamaño y la forma que le da el encuadre: [shown] y [whole] son la
+ * parte de la pantalla que ocupa con el elegido y con el original. Con [bezel], lo que sobra es marco y no negro.
+ */
+@Composable
+private fun ScreenPreview(game: Game, aspect: Float, shown: android.graphics.PointF, whole: android.graphics.PointF, bezel: Boolean, accent: Color, side: Dp) {
+    val w = side
+    val h = side / aspect
+    val x by animateFloatAsState(shown.x / whole.x, tween(220), label = "frameX")
+    val y by animateFloatAsState(shown.y / whole.y, tween(220), label = "frameY")
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.size(w, h).clip(shape).background(if (bezel) lerp(Color.Black, accent, 0.35f) else Color.Black).border(2.dp, Paper.copy(alpha = 0.35f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        // La imagen se recorta a la forma original del sistema y es esa la que se encoge o se estira.
+        Box(Modifier.size(w * whole.x, h * whole.y).graphicsLayer { scaleX = x; scaleY = y }.background(lerp(Color.Black, accent, 0.5f))) {
+            if (game.cover != null) AsyncImage(
+                model = game.cover, imageLoader = imageLoader(LocalContext.current), contentDescription = null,
+                contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 /** Las opciones, por grupos. Si no caben, la columna se mueve lo justo para enseñar la elegida. */
