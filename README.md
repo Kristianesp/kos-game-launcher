@@ -28,7 +28,7 @@ you install it and open it like any other app.
 
 | Super Nintendo | Shell colours |
 | --- | --- |
-| ![Super Nintendo cartridge with its real label](docs/soporte-snes-2.png) | ![Pokémon Crystal in its translucent blue glitter cartridge](docs/cartucho-color-2.png) |
+| ![Super Nintendo cartridge with its real label](docs/soporte-snes-2.png) | ![Pokémon Red, Crystal and Silver, each in the cartridge of its colour](docs/cartucho-color-2.png) |
 
 ![Super Nintendo boxes with depth in the 3D carousel](docs/cajas-3d-2.png)
 
@@ -147,7 +147,7 @@ on taste or screen size can be adjusted from the controller:
 
   In the list, **L2 / R2** step from one picture to the next without opening the settings, and a notice says which one is on.
 
-  ![Mix image, screenshot, title screen and marquee in the game list](docs/imagenes-juego.png)
+  ![Mix image, screenshot and marquee in the game list](docs/imagenes-juego.png)
 - **Cartridge or disc view**: each game shown as its physical medium, with its cover as the label.
   Every system has its own shape, drawn in code after the real thing: Game Boy, Game Boy Advance,
   NES, SNES, Nintendo 64, DS, 3DS, Switch, Switch 2, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo and Neo Geo
