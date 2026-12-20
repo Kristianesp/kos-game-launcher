@@ -478,6 +478,39 @@ Android's language; on PlayStation 2 it is chosen inside the BIOS itself. Game B
 - Save states, resuming, turbo and image options of standalone emulators are handled in their own menus: they do
   not let another app trigger them.
 
+## Android TV
+
+There is a second APK for televisions and TV boxes with Android TV or Google TV: **`KOs_tv_android.apk`**. It is
+the same K'Os with more emulator cores inside, so a TV with nothing else installed can already play. It is a
+**preview**: so far it has been tested on one TV (a TCL with Google TV, Android 14, 32-bit) and with its remote.
+
+What the TV version has:
+
+- **It shows up on the TV home screen** with its own banner, and runs on 32-bit and 64-bit TVs.
+- **Games run inside K'Os**, with no RetroArch or other emulator to install. Built-in cores: **Game Boy, Game Boy
+  Color and Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm) and **PlayStation** (PCSX-ReARMed). Each system uses
+  its built-in core when its usual emulator is not installed; you can choose in the system's options (**Emulator**). Other
+  systems still need their emulator, as on a handheld.
+- **In-game menu**: continue, save state, load state, restart and exit. It opens with **BACK** on the remote or
+  **SELECT + START** on a gamepad. Battery saves go to `RetroArch/saves` (the same files RetroArch uses) and states
+  to `RetroArch/kos/states`. BIOS files are read from `RetroArch/system` (PlayStation plays better with one).
+- **Remote control navigation**: arrows and **OK** to move and open, **BACK** to go back, **MENU** for the settings,
+  and holding **OK** for a system's options. The button legend shows the remote's keys.
+- **Web panel** (**Settings › K'Os › Web panel**): the TV shows an address, a PIN and a QR code; open it from a
+  computer or phone on the same network to see the free space, upload and delete games and BIOS files, see the
+  installed apps and send an APK to install (the TV always asks before installing). It is plain HTTP for your own
+  network only, and it closes when you leave the screen.
+- **Lighter on a TV**: K'Os notices it is running on a TV and paints its background and effects in a cheaper way,
+  and frees its images while a game runs. Handhelds are not affected.
+
+Things to know:
+
+- The TV version only updates itself from a release that carries its own APK; for now, install new versions by hand.
+- An APK made only for 64-bit will not install on a 32-bit TV; the web panel says so when you upload one.
+- From Android 14 on, K'Os cannot close other apps that stay in the background; the system does that on its own.
+
+The built-in engine (mGBA and FCEUmm) and the web panel are in the handheld APK too.
+
 ## Installation
 
 1. Download the APK from [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
@@ -505,7 +538,8 @@ You need the Android SDK and JDK 17.
 ./gradlew assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/release/`. Without a signing key it is signed with the
+The APK is written to `app/build/outputs/apk/release/`; `./gradlew assembleTv` builds the TV one
+(`app/build/outputs/apk/tv/KOs_tv_android.apk`). Without a signing key it is signed with the
 machine's debug key, so it will not install over an official release. To use your own key, create
 `keystore.properties` in the project root (ignored by git) with `storeFile`, `storePassword`,
 `keyAlias` and `keyPassword`, or point `KOS_KEYSTORE_PROPERTIES` to such a file.
@@ -619,6 +653,8 @@ The code is original and the app ships no games, BIOS files, covers, logos or co
 reads them from your device or downloads them, when you ask, from these sources, each under its
 own licence:
 
+- Built-in emulation: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) and libretro cores taken, already built, from [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) and FCEUmm (GPLv2) in both APKs; Gambatte (GPLv2) and PCSX-ReARMed (GPLv2) in the TV one.
+- QR code of the web panel: [ZXing](https://github.com/zxing/zxing) core (Apache 2.0).
 - Covers: [libretro-thumbnails](https://github.com/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
 - Game lists (No-Intro DATs): [libretro-database](https://github.com/libretro/libretro-database), downloaded to the device, not included.
 - Design ideas (cartridge-first shelf, label matching): [slot. for Android](https://github.com/Baggio94/slot-for-android); no code taken.

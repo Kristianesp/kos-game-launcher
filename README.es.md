@@ -470,6 +470,41 @@ juego o su menú.
 - Los estados guardados, seguir donde lo dejaste, el turbo y las opciones de imagen de los emuladores independientes se manejan
   desde sus propios menús: no dejan que otra app los active.
 
+## Android TV
+
+Hay un segundo APK para teles y cajas con Android TV o Google TV: **`KOs_tv_android.apk`**. Es el mismo K'Os
+con más núcleos de emulación dentro, para que una tele sin nada más instalado ya pueda jugar. Es una
+**versión preliminar**: de momento se ha probado en una tele (una TCL con Google TV, Android 14, de 32 bits) y con su mando.
+
+Lo que tiene la versión de tele:
+
+- **Aparece en la pantalla de inicio de la tele** con su propio banner, y funciona en teles de 32 y de 64 bits.
+- **Los juegos se abren dentro de K'Os**, sin instalar RetroArch ni otro emulador. Núcleos integrados: **Game Boy,
+  Game Boy Color y Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm) y **PlayStation** (PCSX-ReARMed). Cada sistema
+  usa su núcleo integrado cuando su emulador habitual no está instalado; se elige en las opciones del sistema (**Emulador**). Los demás
+  sistemas siguen necesitando su emulador, como en una consola.
+- **Menú dentro del juego**: continuar, guardar estado, cargar estado, reiniciar y salir. Se abre con **ATRÁS** en el
+  mando de la tele o con **SELECT + START** en un mando de juego. Las partidas guardadas van a `RetroArch/saves` (los
+  mismos archivos que usa RetroArch) y los estados a `RetroArch/kos/states`. Las BIOS se leen de `RetroArch/system`
+  (PlayStation va mejor con la suya).
+- **Se maneja con el mando de la tele**: flechas y **OK** para moverse y abrir, **ATRÁS** para volver, **MENÚ** para los
+  ajustes y **OK** mantenido para las opciones de un sistema. La leyenda de botones enseña las teclas del mando.
+- **Panel web** (**Ajustes › K'Os › Panel web**): la tele enseña una dirección, un PIN y un código QR; ábrelo desde un
+  ordenador o un móvil de la misma red para ver el espacio libre, subir y borrar juegos y BIOS, ver las apps
+  instaladas y enviar un APK para instalarlo (la tele siempre pregunta antes de instalar). Va por HTTP sin cifrar,
+  solo para tu red, y se cierra al salir de la pantalla.
+- **Más ligero en la tele**: K'Os nota que está en una tele y pinta el fondo y los efectos de una forma más barata,
+  y suelta sus imágenes mientras hay un juego abierto. En las consolas no cambia nada.
+
+A tener en cuenta:
+
+- La versión de tele solo se actualiza sola desde una release que traiga su propio APK; de momento, las versiones
+  nuevas se instalan a mano.
+- Un APK hecho solo para 64 bits no se instala en una tele de 32; el panel web lo avisa al subirlo.
+- Desde Android 14, K'Os no puede cerrar las otras apps que quedan en segundo plano; lo hace el sistema por su cuenta.
+
+El motor integrado (mGBA y FCEUmm) y el panel web van también en el APK de las consolas.
+
 ## Instalación
 
 1. Descarga el APK desde [Releases](https://github.com/Kristianesp/kos-game-launcher/releases)
@@ -497,7 +532,8 @@ Hace falta el SDK de Android y un JDK 17.
 ./gradlew assembleRelease
 ```
 
-El APK queda en `app/build/outputs/apk/release/`. Sin clave de firma se firma con la de depuración
+El APK queda en `app/build/outputs/apk/release/`; `./gradlew assembleTv` compila el de tele
+(`app/build/outputs/apk/tv/KOs_tv_android.apk`). Sin clave de firma se firma con la de depuración
 de la máquina, así que no se instala encima de una versión oficial. Para usar tu propia clave, crea
 `keystore.properties` en la raíz del proyecto (git lo ignora) con `storeFile`, `storePassword`,
 `keyAlias` y `keyPassword`, o apunta `KOS_KEYSTORE_PROPERTIES` a un archivo así.
@@ -610,6 +646,8 @@ El código es propio y la aplicación no incluye juegos, BIOS, carátulas, logos
 ni imágenes de consolas: la aplicación los lee de tu dispositivo o los descarga, cuando tú lo pides,
 de estas fuentes, cada una con su propia licencia:
 
+- Emulación integrada: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) y núcleos libretro tomados, ya compilados, de [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) y FCEUmm (GPLv2) en los dos APK; Gambatte (GPLv2) y PCSX-ReARMed (GPLv2) en el de tele.
+- Código QR del panel web: núcleo de [ZXing](https://github.com/zxing/zxing) (Apache 2.0).
 - Carátulas: [libretro-thumbnails](https://github.com/libretro-thumbnails) y [ScreenScraper](https://www.screenscraper.fr).
 - Listas de juegos (DAT No-Intro): [libretro-database](https://github.com/libretro/libretro-database), bajadas al dispositivo, no incluidas.
 - Ideas de diseño (estante de cartuchos, emparejado de etiquetas): [slot. for Android](https://github.com/Baggio94/slot-for-android); sin código copiado.

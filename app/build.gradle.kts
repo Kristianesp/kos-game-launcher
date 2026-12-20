@@ -14,8 +14,8 @@ android {
         applicationId = "com.kos.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 51
-        versionName = "RC5"
+        versionCode = 52
+        versionName = "RC6"
 
         // ID de programa de ScreenScraper (devid y devpassword): vive fuera del repositorio, en
         // screenscraper.properties (ignorado por git), en la variable KOS_SCREENSCRAPER_PROPERTIES o en
@@ -30,6 +30,8 @@ android {
         fun quoted(key: String) = "\"" + (ss?.getProperty(key)?.trim().orEmpty()).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
         buildConfigField("String", "SS_DEV_ID", quoted("devid"))
         buildConfigField("String", "SS_DEV_PASSWORD", quoted("devpassword"))
+        // La versión de tele se actualiza con su propio APK ([latestRelease]).
+        buildConfigField("boolean", "TV_BUILD", "false")
 
         // Los núcleos integrados (jniLibs) solo vienen para ARM; LibretroDroid trae además x86, que sobra.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -60,22 +62,31 @@ android {
         debug {
             applicationIdSuffix = ".dev"
         }
-        // La de la tele (android_tv.apk): optimizada como release, pero con el paquete y la firma de la de
-        // depuración, para actualizarla sin perder datos, y con los núcleos propios dentro. Las de consola
-        // (release) no cambian.
+        // La de teles (KOs_tv_android.apk): la de siempre, con más núcleos libres dentro (cores-tv) para jugar
+        // sin instalar nada más. Mismo paquete y misma firma que la de consolas.
         create("tv") {
             initWith(getByName("release"))
-            applicationIdSuffix = ".dev"
-            signingConfig = signingConfigs.getByName("debug")
+            versionNameSuffix = "-tv"
+            buildConfigField("boolean", "TV_BUILD", "true")
             matchingFallbacks += "release"
         }
+        // La de uso propio: la de teles con el paquete y la firma de la de depuración, para convivir con la
+        // publicada, y además con los núcleos de licencia no comercial. No se publica.
+        create("personal") {
+            initWith(getByName("tv"))
+            applicationIdSuffix = ".dev"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
-    // Núcleos de licencia no comercial (snes9x, genesis_plus_gx, fbneo): solo en los APK propios (depuración y tele), nunca en release ni en git.
-    if (file("cores-personal").isDirectory) for (type in listOf("debug", "tv")) sourceSets[type].jniLibs.srcDir("cores-personal")
+    // Núcleos libres que solo lleva la versión de teles (Gambatte, PCSX-ReARMed: GPLv2); los de consola van en jniLibs.
+    for (type in listOf("debug", "tv", "personal")) sourceSets[type].jniLibs.srcDir("cores-tv")
+    // Núcleos de licencia no comercial (snes9x, genesis_plus_gx, fbneo): solo en los APK propios (depuración y personal), nunca en los publicados ni en git.
+    if (file("cores-personal").isDirectory) for (type in listOf("debug", "personal")) sourceSets[type].jniLibs.srcDir("cores-personal")
     // Los núcleos ya vienen preparados: sin NDK no se pueden recortar, y así no lo intenta.
     packaging { jniLibs { keepDebugSymbols += "**/*_libretro_android.so" } }
     applicationVariants.all {
-        if (buildType.name == "tv") outputs.all { (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = "android_tv.apk" }
+        val file = when (buildType.name) { "tv" -> "KOs_tv_android.apk"; "personal" -> "KOs_tv_android_personal.apk"; else -> null }
+        if (file != null) outputs.all { (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = file }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

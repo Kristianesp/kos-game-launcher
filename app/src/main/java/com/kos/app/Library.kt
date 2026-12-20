@@ -106,8 +106,10 @@ data class SystemDef(
     val launch: Launch,
     val alternatives: List<Launch> = emptyList(),
 ) {
+    // Un núcleo integrado que este APK no trae (el de consolas lleva menos que el de teles) no se ofrece.
     val options: List<Launch> get() =
         (listOf(launch) + alternatives + listOfNotNull(Emulators.extra[id]) + Emulators.recipes.filter { id in it.systems }.map { it.launch }).distinctBy { it.key }
+            .filterNot { it is Launch.Builtin && it.key in Emulators.missing && it.key != Emulators.chosen[id] }
 
     /** El emulador con el que se abre ahora mismo el sistema; ver [activeLaunch]. */
     val active: Launch get() = activeLaunch(options, launch, Emulators.chosen[id], Emulators.missing)

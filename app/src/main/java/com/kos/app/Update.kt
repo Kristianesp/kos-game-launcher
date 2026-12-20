@@ -28,6 +28,13 @@ fun release(tag: String, apk: String): Release {
     return Release(name.ifEmpty { tag }, apk, build)
 }
 
+/**
+ * El APK de esta versión entre los de una release: el de teles lleva «tv» en el nombre y solo lo coge la versión
+ * de teles; las demás, el primero que no lo lleve. Si la release no trae el suyo, no hay actualización.
+ */
+fun pickApk(urls: List<String>, tv: Boolean): String? =
+    urls.firstOrNull { it.startsWith(DOWNLOADS) && it.endsWith(".apk") && ("tv" in it.substringAfterLast('/').lowercase()) == tv }
+
 private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 8000
     readTimeout = 15000
@@ -41,8 +48,7 @@ fun latestRelease(): Release? {
         if (connection.responseCode != 200) error("HTTP ${connection.responseCode}")
         val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
         val assets = json.getJSONArray("assets")
-        val apk = (0 until assets.length()).map { assets.getJSONObject(it).getString("browser_download_url") }
-            .firstOrNull { it.startsWith(DOWNLOADS) && it.endsWith(".apk") } ?: return null
+        val apk = pickApk((0 until assets.length()).map { assets.getJSONObject(it).getString("browser_download_url") }, BuildConfig.TV_BUILD) ?: return null
         return release(json.getString("tag_name"), apk)
     } finally {
         connection.disconnect()
