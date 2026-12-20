@@ -11,24 +11,21 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Versión publicada en GitHub y dirección de su APK. */
-class Release(val version: String, val apk: String)
+class Release(val version: String, val apk: String, val build: Int)
 
 private const val REPO = "Kristianesp/kos-game-launcher"
 private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
 private const val DOWNLOADS = "https://github.com/$REPO/releases/download/"
 private const val MAX_APK = 100L * 1024 * 1024
 
-/** «v0.2-beta» → [0, 2]: solo cuentan los números. */
-private fun numbers(version: String): List<Int> = Regex("\\d+").findAll(version).map { it.value.take(6).toInt() }.toList()
-
-fun isNewer(candidate: String, installed: String): Boolean {
-    val a = numbers(candidate)
-    val b = numbers(installed)
-    for (i in 0 until maxOf(a.size, b.size)) {
-        val diff = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }
-        if (diff != 0) return diff > 0
-    }
-    return false
+/**
+ * Las etiquetas son «v<versionCode>-<nombre>» (v47-rc1). El número ordena las versiones: también en las betas,
+ * que comparaban los números de la etiqueta con su «Beta N» y por eso no verían un «rc-1». El nombre es lo que se enseña.
+ */
+fun release(tag: String, apk: String): Release {
+    val build = Regex("\\d+").find(tag)?.value?.take(6)?.toInt() ?: 0
+    val name = tag.removePrefix("v").removePrefix("$build").trim('-', ' ').replace('-', ' ').uppercase()
+    return Release(name.ifEmpty { tag }, apk, build)
 }
 
 private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -46,7 +43,7 @@ fun latestRelease(): Release? {
         val assets = json.getJSONArray("assets")
         val apk = (0 until assets.length()).map { assets.getJSONObject(it).getString("browser_download_url") }
             .firstOrNull { it.startsWith(DOWNLOADS) && it.endsWith(".apk") } ?: return null
-        return Release(json.getString("tag_name").removePrefix("v").replace('-', ' '), apk)
+        return release(json.getString("tag_name"), apk)
     } finally {
         connection.disconnect()
     }

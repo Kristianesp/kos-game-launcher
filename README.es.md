@@ -108,7 +108,9 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
   | ![Cuadrícula en estilo Realista, con Favoritos y las consolas](docs/realista-cuadricula.png) | ![Recreativas con su mando de palanca de cada color, PICO-8 y Música](docs/realista-recreativas.png) |
   | ![Ajustes de sistemas: estilo de tarjeta Realista y, debajo, el modelo de cada consola](docs/modelo-consola.png) | ![Dos pantallas: los sistemas arriba y la consola elegida en grande abajo](docs/dual-realista.png) |
 
-  Con dos pantallas, la de abajo sigue enseñando la consola del sistema elegido; en las portátiles es la misma imagen realista en grande.
+  Con dos pantallas, la de abajo sigue enseñando la consola del sistema elegido, y en las portátiles enseña **la caja en que se vendía**: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 3DS, Switch, Game Gear, PSP y Neo Geo Pocket Color. En Nintendo DS y 3DS la caja es la del modelo elegido (DSi XL o DS Lite, 3DS o New 3DS XL). PICO-8 y Switch 2, sin caja, enseñan la imagen realista de la consola en grande.
+
+  ![Dos pantallas: la Game Boy arriba y su caja abajo](docs/dual-caja.png)
 
 - **Reloj y batería** arriba; cada uno se puede ocultar (**Ajustes › Aspecto**).
 - **Ocultar sistemas** que no usas (**Y** › *Ocultar este sistema*); **Ajustes › Sistemas › Sistemas ocultos** los devuelve. Sus juegos no se tocan.
@@ -675,7 +677,7 @@ de estas fuentes, cada una con su propia licencia:
 - Listas de juegos (DAT No-Intro): [libretro-database](https://github.com/libretro/libretro-database), bajadas al dispositivo, no incluidas.
 - Ideas de diseño (estante de cartuchos, emparejado de etiquetas): [slot. for Android](https://github.com/Baggio94/slot-for-android); sin código copiado.
 - Logos y mandos: tema [Carbon](https://github.com/RetroPie/es-theme-carbon) de RetroPie y una réplica del tema Slate de ES-DE.
-- Estilo Realista: imágenes propias de K'Os (`art/real`), generadas con Qwen Image a partir de fotos de referencia; uso no comercial. Los nombres y logotipos que aparecen son marcas de sus dueños.
+- Estilo Realista: imágenes propias de K'Os (`art/real`, y las cajas en `art/real/box`), generadas con Qwen Image a partir de fotos de referencia; uso no comercial. Los nombres y logotipos que aparecen son marcas de sus dueños.
 - Consolas: [temas de Recalbox](https://github.com/recalbox/recalbox-themes) y tema [Carbon](https://github.com/fabricecaruso/es-theme-carbon) de Batocera.
 
 Los nombres de consolas y emuladores son marcas de sus propietarios y se usan solo para identificar los sistemas.

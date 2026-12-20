@@ -103,6 +103,26 @@ fun artFile(context: Context, def: SystemDef, style: CardStyle): File? =
         listOf("svg", "png", "webp").map { File(context.getExternalFilesDir("logos"), "${baseName(def, style)}-$art.$it") }.firstOrNull { it.exists() }
     }
 
+/** Portátiles con la caja en que se vendía la consola: con las tarjetas realistas es lo que enseña la pantalla de abajo. */
+val BOXES = setOf("gb", "gbc", "gba", "nds", "nds-blanca", "n3ds", "n3ds-snes", "gamegear", "psp", "ngpc", "switch")
+
+/** Nombre de la caja de [def]: la del modelo elegido si tiene la suya (DS Lite, New 3DS XL), o la del sistema. null si no hay. */
+fun boxName(def: SystemDef): String? = realName(def.id, modelPick[def.id] ?: 0).takeIf { it in BOXES } ?: def.id.takeIf { it in BOXES }
+
+/** Dónde va la caja de [def] en la lista de arte ya leído. */
+fun boxKey(def: SystemDef): String = "Box/${def.id}"
+
+/** La caja de la consola: la ya descargada o, si falta, recién bajada. null si el sistema no la tiene. */
+suspend fun downloadBox(context: Context, def: SystemDef): File? =
+    withContext(Dispatchers.IO) {
+        val name = boxName(def) ?: return@withContext null
+        val folder = context.getExternalFilesDir("logos") ?: return@withContext null
+        val file = File(folder, "$name-box.webp")
+        if (file.exists()) return@withContext file
+        folder.mkdirs()
+        runCatching { file.takeIf { fetch("$KOS/box/$name.webp", it) } }.getOrNull()
+    }
+
 /** Arte del sistema para [style]: el ya descargado o, si falta, recién bajado. null si no lo hay. */
 suspend fun downloadArt(context: Context, def: SystemDef, style: CardStyle): File? =
     withContext(Dispatchers.IO) {

@@ -523,11 +523,13 @@ fun Stage(ui: UiState) {
                     // En Realista las portátiles ya son la consola: se enseña esa misma imagen en grande, no su dibujo plano.
                     val first = when { ui.cards == CardStyle.Real && isHandheld(system.def) -> CardStyle.Real; ui.cards == CardStyle.Console -> CardStyle.Controller; else -> CardStyle.Console }
                     val style = listOf(first, CardStyle.Console, CardStyle.Controller).firstOrNull { ui.arts[artKey(it, system.def)] != null }
+                    // Con las tarjetas realistas, la portátil que tiene caja enseña la caja: la consola ya está arriba.
+                    val box = ui.arts[boxKey(system.def)].takeIf { ui.cards == CardStyle.Real }
                     if (style != null) {
                         // Imagen quieta: aura ceñida que levita, con pop y brillo al cambiar (se para sola unos segundos tras la última pulsación).
                         val id = system.def.id
                         val halo = vfxFocus(true, accent, floatDp = 6f, glowScale = 0.55f, key = id).then(vfxShine(true, key = id))
-                        SystemArt(ui.arts.getValue(artKey(style, system.def)), system.def, style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp).then(halo))
+                        SystemArt(box ?: ui.arts.getValue(artKey(style, system.def)), system.def, if (box != null) CardStyle.Real else style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp).then(halo))
                         Spacer(Modifier.height(10.dp))
                     }
                     BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)

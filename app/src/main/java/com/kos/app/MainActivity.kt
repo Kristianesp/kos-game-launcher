@@ -1604,7 +1604,7 @@ class MainActivity : ComponentActivity() {
                 updateRetry = lifecycleScope.launch { delay(wait); checkUpdate(silent = true, attempt + 1) }
                 return@launch
             }
-            ui.update = result.getOrNull()?.takeIf { isNewer(it.version, ui.version) }
+            ui.update = result.getOrNull()?.takeIf { it.build > BuildConfig.VERSION_CODE }
             ui.updateStatus = when {
                 ui.update != null -> ""
                 result.isFailure -> if (silent) "" else S.UPDATE_OFFLINE.s
@@ -1869,6 +1869,7 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putInt("model_$id", modelPick[id] ?: 0).apply()
                 // La imagen es otra: se suelta la de antes y se pide la del modelo elegido.
                 ui.arts.remove(artKey(CardStyle.Real, def))
+                ui.arts.remove(boxKey(def))
                 fetchArt()
             } }
             63 -> if (def != null && delta > 0) {
@@ -1914,6 +1915,10 @@ class MainActivity : ComponentActivity() {
             kotlinx.coroutines.coroutineScope {
                 if (wanted == CardStyle.Real) for (def in ui.systems.map { it.def }.filter { it.id in REAL_OWN }) launch {
                     gate.withPermit { downloadArt(applicationContext, def, CardStyle.Real) }?.let { ui.arts[artKey(CardStyle.Real, def)] = it }
+                }
+                // La caja de las portátiles solo se ve abajo, con dos pantallas y tarjetas realistas.
+                if (wanted == CardStyle.Real && Dual.available) for (def in systems.filter { boxName(it) != null }) launch {
+                    gate.withPermit { downloadBox(applicationContext, def) }?.let { ui.arts[boxKey(def)] = it }
                 }
                 for (style in styles) for (def in systems) launch {
                     val file = ui.arts[artKey(style, def)] ?: gate.withPermit { downloadArt(applicationContext, def, style) } ?: return@launch

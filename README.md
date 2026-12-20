@@ -107,7 +107,9 @@ on taste or screen size can be adjusted from the controller:
   | ![Grid in the Realistic style, with Favourites and the consoles](docs/realista-cuadricula.png) | ![Arcade boards with their stick in each colour, PICO-8 and Music](docs/realista-recreativas.png) |
   | ![Systems settings: Realistic card style and, below it, the model of each console](docs/modelo-consola.png) | ![Two screens: systems on top and the chosen console large below](docs/dual-realista.png) |
 
-  With two screens, the lower one keeps showing the console of the chosen system; for handhelds it is the same realistic image, large.
+  With two screens, the lower one keeps showing the console of the chosen system, and for handhelds it shows **the box it was sold in**: Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 3DS, Switch, Game Gear, PSP and Neo Geo Pocket Color. For Nintendo DS and 3DS the box is that of the chosen model (DSi XL or DS Lite, 3DS or New 3DS XL). PICO-8 and Switch 2, which have no box, show the realistic image of the console, large.
+
+  ![Two screens: the Game Boy on top and its box below](docs/dual-caja.png)
 
 - **Clock and battery** at the top, each one can be hidden (**Settings › Look**).
 - **Hide systems** you don't use (**Y** › *Hide this system*); **Settings › Systems › Hidden systems** brings them back. Their games are not touched.
@@ -684,7 +686,7 @@ own licence:
 - Game lists (No-Intro DATs): [libretro-database](https://github.com/libretro/libretro-database), downloaded to the device, not included.
 - Design ideas (cartridge-first shelf, label matching): [slot. for Android](https://github.com/Baggio94/slot-for-android); no code taken.
 - Logos and controllers: RetroPie's [Carbon](https://github.com/RetroPie/es-theme-carbon) theme and a mirror of the ES-DE Slate theme.
-- Realistic style: K'Os's own images (`art/real`), generated with Qwen Image from reference photos; non-commercial use. Names and logos shown are trademarks of their owners.
+- Realistic style: K'Os's own images (`art/real`, and the boxes in `art/real/box`), generated with Qwen Image from reference photos; non-commercial use. Names and logos shown are trademarks of their owners.
 - Consoles: [Recalbox themes](https://github.com/recalbox/recalbox-themes) and Batocera's [Carbon](https://github.com/fabricecaruso/es-theme-carbon) theme.
 
 Console and emulator names are trademarks of their owners and are used only to identify the systems.

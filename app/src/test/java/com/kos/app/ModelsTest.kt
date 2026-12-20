@@ -21,4 +21,16 @@ class ModelsTest {
         val names = MODELS.flatMap { (id, all) -> all.indices.map { realName(id, it) } }
         assertEquals(names.size, names.distinct().size)
     }
+
+    @Test
+    fun `the box follows the chosen model when that model has its own`() {
+        fun def(id: String) = SYSTEMS.first { it.id == id }
+        modelPick["nds"] = 1; modelPick["gbc"] = 3
+        assertEquals("nds-blanca", boxName(def("nds")))
+        // Todos los colores de Game Boy Color comparten la caja; un sistema sin caja no inventa ninguna.
+        assertEquals("gbc", boxName(def("gbc")))
+        assertEquals(null, boxName(def("snes")))
+        modelPick.clear()
+        assertEquals("nds", boxName(def("nds")))
+    }
 }
