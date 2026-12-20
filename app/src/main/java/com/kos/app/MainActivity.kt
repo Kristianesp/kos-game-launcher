@@ -1537,7 +1537,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> side(1)
             in CONFIRM -> if (repeat == 0) {
                 val setting = settingOf(this, ui, system, ui.settingsRow)
-                if (setting.list) ui.settingsPick = setting.at.coerceAtLeast(0) else changeSetting(system, 1)
+                if (setting.list && !stepsInPlace(ui, ui.settingsRow)) ui.settingsPick = setting.at.coerceAtLeast(0) else changeSetting(system, 1)
             }
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0) {
                 val step = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1

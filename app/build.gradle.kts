@@ -14,8 +14,8 @@ android {
         applicationId = "com.kos.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 49
-        versionName = "RC3"
+        versionCode = 50
+        versionName = "RC4"
 
         // ID de programa de ScreenScraper (devid y devpassword): vive fuera del repositorio, en
         // screenscraper.properties (ignorado por git), en la variable KOS_SCREENSCRAPER_PROPERTIES o en

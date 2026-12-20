@@ -261,7 +261,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
             Hints(
                 (if (ui.settingsPick >= 0) listOf(base[0], S.HINT_ACCEPT.s, base[2])
                 else if (rail) S.HINTS_RAIL.s.split("     ")
-                else if (ui.settingsGeneral) S.HINTS_OPTIONS.s(if (current.list) S.HINT_ALL.s else S.HINT_ACCEPT.s).split("     ")
+                else if (ui.settingsGeneral) S.HINTS_OPTIONS.s(if (current.list && !stepsInPlace(ui, ui.settingsRow)) S.HINT_ALL.s else S.HINT_ACCEPT.s).split("     ")
                 else base.dropLast(1) + listOfNotNull(S.HINT_ALL.s.takeIf { current.list }, "L1 / R1  " + S.HINT_OTHER_SYSTEM.s, base[2])).joinToString("     "),
                 accent = accent,
             )
@@ -432,6 +432,14 @@ private fun Preview(ui: UiState, system: GameSystem, accent: Color, side: Dp) {
 
 /** Opciones que cambian la pantalla de sistemas entera: tema, fondo, acento, reloj, batería, leyenda y letras, y la disposición, el tamaño, el logo, la cuenta y el fondo de las tarjetas. */
 private val SCREEN_ROWS = setOf(23, 65, 66, 61, 62, 7, 59, 48, 49, 57, 58, 24)
+
+/**
+ * Opciones de los ajustes generales con muestra al lado. Aceptar pasa a su valor siguiente aunque tengan muchos,
+ * en vez de desplegar la lista, que taparía la muestra.
+ */
+fun stepsInPlace(ui: UiState, row: Int): Boolean =
+    // El fondo no: al pasar por «Personalizado» abriría su editor.
+    ui.settingsGeneral && row != 65 && (row == 2 || row == 3 || row in SCREEN_ROWS || row in MODEL_ROWS until MODEL_ROWS + MODELS.size)
 
 /** En los ajustes generales, la muestra de lo que cambia la opción elegida: la tarjeta de un sistema o la imagen de un juego. Nada si no cambia ninguna imagen. */
 @Composable
