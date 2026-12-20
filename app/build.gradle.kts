@@ -60,11 +60,23 @@ android {
         debug {
             applicationIdSuffix = ".dev"
         }
+        // La de la tele (android_tv.apk): optimizada como release, pero con el paquete y la firma de la de
+        // depuración, para actualizarla sin perder datos, y con los núcleos propios dentro. Las de consola
+        // (release) no cambian.
+        create("tv") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
-    // Núcleos de licencia no comercial (snes9x, genesis_plus_gx, fbneo): solo en el APK de depuración propio, nunca en release ni en git.
-    if (file("cores-personal").isDirectory) sourceSets["debug"].jniLibs.srcDir("cores-personal")
+    // Núcleos de licencia no comercial (snes9x, genesis_plus_gx, fbneo): solo en los APK propios (depuración y tele), nunca en release ni en git.
+    if (file("cores-personal").isDirectory) for (type in listOf("debug", "tv")) sourceSets[type].jniLibs.srcDir("cores-personal")
     // Los núcleos ya vienen preparados: sin NDK no se pueden recortar, y así no lo intenta.
     packaging { jniLibs { keepDebugSymbols += "**/*_libretro_android.so" } }
+    applicationVariants.all {
+        if (buildType.name == "tv") outputs.all { (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName = "android_tv.apk" }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

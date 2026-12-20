@@ -59,9 +59,12 @@ function expire() {
   showLogin(t('expired'));
 }
 
-function problem(status) {
+function problem(status, text) {
+  // Un APK rechazado dice por qué (no válido, o hecho para otro procesador).
+  if (status === 422 && text) { try { const s = JSON.parse(text).state; if (s && s !== 'none') return t(s); } catch (e) { /* sin detalle */ } }
   if (status === 409) return t('exists');
   if (status === 507) return t('noSpace');
+  if (status === 413) return t('tooBig');
   if (status === 422) return t('invalid');
   return t('error');
 }
@@ -235,7 +238,7 @@ async function uploadAll(input, box, urlOf) {
     const res = await put(urlOf(file), file, (p) => { bar.value = p; });
     bar.remove();
     if (res.status === 401) { expire(); return; }
-    if (res.status >= 200 && res.status < 300) { state.textContent = t('done'); state.className = 'size ok'; } else { state.textContent = problem(res.status); state.className = 'size bad'; }
+    if (res.status >= 200 && res.status < 300) { state.textContent = t('done'); state.className = 'size ok'; } else { state.textContent = problem(res.status, res.text); state.className = 'size bad'; }
   }
   refreshAfterChange();
 }
@@ -251,7 +254,21 @@ function showApk(info) {
   $('apk-version').textContent = info.version || '';
   const status = $('apk-status');
   status.textContent = t(info.state);
-  status.className = 'status' + (info.state === 'installed' ? ' ok' : ['rejected', 'failed', 'invalid'].includes(info.state) ? ' bad' : '');
+  status.className = 'status' + (info.state === 'installed' ? ' ok' : ['rejected', 'failed', 'invalid', 'incompatible'].includes(info.state) ? ' bad' : '');
+}
+
+let lastApk = null;
+
+async function loadApps() {
+  const apps = await getJson('/api/apps').catch(() => null);
+  if (!apps) return;
+  $('apps').replaceChildren(...apps.map((a) => {
+    const li = el('li');
+    const name = el('span', 'name', a.name);
+    name.append(el('code', 'pkg', a.package));
+    li.append(name, el('span', 'size', [a.version, bytes(a.size)].filter(Boolean).join(' · ')));
+    return li;
+  }));
 }
 
 async function pollApk() {
@@ -260,7 +277,9 @@ async function pollApk() {
     if ($('tab-apk').hidden) { clearInterval(apkTimer); apkTimer = null; return; }
     const info = await getJson('/api/apk').catch(() => null);
     if (info) showApk(info);
+    if (info && info.state !== lastApk) { lastApk = info.state; if (info.state === 'installed') { loadApps(); loadSpace(); } }
   };
+  loadApps();
   await tick();
   apkTimer = setInterval(tick, 1500);
 }

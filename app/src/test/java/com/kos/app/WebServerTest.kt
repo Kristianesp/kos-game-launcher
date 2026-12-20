@@ -248,4 +248,24 @@ class WebServerTest {
         assertEquals(401, apiDenied(req("GET", host, cookie), gate, ip, port))
         assertEquals(401, apiDenied(req("PUT", host, cookie, csrf), gate, ip, port))
     }
+
+    @Test
+    fun apkForAnotherProcessorIsToldApart() {
+        val dir = java.nio.file.Files.createTempDirectory("kos-apk").toFile()
+        fun apk(vararg entries: String) = java.io.File(dir, "a${entries.size}.apk").also { file ->
+            java.util.zip.ZipOutputStream(file.outputStream()).use { zip -> for (e in entries) { zip.putNextEntry(java.util.zip.ZipEntry(e)); zip.closeEntry() } }
+        }
+        try {
+            val tv = listOf("armeabi-v7a", "armeabi")
+            assertEquals(setOf("arm64-v8a"), apkAbis(apk("classes.dex", "lib/arm64-v8a/libgame.so")))
+            assertEquals(false, abiFits(setOf("arm64-v8a"), tv))
+            assertEquals(true, abiFits(setOf("arm64-v8a", "armeabi-v7a"), tv))
+            // Sin bibliotecas nativas vale en cualquiera; una carpeta lib suelta más honda no cuenta.
+            assertEquals(emptySet<String>(), apkAbis(apk("classes.dex", "assets/lib/x/y/z.so", "res/a.xml")))
+            assertEquals(true, abiFits(emptySet(), tv))
+            assertEquals(emptySet<String>(), apkAbis(java.io.File(dir, "missing.apk")))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

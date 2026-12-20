@@ -79,14 +79,25 @@ object ScrapePaths {
 
     private val VIDEOS = setOf("mp4", "mkv", "avi", "webm")
 
+    /**
+     * Carpetas de un sistema, pedidas a Android solo la primera vez que hacen falta: en una pasada se
+     * comparten para todos sus juegos, en vez de llamar a getExternalFilesDir(s) por cada uno.
+     */
+    class Dirs(private val context: Context, private val systemId: String, roots: Lazy<List<File>> = lazy { storageRoots(context) }) {
+        val es by lazy { roots.value.map { File(it, "ES-DE/downloaded_media/$systemId") } }
+        val labels by lazy { CartLabels.labelsDir(context, systemId) }
+        val logos by lazy { CartLabels.logosDir(context, systemId) }
+        val covers by lazy { scrapedCoversDir(context, systemId) }
+    }
+
     /** Archivo que ya hay de ese recurso para el juego, en cualquier sitio donde K'Os lo leería. */
-    fun existing(context: Context, def: SystemDef, game: Game, kind: MediaKind): File? {
+    fun existing(context: Context, def: SystemDef, game: Game, kind: MediaKind, cached: Dirs = Dirs(context, def.id)): File? {
         val base = game.file.nameWithoutExtension
         val exts = if (kind == MediaKind.Video) VIDEOS else IMAGES
         val dirs = when (kind) {
-            MediaKind.Label -> listOf(CartLabels.labelsDir(context, def.id))
-            MediaKind.Cover -> esDirs(context, def.id).map { File(it, "covers") } + scrapedCoversDir(context, def.id) + File(game.file.parentFile, ".media")
-            else -> esDirs(context, def.id).map { File(it, kind.folder!!) }
+            MediaKind.Label -> listOf(cached.labels)
+            MediaKind.Cover -> cached.es.map { File(it, "covers") } + cached.covers + File(game.file.parentFile, ".media")
+            else -> cached.es.map { File(it, kind.folder!!) }
         }
         return dirs.firstNotNullOfOrNull { dir -> exts.firstNotNullOfOrNull { ext -> File(dir, "$base.$ext").takeIf { it.isFile } } }
     }
@@ -158,6 +169,9 @@ class ScrapeWorker(private val context: Context) {
             var found = 0
             var library = false
             withContext(Dispatchers.Main) { done = 0; total = todo.size }
+            // Raíces y carpetas, una vez por pasada (y por sistema) en lugar de una por juego.
+            val roots = lazy { storageRoots(context) }
+            val dirs = HashMap<String, ScrapePaths.Dirs>()
             try {
                 for ((i, pair) in todo.withIndex()) {
                     val (def, game) = pair
@@ -168,7 +182,10 @@ class ScrapeWorker(private val context: Context) {
                     if (Session.inGame || offline >= 3) break
                     val key = CartLabels.key(def.id, game)
                     val useSs = account != null && !ssStopped && screenScraperCovers(def)
-                    val wanted = wanted(def, game, key)
+                    // En la tele, si el sistema no puede dar nada, ni se mira el disco: es la misma condición que
+                    // `possible`, pero con los tipos elegidos en vez de los que faltan (que exigen mirarlo).
+                    if (Lite && def.id != "pico8" && !useSs && !(MediaKind.Logo in ScrapeSettings.kinds && hasTitleSlot(def) && NoIntroDat.covers(def.id) && libretroName(def.id) != null)) continue
+                    val wanted = wanted(def, game, key, dirs.getOrPut(def.id) { ScrapePaths.Dirs(context, def.id, roots) })
                     if (wanted.isEmpty()) continue
                     // Sin cuenta solo hay logos de libretro (con la lista No-Intro) y la etiqueta de PICO-8.
                     val possible = def.id == "pico8" || useSs || MediaKind.Logo in wanted && hasTitleSlot(def) && NoIntroDat.covers(def.id) && libretroName(def.id) != null
@@ -205,18 +222,18 @@ class ScrapeWorker(private val context: Context) {
         key !in (if (logo) CartLabels.logos else CartLabels.images) || CartLabels.lent(key, logo) in CartLabels.borrowed
 
     /** Recursos activados que le faltan al juego; las etiquetas y logos ya en disco se registran sin pedir nada. */
-    private suspend fun wanted(def: SystemDef, game: Game, key: String): Set<MediaKind> {
+    private suspend fun wanted(def: SystemDef, game: Game, key: String, dirs: ScrapePaths.Dirs): Set<MediaKind> {
         val base = game.file.nameWithoutExtension
-        if (needs(key, logo = false)) onDisk(CartLabels.labelsDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it; CartLabels.borrowed -= key } }
-        if (needs(key, logo = true)) onDisk(CartLabels.logosDir(context, def.id), base)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) } }
+        if (needs(key, logo = false)) onDisk(dirs.labels, base)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it; CartLabels.borrowed -= key } }
+        if (needs(key, logo = true)) onDisk(dirs.logos, base)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) } }
         return ScrapeSettings.kinds.filter { kind ->
             // De las recreativas, la «etiqueta» y el «soporte» son fotos del mueble: no se bajan.
             if (def.id in MEDIA_IS_CABINET && (kind == MediaKind.Label || kind == MediaKind.Physical)) return@filter false
             when (kind) {
                 MediaKind.Label -> needs(key, logo = false)
                 // El logo solo hace falta en los cartuchos con franja de título.
-                MediaKind.Logo -> hasTitleSlot(def) && needs(key, logo = true) && ScrapePaths.existing(context, def, game, kind) == null
-                else -> ScrapePaths.existing(context, def, game, kind) == null
+                MediaKind.Logo -> hasTitleSlot(def) && needs(key, logo = true) && ScrapePaths.existing(context, def, game, kind, dirs) == null
+                else -> ScrapePaths.existing(context, def, game, kind, dirs) == null
             }
         }.toSet()
     }

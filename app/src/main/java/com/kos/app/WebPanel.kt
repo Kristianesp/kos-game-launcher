@@ -27,13 +27,14 @@ import java.util.Collections
 
 /** Lo que pasa con el APK subido desde la web. La web solo ve esto; se decide en la tele. */
 enum class ApkState(val key: String) {
-    None("none"), Waiting("waiting"), Installing("installing"), Installed("installed"), Rejected("rejected"), Failed("failed"), Invalid("invalid"),
+    None("none"), Waiting("waiting"), Installing("installing"), Installed("installed"), Rejected("rejected"), Failed("failed"), Invalid("invalid"), Incompatible("incompatible"),
 }
 
 /** APK subido, ya comprobado: lo que se enseña en la tele antes de instalarlo. */
 class ApkOffer(val file: File, val label: String, val pkg: String, val version: String)
 
-private const val MAX_APK = 512L * 1024 * 1024
+// Los ports con sus datos dentro pasan de 1 GB.
+private const val MAX_APK = 4L * 1024 * 1024 * 1024
 private const val MAX_LOGIN = 64L
 
 /** Margen de espacio libre que se deja al subir: no se llena la memoria hasta el último byte. */
@@ -178,6 +179,7 @@ class WebPanel(context: Context) {
                 "DELETE" to "/api/bios" -> delete(biosDir(), req.query["name"])
                 "GET" to "/api/apk" -> json(apkJson())
                 "PUT" to "/api/apk" -> uploadApk(req)
+                "GET" to "/api/apps" -> json(apps())
                 else -> status(if (req.path in ROUTES) 405 else 404)
             }
         } catch (e: HttpError) {
@@ -330,7 +332,8 @@ class WebPanel(context: Context) {
         }
         val part = File(app.cacheDir, APK_PART)
         try {
-            if (app.cacheDir.usableSpace < req.length + SPARE) return status(507)
+            // El instalador hace su propia copia: hace falta sitio para las dos.
+            if (app.cacheDir.usableSpace < req.length * 2 + SPARE) return status(507)
             if (!copy(req.body, part, req.length)) return status(400)
             val apk = File(app.cacheDir, "web-${System.nanoTime()}.apk")
             if (!part.renameTo(apk)) return status(500)
@@ -339,6 +342,12 @@ class WebPanel(context: Context) {
             if (info == null || ai == null) {
                 apk.delete()
                 apkState = ApkState.Invalid
+                return HttpResponse(422, body = apkJson().toString().toByteArray())
+            }
+            // Hecha para otro procesador (solo 64 bits en una tele de 32): se dice ya, sin llegar al instalador.
+            if (!abiFits(apkAbis(apk), Build.SUPPORTED_ABIS.toList())) {
+                apk.delete()
+                apkState = ApkState.Incompatible
                 return HttpResponse(422, body = apkJson().toString().toByteArray())
             }
             ai.sourceDir = apk.path
@@ -406,8 +415,21 @@ class WebPanel(context: Context) {
         apkState = when (status) {
             PackageInstaller.STATUS_SUCCESS -> ApkState.Installed
             PackageInstaller.STATUS_FAILURE_ABORTED -> ApkState.Rejected
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> ApkState.Incompatible
             else -> ApkState.Failed
         }
+    }
+
+    /** Apps que se abren a mano (las del lanzador de la consola o de la tele), por nombre. Solo se enseñan. */
+    private fun apps(): JSONArray {
+        val pm = app.packageManager
+        val rows = backgroundApps(app).mapNotNull { pkg ->
+            val info = runCatching { pm.getPackageInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
+            val ai = info.applicationInfo ?: return@mapNotNull null
+            val size = (listOf(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { runCatching { File(it).length() }.getOrDefault(0L) }
+            JSONObject().put("name", ai.loadLabel(pm).toString().take(80)).put("package", pkg).put("version", info.versionName?.take(40) ?: "").put("size", size)
+        }
+        return JSONArray(rows.sortedBy { it.getString("name").lowercase() })
     }
 
     // --- Respuestas ---
@@ -426,9 +448,19 @@ class WebPanel(context: Context) {
         /** El panel abierto ahora, para la respuesta del instalador. */
         @Volatile var current: WebPanel? = null
         private const val APK_PART = "web.apk.part"
-        private val ROUTES = setOf("/api/session", "/api/logout", "/api/storage", "/api/systems", "/api/games", "/api/bios", "/api/apk")
+        private val ROUTES = setOf("/api/session", "/api/logout", "/api/storage", "/api/systems", "/api/games", "/api/bios", "/api/apk", "/api/apps")
     }
 }
+
+/** Procesadores para los que un APK trae bibliotecas nativas (sus carpetas lib/<abi>/); vacío si no trae ninguna. */
+fun apkAbis(apk: File): Set<String> = runCatching {
+    java.util.zip.ZipFile(apk).use { zip ->
+        zip.entries().asSequence().map { it.name.split('/') }.filter { it.size == 3 && it[0] == "lib" }.map { it[1] }.toSet()
+    }
+}.getOrDefault(emptySet())
+
+/** Un APK sin bibliotecas nativas vale en cualquier aparato; con ellas, alguna ha de ser de las del aparato. */
+fun abiFits(apk: Set<String>, device: List<String>): Boolean = apk.isEmpty() || apk.any { it in device }
 
 /**
  * Dirección IPv4 de la red local activa (wifi o cable); null si no hay. El servidor escucha solo en ella.
@@ -463,7 +495,7 @@ private val WEB_STRINGS = linkedMapOf(
     "space" to S.WEB_SPACE, "internal" to S.WEB_INTERNAL, "freeOf" to S.WEB_FREE_OF, "systems" to S.WEB_SYSTEMS, "games" to S.WEB_GAMES,
     "noGames" to S.WEB_NO_GAMES, "upload" to S.WEB_UPLOAD, "delete" to S.WEB_DELETE, "deleteSure" to S.WEB_DELETE_SURE, "back" to S.WEB_BACK,
     "bios" to S.WEB_BIOS, "app" to S.WEB_APP, "appHelp" to S.WEB_APP_HELP, "waiting" to S.WEB_APK_WAITING, "installing" to S.WEB_APK_INSTALLING,
-    "installed" to S.WEB_APK_INSTALLED, "rejected" to S.WEB_APK_REJECTED, "failed" to S.WEB_APK_FAILED, "invalid" to S.WEB_APK_INVALID,
-    "exists" to S.WEB_EXISTS, "noSpace" to S.WEB_NO_SPACE, "error" to S.WEB_ERROR, "logout" to S.WEB_LOGOUT, "expired" to S.WEB_EXPIRED,
+    "installed" to S.WEB_APK_INSTALLED, "rejected" to S.WEB_APK_REJECTED, "failed" to S.WEB_APK_FAILED, "invalid" to S.WEB_APK_INVALID, "incompatible" to S.WEB_APK_INCOMPATIBLE, "appsInstalled" to S.WEB_APPS_INSTALLED,
+    "exists" to S.WEB_EXISTS, "noSpace" to S.WEB_NO_SPACE, "tooBig" to S.WEB_TOO_BIG, "error" to S.WEB_ERROR, "logout" to S.WEB_LOGOUT, "expired" to S.WEB_EXPIRED,
     "plain" to S.WEB_PLAIN, "done" to S.WEB_DONE,
 )

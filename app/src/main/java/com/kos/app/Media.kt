@@ -2016,6 +2016,12 @@ private class Baked(val wall: ImageBitmap, val lifts: List<ImageBitmap>, val bac
 
 private val BAKED = LinkedHashMap<Pair<Cartridge, Int>, Baked>()
 
+/** Suelta los cartuchos ya pintados (caras y piezas con grosor); los que siguen en pantalla se conservan solos. En el hilo de la interfaz. */
+internal fun trimCarts() {
+    FACES.clear()
+    synchronized(BAKED) { BAKED.clear() }
+}
+
 /** Las piezas de ese cartucho, si ya están pintadas. */
 private fun bakedAlready(cart: Cartridge, px: Int): Baked? = synchronized(BAKED) { BAKED[cart to px] }
 

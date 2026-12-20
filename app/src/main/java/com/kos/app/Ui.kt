@@ -42,6 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.clip
@@ -169,6 +174,12 @@ internal var skin by mutableStateOf(Theme.Dark)
 
 /** Efectos visuales V2 (glow, flotación suave e iluminación de estudio); al apagarlo no corre ninguna animación extra. */
 internal var VisualEffects by mutableStateOf(true)
+
+/**
+ * Una tele: va justa de gráfica y de memoria, y los efectos se quedan en lo que no cuesta un fotograma entero.
+ * No es un ajuste: se decide al arrancar. En las consolas es siempre falso y nada cambia.
+ */
+internal var Lite by mutableStateOf(false)
 
 /** Fondo, texto, texto apagado, paneles y carriles vacíos, según el tema. */
 internal val Ink: Color get() = skin.ink
@@ -308,39 +319,65 @@ internal fun backdrop(def: SystemDef?): Modifier {
     val top by animateColorAsState(primary, tween(280), label = "top")
     val touch by animateColorAsState(secondary.copy(alpha = 0.45f), tween(280), label = "touch")
     val vfx = VisualEffects
+    // En un aparato justo cada degradado a pantalla completa cuesta media docena de milisegundos de gráfica, y
+    // son cuatro por fotograma mientras cambia el color. Se pintan en pequeño y se estiran: son tan suaves
+    // que no se nota, y pasan a ser una sola imagen.
+    val small = remember { SmallBackdrop() }
+    val lite = Lite
     return Modifier
         .background(Ink)
         .drawBehind {
-            // El tema dice cuánto tiñe el color del sistema: nada en OLED, que es negro puro. El color
-            // animado se lee aquí, al dibujar, para que su transición no recomponga la pantalla entera.
-            // Pop va de un color vivo al otro, sin pasar por el fondo del tema.
-            if (skin.vivid) drawRect(Brush.verticalGradient(listOf(top, touch.copy(alpha = 1f))))
-            else drawRect(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
-            if (skin.tint > 0f) {
-                if (touch.alpha > 0f && !skin.vivid) {
-                    val corner = Offset(size.width, size.height)
-                    drawRect(Brush.radialGradient(listOf(touch.copy(alpha = touch.alpha * skin.tint * 1.35f), Color.Transparent), center = corner, radius = size.minDimension * 0.85f))
-                }
-                if (vfx) {
-                    // Foco ambiental central de estudio detrás del elemento activo, en una sola pasada de gradiente radial.
-                    val stageCenter = Offset(size.width * 0.5f, size.height * 0.45f)
-                    val spot = size.minDimension * 0.65f
-                    drawCircle(
-                        Brush.radialGradient(listOf(top.copy(alpha = 0.24f * skin.tint), Color.Transparent), center = stageCenter, radius = spot),
-                        radius = spot,
-                        center = stageCenter,
-                    )
-                    // Viñeta perimetral suave: oscurece los bordes y centra la mirada.
-                    drawRect(
-                        Brush.radialGradient(
-                            listOf(Color.Transparent, Color.Black.copy(alpha = if (skin.light) 0.10f else 0.32f)),
-                            center = center,
-                            radius = size.maxDimension * 0.75f,
-                        ),
-                    )
+            if (!lite) { paintBackdrop(top, touch, vfx); return@drawBehind }
+            val key = listOf(top, touch, vfx, skin)
+            if (small.key != key) {
+                small.key = key
+                CanvasDrawScope().draw(this, layoutDirection, small.canvas, Size(small.image.width.toFloat(), small.image.height.toFloat())) {
+                    drawRect(Ink)
+                    paintBackdrop(top, touch, vfx)
                 }
             }
+            drawImage(small.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low)
         }
+}
+
+/** El fondo en pequeño ([backdrop] en un aparato justo): la imagen, su lienzo y con qué colores se pintó. */
+private class SmallBackdrop {
+    val image = ImageBitmap(192, 108)
+    val canvas = androidx.compose.ui.graphics.Canvas(image)
+    var key: Any? = null
+}
+
+/** Pinta el fondo de [backdrop] en el tamaño del lienzo: todo va en proporción a él. */
+private fun DrawScope.paintBackdrop(top: Color, touch: Color, vfx: Boolean) {
+    // El tema dice cuánto tiñe el color del sistema: nada en OLED, que es negro puro. El color
+    // animado se lee aquí, al dibujar, para que su transición no recomponga la pantalla entera.
+    // Pop va de un color vivo al otro, sin pasar por el fondo del tema.
+    if (skin.vivid) drawRect(Brush.verticalGradient(listOf(top, touch.copy(alpha = 1f))))
+    else drawRect(Brush.verticalGradient(listOf(lerp(Ink, top, skin.tint), Ink)))
+    if (skin.tint > 0f) {
+        if (touch.alpha > 0f && !skin.vivid) {
+            val corner = Offset(size.width, size.height)
+            drawRect(Brush.radialGradient(listOf(touch.copy(alpha = touch.alpha * skin.tint * 1.35f), Color.Transparent), center = corner, radius = size.minDimension * 0.85f))
+        }
+        if (vfx) {
+            // Foco ambiental central de estudio detrás del elemento activo, en una sola pasada de gradiente radial.
+            val stageCenter = Offset(size.width * 0.5f, size.height * 0.45f)
+            val spot = size.minDimension * 0.65f
+            drawCircle(
+                Brush.radialGradient(listOf(top.copy(alpha = 0.24f * skin.tint), Color.Transparent), center = stageCenter, radius = spot),
+                radius = spot,
+                center = stageCenter,
+            )
+            // Viñeta perimetral suave: oscurece los bordes y centra la mirada.
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = if (skin.light) 0.10f else 0.32f)),
+                    center = center,
+                    radius = size.maxDimension * 0.75f,
+                ),
+            )
+        }
+    }
 }
 
 /** El fondo personalizado: sus esquinas tal cual en Pop y suavizadas por el tema en los demás, sin focos ni viñeta que cambien lo elegido. */
@@ -390,7 +427,10 @@ private fun BoxScope.Toast(message: String) {
 @Composable
 private fun rememberBreath(): Animatable<Float, AnimationVector1D> {
     val phase = remember { Animatable(0.5f) }
-    LaunchedEffect(Unit) {
+    // En un aparato justo no late: eran ~8 s a 60 fotogramas tras cada pulsación, repintando el aura y la tarjeta.
+    val still = Lite
+    LaunchedEffect(still) {
+        if (still) return@LaunchedEffect
         snapshotFlow { Dual.wake }.collectLatest {
             phase.animateTo(1f, tween(2200, easing = FastOutSlowInEasing))
             phase.animateTo(0f, tween(2200, easing = FastOutSlowInEasing))
@@ -466,7 +506,7 @@ internal fun vfxFocus(active: Boolean, color: Color, floatDp: Float = 6f, glowSc
  */
 @Composable
 internal fun vfxStage(color: Color, radius: Dp, active: Boolean = true, key: Any? = null): Modifier {
-    if (!active || !VisualEffects) return Modifier
+    if (!active || !VisualEffects || Lite) return Modifier
     val phase = rememberBreath()
     val flare = rememberFlare(key)
     return Modifier.drawBehind { drawAura(color, radius.toPx(), phase.value, flare.value) }
@@ -778,6 +818,8 @@ internal fun Carousel(
     selfTurn: Boolean = false,
     zoom: Float = 1f,
     shrink: Float = 0.3f,
+    /** Cuánto puede asomar por arriba y por abajo lo que sobresale del elemento (la sombra de la tarjeta elegida) sin cortarse en seco. */
+    bleed: Dp = 0.dp,
     item: @Composable (index: Int) -> Unit,
 ) {
     val position by animateFloatAsState(
@@ -791,7 +833,10 @@ internal fun Carousel(
     val center by remember { derivedStateOf { position.roundToInt() } }
     // Profundidad: con efectos, los no elegidos se atenúan; se lee aquí una vez y la capa solo usa el valor.
     val dim = VisualEffects
-    Box(modifier.clipToBounds(), contentAlignment = Alignment.Center) {
+    val clip = if (bleed == 0.dp) Modifier.clipToBounds() else Modifier.drawWithContent {
+        clipRect(top = -bleed.toPx(), bottom = size.height + bleed.toPx()) { this@drawWithContent.drawContent() }
+    }
+    Box(modifier.then(clip), contentAlignment = Alignment.Center) {
         for (index in (center - 3).coerceAtLeast(0)..(center + 3).coerceAtMost(count - 1)) {
             key(index) {
                 Box(
@@ -906,6 +951,7 @@ private fun SystemsScreen(ui: UiState) {
             selected = ui.systemIndex,
             vertical = false,
             spacing = 250.dp * k,
+            bleed = if (Lite) 48.dp else 0.dp,
             // El aura va detrás del centro del carrusel, antes de su recorte: nunca se corta.
             modifier = Modifier.fillMaxWidth().weight(1f).then(vfxStage(colorOf(system.def), 200.dp * k, key = ui.systemIndex)),
         ) { index ->
@@ -923,7 +969,9 @@ private fun SystemsScreen(ui: UiState) {
                         val p = measurable.measure(c.offset(2 * x, 2 * y))
                         layout((p.width - 2 * x).coerceAtLeast(0), (p.height - 2 * y).coerceAtLeast(0)) { p.place(-x, -y) }
                     }
-                    .graphicsLayer { scaleX = k; scaleY = k; if (VisualEffects) compositingStrategy = CompositingStrategy.Offscreen }
+                    // En un aparato justo solo la elegida lleva sombra ([SystemCard]) y solo ella necesita la capa:
+                    // siete capas a pantalla casi completa eran lo que más pesaba al mover el carrusel en la tele.
+                    .graphicsLayer { scaleX = k; scaleY = k; if (VisualEffects && (!Lite || index == ui.systemIndex)) compositingStrategy = CompositingStrategy.Offscreen }
                     .padding(horizontal = CARD_BLEED_X, vertical = CARD_BLEED_Y),
             ) {
                 SystemCard(ui.systems[index], ui.cards, ui.arts[artKey(ui.cards, ui.systems[index].def)], ui.cardBack, index == ui.systemIndex, if (inCard) countOf(ui, ui.systems[index]) else null)
@@ -1093,7 +1141,7 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
             Modifier
                 .size(width = 270.dp, height = 320.dp)
                 .then(focus)
-                .shadow(24.dp, shape)
+                .shadow(if (chosen || !Lite) 24.dp else 0.dp, shape)
                 .then(shine)
                 .clip(shape)
                 .background(cardBrush)
@@ -1125,7 +1173,7 @@ private fun SystemCard(system: GameSystem, style: CardStyle, art: java.io.File?,
         Modifier
             .size(width = 270.dp, height = 320.dp)
             .then(focus)
-            .shadow(24.dp, shape)
+            .shadow(if (chosen || !Lite) 24.dp else 0.dp, shape)
             .then(shine)
             .clip(shape)
             .background(Brush.linearGradient(listOf(lerp(color, Color.White, 0.18f), lerp(color, Color.Black, 0.48f))))
@@ -1302,6 +1350,12 @@ internal fun SystemArt(art: java.io.File, def: SystemDef, style: CardStyle, modi
 }
 
 private var loader: ImageLoader? = null
+
+/** Suelta las imágenes guardadas en memoria; al volver a hacer falta se leen otra vez del disco. */
+internal fun trimImages() {
+    loader?.memoryCache?.clear()
+    trimCarts()
+}
 
 /**
  * Único cargador de imágenes de la app. Entiende SVG, guarda las imágenes opacas con 16 bits

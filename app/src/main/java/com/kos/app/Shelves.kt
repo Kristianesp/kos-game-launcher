@@ -88,6 +88,15 @@ fun shelfGames(keys: Collection<String>, systems: List<GameSystem>): List<Game> 
     return found.sortedBy { it.title.lowercase() }
 }
 
+/** Apps que el usuario abre a mano, en consola o en tele, sin K'Os: las que se pueden cerrar si quedan detrás. */
+fun backgroundApps(context: Context): Set<String> {
+    val pm = context.packageManager
+    return listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER)
+        .flatMap { runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0) }.getOrDefault(emptyList()) }
+        .map { it.activityInfo.packageName }
+        .filterTo(mutableSetOf()) { it != context.packageName }
+}
+
 /** App que se puede abrir desde el lanzador. */
 data class AppInfo(val pkg: String, val label: String)
 

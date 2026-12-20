@@ -399,6 +399,7 @@ class MainActivity : ComponentActivity() {
         ui.keepGame = prefs.getBoolean("keep_game", true)
         Reflections = prefs.getBoolean("reflections", true)
         VisualEffects = prefs.getBoolean("vfx", true)
+        Lite = isTelevision(this)
         CartSounds.enabled = prefs.getBoolean("cart_sounds", true)
         ScrapeSettings.load(prefs)
         ui.cardBack = prefs.getBoolean("card_back", true)
@@ -452,6 +453,27 @@ class MainActivity : ComponentActivity() {
         // que las dos se deshagan a la vez; al volver, ella adelanta la hora.
         if (asleep) ui.wake = android.os.SystemClock.uptimeMillis() + if (Dual.placed && Dual.second == null) WAKE_WAIT_MS else WAKE_MS
         asleep = false
+        closeOthers()
+    }
+
+    /**
+     * En la tele la memoria va justa: al abrir K'Os se cierran las apps que quedan detrás. El sistema
+     * solo cierra las que no hacen nada a la vista (la música que suena sigue), y vuelven a abrirse solas.
+     * Hasta Android 13: desde Android 14 el sistema ignora la petición para apps ajenas (como en [closeGame])
+     * y es él quien las cierra cuando hace falta su memoria.
+     */
+    private fun closeOthers() {
+        if (android.os.Build.VERSION.SDK_INT >= 34 || !isTelevision(this) || Session.inGame || Session.suspended) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val manager = getSystemService(android.app.ActivityManager::class.java)
+            for (pkg in backgroundApps(this@MainActivity)) runCatching { manager.killBackgroundProcesses(pkg) }
+        }
+    }
+
+    /** En la tele ([Lite]), con K'Os tapado (un juego delante) o el sistema sin memoria, las imágenes se sueltan. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && Lite) trimImages()
     }
 
     override fun onStop() {

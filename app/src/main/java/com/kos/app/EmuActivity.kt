@@ -31,6 +31,7 @@ import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.LibretroDroid
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -202,13 +203,15 @@ class EmuActivity : ComponentActivity() {
         })
 
         lifecycleScope.launch {
-            view.getGLRetroEvents().collect { event ->
+            // Contar cada fotograma despierta el hilo principal decenas de veces por segundo: solo para el
+            // diagnóstico de depuración. Si no, basta con el primero.
+            if (BuildConfig.DEBUG) view.getGLRetroEvents().collect { event ->
                 if (event !is GLRetroView.GLRetroEvents.FrameRendered) return@collect
                 frames++
-                if (!ready) {
-                    ready = true
-                    firstFrameMs = SystemClock.elapsedRealtime() - createdAt
-                }
+                firstFrame()
+            } else {
+                view.getGLRetroEvents().first { it is GLRetroView.GLRetroEvents.FrameRendered }
+                firstFrame()
             }
         }
         lifecycleScope.launch {
@@ -217,8 +220,26 @@ class EmuActivity : ComponentActivity() {
                 fail()
             }
         }
-        handler.postDelayed(report, REPORT_MS)
+    }
+
+    private fun firstFrame() {
+        if (ready) return
+        ready = true
+        firstFrameMs = SystemClock.elapsedRealtime() - createdAt
+    }
+
+    // Autoguardado y diagnóstico, solo con el juego a la vista: al pararse, onPause ya ha guardado la SRAM.
+    override fun onStart() {
+        super.onStart()
+        if (view == null) return
+        if (BuildConfig.DEBUG) handler.postDelayed(report, REPORT_MS)
         handler.postDelayed(autosave, AUTOSAVE_MS)
+    }
+
+    override fun onStop() {
+        handler.removeCallbacks(report)
+        handler.removeCallbacks(autosave)
+        super.onStop()
     }
 
     /** El menú, con el aspecto del de RetroArch y el tema del lanzador (este proceso no lo tiene cargado). */
