@@ -20,51 +20,21 @@ lanzador de inicio: se instala y se abre como cualquier otra aplicación.
 
 ## Capturas
 
-| Carrusel 3D | Fila |
-| --- | --- |
-| ![Carrusel 3D con reflejo](docs/juegos-3d-5.png) | ![Vista en fila](docs/juegos-fila-5.png) |
+| Carrusel 3D | Fila | Columna | Cubo |
+| --- | --- | --- | --- |
+| ![Carrusel 3D con reflejo](docs/juegos-3d-5.png) | ![Vista en fila](docs/juegos-fila-5.png) | ![Vista en columna](docs/juegos-columna-5.png) | ![Vista en cubo](docs/juegos-cubo-5.png) |
 
-| Columna | Cubo |
-| --- | --- |
-| ![Vista en columna](docs/juegos-columna-5.png) | ![Vista en cubo](docs/juegos-cubo-5.png) |
+| Game Boy | Super Nintendo | Mega Drive | PlayStation |
+| --- | --- | --- | --- |
+| ![Cartuchos de Game Boy con sus etiquetas reales y la marca Nintendo GAME BOY en relieve](docs/soporte-cartucho-4.png) | ![Cartucho de Super Nintendo con su etiqueta real](docs/soporte-snes-2.png) | ![Cartuchos de Mega Drive](docs/soporte-megadrive-4.png) | ![Discos de PlayStation](docs/soporte-disco.png) |
 
-| Game Boy | Game Boy Advance |
-| --- | --- |
-| ![Cartuchos de Game Boy con sus etiquetas reales y la marca Nintendo GAME BOY en relieve](docs/soporte-cartucho-4.png) | ![Cartuchos de Game Boy Advance](docs/soporte-gba-2.png) |
-
-| Super Nintendo | Colores de carcasa |
-| --- | --- |
-| ![Cartucho de Super Nintendo con su etiqueta real](docs/soporte-snes-2.png) | ![Pokémon Rojo, Cristal y Plata, cada uno en el cartucho de su color](docs/cartucho-color-2.png) |
-
-![Cajas de Super Nintendo con grosor en el carrusel 3D](docs/cajas-3d-2.png)
-
-| Menú de sistemas en cuadrícula | Master System con su etiqueta real |
-| --- | --- |
-| ![Sistemas en una cuadrícula de baldosas, con los colores del tema Pop](docs/sistemas-cuadricula.png) | ![Cartucho de Master System: la etiqueta real en la franja de arriba y el plástico liso debajo](docs/soporte-mastersystem.png) |
-
-| Discos | Mega Drive |
-| --- | --- |
-| ![Discos de PlayStation](docs/soporte-disco.png) | ![Cartuchos de Mega Drive](docs/soporte-megadrive-4.png) |
-
-![Bartops de recreativa](docs/soporte-arcade-2.png)
-
-| Neo Geo | CPS-1 |
-| --- | --- |
-| ![Cartuchos de Neo Geo, iguales con foto real o dibujados](docs/soporte-neogeo.png) | ![Cajas de placa de CPS-1 con la carátula del juego](docs/soporte-cps1.png) |
-
-![Al abrir un juego, el cartucho da una vuelta enseñando el dorso y cae en la ranura](docs/abrir-juego.png)
+| Neo Geo | CPS-1 | Recreativas | Colores de carcasa |
+| --- | --- | --- | --- |
+| ![Cartuchos de Neo Geo, iguales con foto real o dibujados](docs/soporte-neogeo.png) | ![Cajas de placa de CPS-1 con la carátula del juego](docs/soporte-cps1.png) | ![Bartops de recreativa](docs/soporte-arcade-2.png) | ![Pokémon Rojo, Cristal y Plata, cada uno en el cartucho de su color](docs/cartucho-color-2.png) |
 
 | Opciones del sistema (Y) | Ajustes generales (START) |
 | --- | --- |
 | ![Opciones del sistema](docs/ajustes-sistema-6.png) | ![Ajustes generales](docs/ajustes-11.png) |
-
-| Reproductor de música | Ecualizador |
-| --- | --- |
-| ![Reproductor de música](docs/musica-2.png) | ![Ecualizador](docs/ecualizador.png) |
-
-![Temas oscuro, claro y OLED](docs/temas-2.png)
-
-![Cuadro del cartucho: color, acabado y etiqueta de un juego, con el cambio a la vista](docs/cuadro-cartucho.png)
 
 ### Dos consolas, dos configuraciones
 
@@ -72,23 +42,15 @@ K'Os se prueba en cada versión en una **AYN Thor** (dos pantallas: la lista arr
 
 **AYN Thor**
 
-| Game Boy Color | Super Nintendo | PlayStation 2 |
-| --- | --- | --- |
-| ![Cajas de Game Boy Color arriba y el cartucho de Wario Land 3 abajo](docs/thor-gbc.png) | ![Cajas de Super Nintendo arriba y su cartucho abajo](docs/thor-snes.png) | ![Cajas de PlayStation 2 arriba y el disco abajo](docs/thor-ps2.png) |
+| Sistemas y la caja de la consola | Game Boy Color | Mega Drive con vídeo | PlayStation 2 |
+| --- | --- | --- | --- |
+| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas-3.png) | ![Cajas de Game Boy Color arriba y el cartucho de Wario Land 3 abajo](docs/thor-gbc.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos-3.png) | ![Cajas de PlayStation 2 arriba y el disco abajo](docs/thor-ps2.png) |
 
 **Retroid Pocket Classic**
 
 | Game Boy Color | Super Nintendo |
 | --- | --- |
-| ![Cajas de Game Boy Color en la Retroid Pocket Classic](docs/retroid-gbc.png) | ![Cajas de Super Nintendo en la Retroid Pocket Classic](docs/retroid-snes.png) |
-
-### Consolas de dos pantallas
-
-| Sistemas y su consola | Juegos y su cartucho con vídeo | Vídeo de DS repartido |
-| --- | --- | --- |
-| ![Lista de sistemas arriba y la consola abajo](docs/dual-sistemas-3.png) | ![Lista de juegos arriba y el cartucho con su vídeo abajo](docs/dual-juegos-3.png) | ![Vídeo de Nintendo DS repartido entre las dos pantallas](docs/dual-ds.png) |
-
-![Ajustes de los juegos: vista, imagen, tamaño, orden y vídeos](docs/ajustes-juegos.png)
+| ![Cajas de Game Boy Color en la Retroid Pocket Classic](docs/retroid-gbc.png) | ![Cajas de Super Nintendo en el carrusel 3D de la Retroid Pocket Classic](docs/retroid-snes.png) |
 
 Las capturas muestran la aplicación con una colección personal; las carátulas e imágenes de consolas pertenecen a sus propietarios.
 
@@ -103,7 +65,6 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Altura del logo del sistema** (arriba, por defecto o abajo): arriba deja sitio a tarjetas grandes en pantallas bajas; abajo lo pega a ellas.
 - **Tamaño de los juegos** (cartuchos, discos y carátulas) en todas las vistas, y por separado el de la lista y el del escaparate en consolas de dos pantallas.
 - **Cuatro temas**: oscuro, claro, OLED (negro puro, que en pantallas OLED no gasta en el fondo) y **Pop**, con un fondo de dos colores vivos para cada consola; y marcos del juego con color o en negro.
-  ![Tema Pop: fondo de dos colores por consola, con mandos o con baldosas de color](docs/tema-pop.png)
 - **Letras de los botones a tu mando** (**Ajustes › Aspecto › Letras de los botones**): Xbox (A abajo) o Nintendo (B abajo), para que la leyenda diga la letra que lleva tu consola. Solo cambian las letras; cada botón hace lo mismo.
 - **Seis estilos de tarjeta** de sistema (texto, logo, mando, consola, **baldosa de color** o **realista**), con o sin recuadro de fondo.
 
@@ -124,19 +85,6 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Para consolas modestas**: el brillo y las animaciones, el reflejo del suelo, los vídeos y la leyenda de botones se apagan uno a uno; en reposo K'Os no gasta nada.
 - **Una o dos pantallas**: con dos, una lleva la lista y la otra el escaparate, se intercambian con **R3** y cada sistema abre sus juegos en la que elijas.
 - **Seis idiomas** y manejo completo con mando: no hace falta tocar la pantalla para nada.
-
-| Sistemas en pequeño, intermedio y grande |
-| --- |
-| ![El carrusel de sistemas en sus tres tamaños](docs/tamanos-sistemas.png) |
-
-| Logo del sistema arriba y abajo |
-| --- |
-| ![El logo del sistema más arriba y más abajo sobre las tarjetas](docs/altura-logo.png) |
-| ![El número de juegos arriba y bajo las tarjetas](docs/numero-juegos.png) |
-
-| AYN Pocket Micro (960 × 640) |
-| --- |
-| ![Sistemas y juegos en la AYN Pocket Micro, con tarjetas de consola](docs/pocket-micro.png) |
 
 ## Qué hace
 
@@ -159,15 +107,10 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Arranque rápido.** Con el menú en el juego activado, el emulador empieza a cargar en cuanto pulsas **A**, debajo de la animación: cuando el cartucho encaja, el juego ya está en pantalla (en torno a 1,3 segundos con RetroArch en una Retroid Pocket Classic). Si quedaba otro juego abierto en RetroArch o en WatermelonDS, K'Os lo cierra antes, sin que se vea; en RetroArch queda guardado donde estaba, en WatermelonDS se pierde lo que no hayas guardado.
 - **Cartuchos con volumen.** Dibujados con las proporciones y el grosor de los originales, con su canto y su dorso. Los de NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi y Atomiswave están redibujados a partir de fotos de los reales, muchos con su dorso; el de Super Nintendo tiene los cantos del frente redondeados y el dorso plano. Los de Game Boy y Game Boy Color llevan en relieve «Nintendo GAME BOY™» en el plástico, y el de Game Boy Advance «GAME BOY ADVANCE», como los originales. El elegido se mece unos segundos y se queda quieto, para no gastar batería. En una pantalla táctil se le puede dar la vuelta arrastrando con el dedo (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
 
-  ![Cartuchos redibujados a partir de fotos: Nintendo 64, DS, Mega Drive, 32X, Master System y el dorso de la Mega Drive](docs/cartuchos-fotos.png)
-
-  ![Más cartuchos redibujados a partir de fotos: Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-2, CPS-1, CPS-3, Naomi, Atomiswave y la bartop de Arcade con su marquesina](docs/cartuchos-fotos-2.png)
-
 - **Filtros y encuadre por sistema.** CRT y LCD ligeros, píxel perfecto, marco o imagen estirada. Las líneas del CRT se adaptan a la resolución de cada pantalla, para que salgan parejas también en las pequeñas.
 - **Marcos para OLED.** Los marcos pueden ser de color o negro puro, para no marcar la pantalla (**Ajustes › Emulación › Marcos**).
 - **Tarjetas de sistema** con texto, logo, mando o consola, o como **baldosa de color**, a elegir. Los mandos son los reales de cada sistema, todos del mismo estilo; las portátiles muestran la consola y las recreativas y PICO-8, que no tienen mando ni consola propios, llevan un dibujo de la app (mando de palanca, mueble o portátil) en el color de cada una. En mandos y consolas se puede quitar el recuadro de fondo (**Ajustes › Sistemas › Fondo de las tarjetas**) y dejar solo el dibujo. La baldosa de color es un cuadrado redondeado del color del sistema, como los iconos de los ajustes, con su logo en blanco encima, en el carrusel y en la cuadrícula; los sistemas sin logo, o cuyo logo quedaría en una mancha de un solo color, llevan su nombre corto. El estilo **Realista** cambia el dibujo plano por una imagen con volumen del mando real de cada sistema (la consola en las portátiles, un mando de palanca del color de cada placa en las recreativas), todas con la misma luz y el mismo acabado; Favoritos y Música llevan también su imagen (una estrella y un reproductor de bolsillo), y las colecciones conservan su dibujo. Se bajan una vez del repositorio de K'Os, como el resto del arte. En Game Boy Color, Nintendo DS y Nintendo 3DS se elige el modelo en **Ajustes › Sistemas › Modelo de consola**, justo debajo del estilo de tarjeta, o en los ajustes del propio sistema (**Y**); la opción solo aparece con el estilo Realista elegido: siete colores de Game Boy Color, incluida la morada transparente, DSi XL azul o DS Lite blanca, y 3DS azul o New 3DS XL gris. Sobre las tarjetas va el logo del sistema elegido, y cuántos juegos tiene, en la línea de arriba, entre la hora y la batería.
 
-  ![Tarjetas de sistema sin recuadro de fondo](docs/tarjetas-sin-fondo.png)
 - **Reproductor de música**, al final de la lista de sistemas, con las canciones de tu carpeta `Music`, que siguen sonando de fondo: carátula (incrustada o
   de la carpeta del disco), etiquetas, progreso, modo aleatorio y **ecualizador** con preajustes y
   bandas manuales.
@@ -194,30 +137,20 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
   sistema. **Y** sobre una colección cambia su nombre, sus juegos o su color, o la borra (los juegos no
   se tocan).
 
-  | | |
-  | --- | --- |
-  | ![Buscador de juegos para una colección](docs/buscador-coleccion.png) | ![Colección con juegos de varios sistemas](docs/coleccion.png) |
-
 - **Sistemas propios de apps.** En **Ajustes › Sistemas › Nuevo sistema de apps** se crea un sistema con
   las apps de Android que elijas, por ejemplo uno de *Ports*. Cada app sale con su icono en grande y se
   abre como un juego; manteniendo **Y** se le pone una imagen propia.
-
-  ![Sistema de ports hecho con apps de Android](docs/sistema-ports.png)
 
 - **Imagen del cartucho o disco por sistema.** En los ajustes del sistema (**Y** en la lista de sistemas), **Cartucho o disco › Imagen** cambia de una vez la imagen de todos sus cartuchos o discos: etiqueta real o carátula (por defecto), solo carátula, imagen mixta, captura, pantalla de título, marquesina, caja 3D… Salen las que ES-DE haya descargado para ese sistema; el juego con etiqueta propia la conserva y al que le falte esa imagen se le pone la etiqueta real o la carátula. Si el juego tiene foto real de su cartucho (`physicalmedia`), la foto se ve solo con la opción por defecto: al elegir otra imagen manda lo elegido, en el cartucho dibujado. Ver [Etiquetas reales de los cartuchos](#etiquetas-reales-de-los-cartuchos).
 - **Lo que cambias se ve en los propios ajustes.** En los ajustes de un sistema, la vista previa de la izquierda enseña el cartucho con la imagen, el relleno y la posición elegidos; en **Encuadre**, la pantalla en pequeño con el juego del tamaño y la forma que tendrá, y en **Modelo de consola**, la consola. En los ajustes generales, bajo las secciones, sale la tarjeta al cambiar el **Estilo** o el modelo de una consola, y el juego al cambiar su **Imagen**. Lo que cambia la pantalla de sistemas entera (disposición, tamaño, altura del logo, número de juegos, fondo de las tarjetas, tema, fondo, acento, reloj, batería y leyenda) se ve en una **miniatura de esa pantalla**, que es la de verdad a escala. En estas opciones el botón de aceptar pasa al valor siguiente, sin desplegar la lista, para que la muestra no quede tapada.
 
   ![Miniatura de la pantalla de sistemas bajo las secciones, con la cuadrícula recién elegida](docs/ajustes-miniatura.png)
 
-  ![Vista previa en los ajustes: la pantalla con el encuadre elegido y la consola con su modelo](docs/ajustes-vista-previa.png)
-
-  ![Cartuchos de Game Boy con la captura del juego como etiqueta](docs/imagen-cartucho.png)
 - **Cartucho a tu gusto.** Manteniendo **Y** en la lista de juegos se abre un cuadro con el cartucho del juego elegido y sus opciones: color de la carcasa (16 colores), acabado (liso, purpurina, translúcido o las dos cosas) y etiqueta. La etiqueta puede ser la carátula, otra imagen del juego de tu colección o cualquier imagen de la consola (**Imagen propia**), que se copia a `ES-DE/downloaded_media/<sistema>/labels/` y queda guardada; también puedes dejar ahí tus propias imágenes con el nombre de la ROM. Cada cambio se ve al momento, y **Restablecer** vuelve a lo automático.
 - **Temas.** Pop (el de una instalación nueva), oscuro, claro y OLED (negro puro), en **Ajustes › Aspecto › Tema**. Pop pinta el fondo con un degradado quieto de dos colores vivos de la paleta de cada consola (las consolas grises toman un color vivo sacado del suyo), tiñe ajustes y paneles del color del sistema y mantiene legible el texto blanco sobre cualquier color. Cuesta lo mismo que los demás: en reposo no se mueve nada.
 - **Colores a tu gusto.** **Ajustes › Aspecto › Fondo** elige los colores del fondo: los de cada consola o una de doce parejas iguales para todas (Atardecer, Lava, Miel, Lima, Bosque, Aurora, Océano, Medianoche, Galaxia, Neón, Chicle y Grafito). En Pop se ven enteros; en Oscuro y Claro, suaves; OLED sigue en negro. **Acento** cambia el color de lo elegido, los interruptores y el resplandor: automático (a juego con el fondo), el de cada consola o uno de nueve colores. Los cartuchos y las tarjetas no cambian.
   ![Los doce fondos de Pop: de Atardecer a Grafito](docs/fondos.png)
 - **Tu propio fondo.** Con **Fondo › Personalizado** se abre un editor sobre el propio fondo: un color **sólido**, **dos colores** (arriba y abajo) o uno en cada una de las **cuatro esquinas**, mezclados en un degradado. De cada color se cambian el tono, la intensidad y el brillo, y se ve al momento en toda la pantalla; **L1 / R1** pasan de una esquina a otra. El brillo llega hasta donde el texto sigue leyéndose. Se vuelve a él en **Colores del fondo**.
-  ![Editor del fondo personalizado con cuatro esquinas y el resultado en el menú de sistemas](docs/fondo-personalizado.png)
 - **Sistemas ocultos.** En las opciones de un sistema (**Y**), *Ocultar este sistema* lo quita del menú de sistemas, de favoritos, de las colecciones y de los recientes; sus archivos se quedan donde están. **Ajustes › Sistemas › Sistemas ocultos** enseña todos los sistemas encontrados: los marcados siguen ocultos; desmárcalos para que vuelvan.
 - **Brillo y animaciones.** El sistema o juego elegido lleva un aura del color de su sistema, entra con un pequeño rebote, lo cruza un barrido de luz y flota levemente unos segundos tras cada pulsación; luego se queda quieto, así que en reposo no gasta nada. Los fondos llevan luz de estudio con la paleta de cada consola, y los menús, la leyenda de botones y la barra de estado tienen un acabado más limpio. Se desactiva en **Ajustes › Aspecto › Brillo y animaciones** para un aspecto fijo; en el tema OLED el fondo sigue en negro puro y solo brilla lo elegido. Los demás elementos se atenúan para dar profundidad, la tecla **A** brilla y cada tecla de la leyenda se ilumina al pulsar su botón. El menú del juego (**SELECT + START**) comparte el mismo aspecto.
 - **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
@@ -315,8 +248,6 @@ emulador de ese sistema, todo con el mando y sin escribir:
 sin él y lo avisa. El emulador elegido se recuerda por un identificador fijo, no por su nombre, así
 que dos emuladores que se llamen igual ya no se confunden.
 
-![Opciones de un sistema: emulador, otra app y probar con un juego](docs/emulador-a-mano.png)
-
 #### Tus propios emuladores: emulators.json
 
 Cada receta de apertura está en `Android/data/com.kos.app/files/emulators.json`, un archivo de texto
@@ -401,8 +332,6 @@ recuerda qué núcleo falta seguramente.
 ## Controles
 
 Las letras son las de Android y Xbox (A abajo, B a la derecha). Si tu consola las lleva como Nintendo, **Ajustes › Aspecto › Letras de los botones › Nintendo** las cruza en toda la interfaz (A↔B, X↔Y) sin cambiar lo que hace cada botón.
-
-![Letras de los botones en modo Nintendo: la leyenda dice B para aceptar](docs/letras-botones.png)
 
 | Botón | Sistemas | Juegos |
 | --- | --- | --- |
@@ -591,15 +520,12 @@ de la máquina, así que no se instala encima de una versión oficial. Para usar
   Europa, EE. UU., Japón o España.
 - **Pantalla en negro al descargar**: si no tocas nada en el tiempo que elijas en **Ajustes › Scraper › Pantalla en negro** (20 segundos, o nunca), las pantallas pasan a negro (apagadas, en una OLED) y la descarga sigue sin que la consola se duerma, salvo con menos del 15 % de batería sin enchufar. El primer botón solo las despierta. **Activar ahora** las pone en negro al momento, se descargue o no.
 
-  ![Ajustes de la pantalla en negro: cuándo se activa al descargar y activarla ahora](docs/ajustes-negro.png)
 - **Un juego concreto**: mantén **X** en la lista de juegos. Si no aparece, escribe su título con
   el teclado de K'Os y elige el correcto entre los resultados.
 
 Pon tu cuenta en **Ajustes › Scraper › Cuenta de ScreenScraper**: K'Os pide el usuario y la contraseña con
 su teclado (**Y** pasa de minúsculas a mayúsculas y a símbolos, **SELECT** enseña la contraseña), los
 comprueba con ScreenScraper y los guarda solo si valen. Con el usuario vacío se quita la cuenta.
-
-![Cuenta de ScreenScraper en los ajustes y teclado para la contraseña](docs/cuenta-screenscraper.png)
 
 Se guardan sin cifrar, solo en el dispositivo, en `Android/data/com.kos.app/files/screenscraper.properties`,
 que también puedes escribir a mano:

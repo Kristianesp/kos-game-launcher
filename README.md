@@ -20,51 +20,21 @@ you install it and open it like any other app.
 
 ## Screenshots
 
-| 3D carousel | Row |
-| --- | --- |
-| ![3D carousel with reflection](docs/juegos-3d-5.png) | ![Row view](docs/juegos-fila-5.png) |
+| 3D carousel | Row | Column | Cube |
+| --- | --- | --- | --- |
+| ![3D carousel with reflection](docs/juegos-3d-5.png) | ![Row view](docs/juegos-fila-5.png) | ![Column view](docs/juegos-columna-5.png) | ![Cube view](docs/juegos-cubo-5.png) |
 
-| Column | Cube |
-| --- | --- |
-| ![Column view](docs/juegos-columna-5.png) | ![Cube view](docs/juegos-cubo-5.png) |
+| Game Boy | Super Nintendo | Mega Drive | PlayStation |
+| --- | --- | --- | --- |
+| ![Game Boy cartridges with their real labels and the embossed Nintendo GAME BOY mark](docs/soporte-cartucho-4.png) | ![Super Nintendo cartridge with its real label](docs/soporte-snes-2.png) | ![Mega Drive cartridges](docs/soporte-megadrive-4.png) | ![PlayStation discs](docs/soporte-disco.png) |
 
-| Game Boy | Game Boy Advance |
-| --- | --- |
-| ![Game Boy cartridges with their real labels and the embossed Nintendo GAME BOY mark](docs/soporte-cartucho-4.png) | ![Game Boy Advance cartridges](docs/soporte-gba-2.png) |
-
-| Super Nintendo | Shell colours |
-| --- | --- |
-| ![Super Nintendo cartridge with its real label](docs/soporte-snes-2.png) | ![Pokémon Red, Crystal and Silver, each in the cartridge of its colour](docs/cartucho-color-2.png) |
-
-![Super Nintendo boxes with depth in the 3D carousel](docs/cajas-3d-2.png)
-
-| Systems menu as a grid | Master System with its real label |
-| --- | --- |
-| ![Systems in a grid of tiles, in the colours of the Pop theme](docs/sistemas-cuadricula.png) | ![Master System cartridge: the real label on the top band and smooth plastic below](docs/soporte-mastersystem.png) |
-
-| Discs | Mega Drive |
-| --- | --- |
-| ![PlayStation discs](docs/soporte-disco.png) | ![Mega Drive cartridges](docs/soporte-megadrive-4.png) |
-
-![Arcade bartops](docs/soporte-arcade-2.png)
-
-| Neo Geo | CPS-1 |
-| --- | --- |
-| ![Neo Geo cartridges, the same with a real photo or drawn](docs/soporte-neogeo.png) | ![CPS-1 board cases with the game cover](docs/soporte-cps1.png) |
-
-![On launch the cartridge spins round, showing its back, and drops into the slot](docs/abrir-juego.png)
+| Neo Geo | CPS-1 | Arcade | Shell colours |
+| --- | --- | --- | --- |
+| ![Neo Geo cartridges, the same with a real photo or drawn](docs/soporte-neogeo.png) | ![CPS-1 board cases with the game cover](docs/soporte-cps1.png) | ![Arcade bartops](docs/soporte-arcade-2.png) | ![Pokémon Red, Crystal and Silver, each in the cartridge of its colour](docs/cartucho-color-2.png) |
 
 | System options (Y) | General settings (START) |
 | --- | --- |
 | ![System options](docs/ajustes-sistema-6.png) | ![General settings](docs/ajustes-11.png) |
-
-| Music player | Equalizer |
-| --- | --- |
-| ![Music player](docs/musica-2.png) | ![Equalizer](docs/ecualizador.png) |
-
-![Dark, light and OLED themes](docs/temas-2.png)
-
-![Cartridge panel: shell colour, finish and label of a game, with the change in view](docs/cuadro-cartucho.png)
 
 ### Two handhelds, two setups
 
@@ -72,23 +42,15 @@ K'Os is tested on every release on an **AYN Thor** (two screens: the list on top
 
 **AYN Thor**
 
-| Game Boy Color | Super Nintendo | PlayStation 2 |
-| --- | --- | --- |
-| ![Game Boy Color boxes on top and the Wario Land 3 cartridge below](docs/thor-gbc.png) | ![Super Nintendo boxes on top and their cartridge below](docs/thor-snes.png) | ![PlayStation 2 boxes on top and the disc below](docs/thor-ps2.png) |
+| Systems and the console box | Game Boy Color | Mega Drive with video | PlayStation 2 |
+| --- | --- | --- | --- |
+| ![System list on top and the console below](docs/dual-sistemas-3.png) | ![Game Boy Color boxes on top and the Wario Land 3 cartridge below](docs/thor-gbc.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-3.png) | ![PlayStation 2 boxes on top and the disc below](docs/thor-ps2.png) |
 
 **Retroid Pocket Classic**
 
 | Game Boy Color | Super Nintendo |
 | --- | --- |
-| ![Game Boy Color boxes on the Retroid Pocket Classic](docs/retroid-gbc.png) | ![Super Nintendo boxes on the Retroid Pocket Classic](docs/retroid-snes.png) |
-
-### Dual-screen handhelds
-
-| Systems and their console | Games and their cartridge with video | DS video split in two |
-| --- | --- | --- |
-| ![System list on top and the console below](docs/dual-sistemas-3.png) | ![Game list on top and the cartridge with its video below](docs/dual-juegos-3.png) | ![Nintendo DS video split across both screens](docs/dual-ds.png) |
-
-![Games settings: view, image, size, order and videos](docs/ajustes-juegos.png)
+| ![Game Boy Color boxes on the Retroid Pocket Classic](docs/retroid-gbc.png) | ![Super Nintendo boxes in the 3D carousel on the Retroid Pocket Classic](docs/retroid-snes.png) |
 
 The screenshots show the app with a personal collection; box art and console images belong to their owners.
 
@@ -103,7 +65,6 @@ on taste or screen size can be adjusted from the controller:
 - **System logo position** (higher, default or lower): higher leaves room for big cards on short screens; lower brings it next to them.
 - **Game size** (cartridges, discs and covers) in every view, and separately for the list and the showcase on dual-screen handhelds.
 - **Four themes**: dark, light, OLED (pure black, which costs nothing on OLED panels) and **Pop**, with a bright two-colour background for each console; and in-game bezels in colour or black.
-  ![Pop theme: a two-colour background per console, with controllers or colour tiles](docs/tema-pop.png)
 - **Six system card styles** (text, logo, controller, console, **colour tile** or **realistic**), with or without the background box.
 
   ![Realistic style: controllers and consoles with volume in the carousel](docs/tarjetas-realistas.png)
@@ -124,19 +85,6 @@ on taste or screen size can be adjusted from the controller:
 - **For modest handhelds**: glow and animations, the floor reflection, videos and the button legend can each be turned off; at rest K'Os uses nothing.
 - **One or two screens**: with two, one carries the list and the other the showcase, **R3** swaps them and each system opens its games on the one you choose.
 - **Six languages** and full controller navigation: you never need to touch the screen.
-
-| Systems in small, medium and large |
-| --- |
-| ![The system carousel in its three sizes](docs/tamanos-sistemas.png) |
-
-| System logo higher and lower |
-| --- |
-| ![The system logo higher and lower above the cards](docs/altura-logo.png) |
-| ![The game count above and under the cards](docs/numero-juegos.png) |
-
-| AYN Pocket Micro (960 × 640) |
-| --- |
-| ![Systems and games on the AYN Pocket Micro, with console cards](docs/pocket-micro.png) |
 
 ## Features
 
@@ -169,17 +117,12 @@ on taste or screen size can be adjusted from the controller:
 - **OLED-friendly bezels.** Bezels can be coloured or pure black, to avoid burn-in (**Settings › Emulation › Bezels**).
 - **System cards** with text, logo, controller or console art, or as a **colour tile**, your choice. Controllers are the real one of each system, all in the same style; handhelds show the console and arcade boards and PICO-8, which have no controller or console of their own, get a drawing made by the app (arcade stick, cabinet or handheld) in each one's colour. Controller and console cards can drop the box behind them (**Settings › Systems › Card background**) and show just the drawing. The colour tile is a rounded square in the system's colour, like the icons of the settings, with its logo in white on top, in the carousel and in the grid; systems without a logo, or whose logo would turn into a blob in one colour, show their short name. The logo of the selected system sits above the cards, and its game count on the top line, between the time and the battery. The **Realistic** style swaps the flat drawing for an image with volume of each system's real controller (the console for handhelds, an arcade stick in each board's colour for arcade systems), all with the same lighting and finish; Favourites and Music get their own image too (a star and a pocket player), and collections keep their drawing. They are downloaded once from the K'Os repository, like the rest of the art. For Game Boy Color, Nintendo DS and Nintendo 3DS you pick the model in **Settings › Systems › Console model**, right under the card style, or in the system's own settings (**Y**); the option only shows up with the Realistic style selected: seven Game Boy Color colours, including clear purple, blue DSi XL or white DS Lite, and blue 3DS or grey New 3DS XL.
 
-  ![System cards without the background box](docs/tarjetas-sin-fondo.png)
 - **Systems menu as a carousel or a grid** (**Settings › Systems › Layout**). **Logo position** moves the system logo up or down above the cards, and **Game count** puts the number of games at the top, under the cards or on each card's colour strip. The grid lays every system out in tiles, like a console's home menu, moved with the d-pad (**L1 / R1** jump three columns). The tiles follow the theme: anthracite tinted with each system's colour in the dark one, near-black in OLED, white in the light one and in the system's bright colour in Pop. **Size** makes the cards of the carousel smaller, or adds rows to the grid (two, three or four). **Settings › Games › Size** does the same with the cartridges, discs and covers of the games list, in every view (small, medium or large).
 - **Two screens** (AYN Thor and the like). One screen carries the list and the other the showcase: the system's console, or the cartridge or disc of the selected game, large. **R3** swaps them. **Settings › Two screens › Image** chooses what the showcase shows, apart from the list: any of the pictures above; its size is set below, in **Size** (small, medium or large, which fills the screen), and **List size** shrinks the games when the list is on the other screen. Each system opens its games on the screen you choose (**Y** › *Game screen*; the main one by default): the legend shows it with ▲ or ▼, and holding **A** opens the game on the other one. While playing, the free screen dims after a few seconds and turns off at ten; a button or a tap wakes it. Turn it off or invert it in **Settings › Two screens › Second screen**.
 - **Game videos.** If your collection has videos (ES-DE `videos`), the one of the selected game plays where its cover is after the wait you choose in **Settings › Games** (at once, 1, 2, 3, 5 or 10 seconds), or never; **Video sound** mutes them (full screen always has sound, and with K'Os music on none do). **X** on a game opens its sheet and **X** again shows the video full screen; with two screens, Nintendo DS videos are split: the top screen on top and the bottom one below. On real cartridge pictures too, the video plays where the label is, and grows or shrinks with the cartridge.
 - **Launch animation.** Everything else fades out, the cartridge spins round in 3D and drops into the slot that rises at the bottom, catching on the contacts before it clicks into place (and clicks again coming out when you return; turn the sounds off in **Settings › Games › Cartridge sounds**); the disc spins up instead. The screen closes in a circle, covering the emulator's start, and opens the same way when you come back; with covers or boxes, where there is no cartridge to show, the circle closes on its own so the jump is never seen.
 - **Fast start.** With the in-game menu turned on, the emulator starts loading as soon as you press **A**, underneath the animation: when the cartridge clicks in, the game is already on screen (around 1.3 seconds with RetroArch on a Retroid Pocket Classic). If another game was still open in RetroArch or WatermelonDS, K'Os closes it first, out of sight; in RetroArch it is saved where it was, in WatermelonDS anything you had not saved is lost.
 - **Cartridges with depth.** Drawn with the proportions and thickness of the originals, with their edge and back. NES, Super Nintendo, Nintendo 64, DS, Mega Drive, 32X, Master System, Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-1, CPS-2, CPS-3, Naomi and Atomiswave are redrawn from photos of the real ones, many with their own back; the Super Nintendo one has its front edges rounded and a flat back. Game Boy and Game Boy Color carry the embossed «Nintendo GAME BOY™» on the plastic, and Game Boy Advance «GAME BOY ADVANCE», as on the originals. The selected one sways for a few seconds and then rests, to save battery. On a touch screen you can turn it round by dragging with a finger (the disc spins on itself); let go and it returns to its place.
-
-  ![Cartridges redrawn from photos: Nintendo 64, DS, Mega Drive, 32X, Master System and the back of the Mega Drive](docs/cartuchos-fotos.png)
-
-  ![More cartridges redrawn from photos: Game Gear, HuCard, Neo Geo, Neo Geo Pocket, CPS-2, CPS-1, CPS-3, Naomi, Atomiswave and the Arcade bartop with its marquee](docs/cartuchos-fotos-2.png)
 
 - **Music player**, last in the system list, with the songs in your `Music` folder, which keep playing in the background: cover art (embedded or from
   the album folder), tags, progress, shuffle and an **equalizer** with presets and manual bands.
@@ -204,30 +147,20 @@ on taste or screen size can be adjusted from the controller:
   the d-pad. Each game opens with its own system's emulator. **Y** on a collection changes its name,
   games or colour, or deletes it (the games are left alone).
 
-  | | |
-  | --- | --- |
-  | ![Game search for a collection](docs/buscador-coleccion.png) | ![Collection with games from several systems](docs/coleccion.png) |
-
 - **Your own app systems.** **Settings › Systems › New app system** creates a system from the Android
   apps you choose, for example one for *Ports*. Each app shows its icon large and opens like a game;
   holding **Y** gives it an image of your own.
-
-  ![Ports system made of Android apps](docs/sistema-ports.png)
 
 - **Cartridge or disc image per system.** In the system settings (**Y** in the system list), **Cartridge or disc › Image** changes the picture on all its cartridges or discs at once: real label or cover (the default), cover only, mix image, screenshot, title screen, marquee, 3D box… It offers the ones ES-DE has downloaded for that system; a game with its own label keeps it, and games missing that image show the real label or the cover. If the game has a real photo of its cartridge (`physicalmedia`), the photo is shown only with the default option: picking another image puts your choice on the drawn cartridge. See [Real cartridge labels](#real-cartridge-labels).
 - **What you change shows in the settings themselves.** In a system's settings, the preview on the left shows the cartridge with the chosen image, fill and position; on **Framing**, a small screen with the game at the size and shape it will have, and on **Console model**, the console. In the general settings, below the sections, the card appears when you change the **Style** or a console's model, and the game when you change its **Image**. Anything that changes the whole systems screen (layout, size, logo position, game count, card background, theme, background, accent, clock, battery and legend) shows in a **miniature of that screen**, which is the real one at scale. On these options the accept button moves to the next value instead of opening the list, so the sample stays in view.
 
   ![Miniature of the systems screen below the sections, with the grid just chosen](docs/ajustes-miniatura.png)
 
-  ![Preview in the settings: the screen with the chosen framing and the console with its model](docs/ajustes-vista-previa.png)
-
-  ![Game Boy cartridges with the game's screenshot as the label](docs/imagen-cartucho.png)
 - **Your own cartridge.** Holding **Y** in the game list opens a panel with the cartridge of the chosen game and its options: shell colour (16 colours), finish (plain, glitter, translucent or both) and label. The label can be the cover, another image of the game from your collection or any image on the console (**Own image**), which is copied to `ES-DE/downloaded_media/<system>/labels/` and kept; you can also drop your own images there, named like the ROM. Every change shows at once, and **Reset** goes back to automatic.
 - **Themes.** Pop (the one a fresh install starts with), dark, light and OLED (pure black), in **Settings › Look › Theme**. Pop paints the background with a static gradient of two bright colours from each console's palette (grey consoles get a lively colour taken from their own), tints settings and panels with the system's colour and keeps white text readable on every colour. It costs the same as the others: nothing moves at rest.
 - **Your own colours.** **Settings › Look › Background** picks the background colours: each console's own, or one of twelve pairs shared by all (Sunset, Lava, Honey, Lime, Forest, Aurora, Ocean, Midnight, Galaxy, Neon, Bubblegum and Graphite). They show in full in Pop and softly in Dark and Light; OLED stays black. **Accent** changes the colour of the selected item, the switches and the glow: automatic (to go with the background), each console's, or one of nine colours. Cartridges and cards do not change.
   ![Pop's twelve backgrounds, from Sunset to Graphite](docs/fondos.png)
 - **Your own background.** **Background › Custom** opens an editor over the background itself: a **solid** colour, **two colours** (top and bottom) or one in each of the **four corners**, blended into a gradient. Each colour has its hue, strength and brightness, and changes show at once on the whole screen; **L1 / R1** go from one corner to the next. Brightness stops where text would no longer be readable. Come back to it in **Background colours**.
-  ![Custom background editor with four corners, and the result in the systems menu](docs/fondo-personalizado.png)
 - **Hidden systems.** In a system's options (**Y**), *Hide this system* takes it out of the systems menu, favourites, collections and recent games; its files stay where they are. **Settings › Systems › Hidden systems** lists every system found: the marked ones stay hidden, unmark them to bring them back.
 - **Glow & animations.** The selected system or game gets an aura in its system's colour, bounces in, catches a sweep of light and floats gently for a few seconds after each button press, then rests, so it costs nothing while idle. The other items fade back for depth, the **A** key glows and each key of the legend lights up when you press its button. The in-game menu (**SELECT + START**) shares the same look. Backgrounds get studio lighting with each console's palette, and menus, the button legend and the status bar have a cleaner finish. Turn the effects off in **Settings › Look › Glow & animations** for a static look; on the OLED theme the background stays pure black and only the selection glows.
 - **Game boxes with depth.** In the 3D carousel, covers are boxes with the real proportions of each system: Game Boy, NES or Super Nintendo cardboard (landscape), DVD case, CD case, Mega Drive, Master System, Nintendo DS or PSP… and a box of their own for arcade boards (Arcade, CPS, Naomi, Atomiswave) and Pico-8, which never had one. The ones at the sides show their edge, tinted with the main colour of each cover, and get smaller the further away they are. When a cover does not have the shape of its system's box, the cover wins. The floor reflection, spine included, can be turned off in **Settings › Look** for smoother scrolling on modest handhelds.
@@ -324,8 +257,6 @@ that system's emulator, all with the controller and without typing:
 opens it without one and tells you. The chosen emulator is remembered by a fixed id, not by its
 name, so two emulators with the same name never get mixed up.
 
-![A system's options: emulator, another app and test with a game](docs/emulador-a-mano.png)
-
 #### Your own emulators: emulators.json
 
 Each launch recipe lives in `Android/data/com.kos.app/files/emulators.json`, a plain text file you can
@@ -411,8 +342,6 @@ probably missing.
 ## Controls
 
 The letters are Android's and Xbox's (A below, B on the right). If your handheld prints them the Nintendo way, **Settings › Look › Button letters › Nintendo** swaps them across the whole interface (A↔B, X↔Y) without changing what each button does.
-
-![Button letters in Nintendo mode: the legend says B to accept](docs/letras-botones.png)
 
 | Button | Systems | Games |
 | --- | --- | --- |
@@ -599,15 +528,12 @@ machine's debug key, so it will not install over an official release. To use you
   Europe, USA, Japan or Spain.
 - **Black screen while downloading**: if you touch nothing for the time set in **Settings › Scraper › Black screen** (20 seconds, or never), the screens go black (off, on an OLED) and the download goes on without the console going to sleep, except below 15 % battery when unplugged. The first button only wakes them. **Turn on now** blacks them out at once, downloading or not.
 
-  ![Black screen settings: when it starts while downloading, and turn it on now](docs/ajustes-negro.png)
 - **One game**: hold **X** in the game list. If it is not found, type its title with K'Os' keyboard
   and pick the right one from the results.
 
 Set your account in **Settings › Scraper › ScreenScraper account**: K'Os asks for the user and password with
 its own keyboard (**Y** goes from lower case to capitals and symbols, **SELECT** shows the password), checks
 them with ScreenScraper and saves them only if they are right. An empty user removes the account.
-
-![ScreenScraper account in the settings and keyboard for the password](docs/cuenta-screenscraper.png)
 
 They are stored unencrypted, only on the device, in `Android/data/com.kos.app/files/screenscraper.properties`,
 which you can also write by hand:
