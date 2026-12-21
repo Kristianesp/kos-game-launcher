@@ -26,6 +26,9 @@ enum class S(private vararg val t: String) {
     GAME_ORDER("Order", "Orden", "Ordre", "Reihenfolge", "Ordine", "Ordem"),
 
     FILTER_NONE("None", "Ninguno", "Aucun", "Keiner", "Nessuno", "Nenhum"),
+    FILTER_SHARP("Sharp", "Nítido", "Net", "Scharf", "Nitido", "Nítido"),
+    FILTER_SMOOTH("Smooth", "Suavizado", "Lissé", "Geglättet", "Levigato", "Suavizado"),
+    FILTER_LINES("Scanlines", "Líneas CRT", "Lignes CRT", "Scanlines", "Scanline", "Linhas CRT"),
     FRAME_ORIGINAL("Original", "Original", "Original", "Original", "Originale", "Original"),
     FRAME_INTEGER("Pixel perfect", "Píxel perfecto", "Pixel perfect", "Pixelgenau", "Pixel perfect", "Pixel perfeito"),
     FRAME_BEZEL("Pixel perfect with bezel", "Píxel perfecto con marco", "Pixel perfect avec cadre", "Pixelgenau mit Rahmen", "Pixel perfect con cornice", "Pixel perfeito com moldura"),
@@ -1163,6 +1166,31 @@ enum class S(private vararg val t: String) {
         "Gere jogos, BIOS e apps a partir do navegador de um computador ou telemóvel na mesma rede. Só está aberto enquanto este ecrã se vê.",
     ),
     WEB_PANEL_GO("Open", "Abrir", "Ouvrir", "Öffnen", "Apri", "Abrir"),
+    LICENSES("Licences", "Licencias", "Licences", "Lizenzen", "Licenze", "Licenças"),
+    HELP_LICENSES(
+        "Who made K'Os, the emulation cores, fonts and libraries it uses, and the licence of each.",
+        "Quién ha hecho K'Os, los núcleos de emulación, las tipografías y las bibliotecas que usa, y la licencia de cada uno.",
+        "Qui a fait K'Os, les cœurs d'émulation, les polices et les bibliothèques qu'il utilise, et la licence de chacun.",
+        "Wer K'Os, die Emulationskerne, Schriften und Bibliotheken gemacht hat, die es nutzt, und die Lizenz von jedem.",
+        "Chi ha creato K'Os, i core di emulazione, i caratteri e le librerie che usa, e la licenza di ciascuno.",
+        "Quem fez o K'Os, os núcleos de emulação, os tipos de letra e as bibliotecas que usa, e a licença de cada um.",
+    ),
+    LICENSES_GO("View", "Ver", "Voir", "Anzeigen", "Vedi", "Ver"),
+    LICENSE_NON_COMMERCIAL(
+        "Own licence, non-commercial use only", "Licencia propia, solo para uso no comercial", "Licence propre, usage non commercial uniquement",
+        "Eigene Lizenz, nur für nicht-kommerzielle Nutzung", "Licenza propria, solo per uso non commerciale", "Licença própria, só para uso não comercial",
+    ),
+    LICENSE_BUNDLED("Included in this version", "Incluido en esta versión", "Inclus dans cette version", "In dieser Version enthalten", "Incluso in questa versione", "Incluído nesta versão"),
+    LICENSE_DOWNLOADED("Downloaded", "Descargado", "Téléchargé", "Heruntergeladen", "Scaricato", "Transferido"),
+    LICENSE_OPTIONAL(
+        "Optional: not included, downloaded only if you ask", "Opcional: no incluido, se descarga solo si lo pides", "Optionnel : non inclus, téléchargé seulement si vous le demandez",
+        "Optional: nicht enthalten, wird nur auf Wunsch heruntergeladen", "Opzionale: non incluso, si scarica solo se lo chiedi", "Opcional: não incluído, só é transferido se o pedires",
+    ),
+    LICENSE_ABSENT("Not included in this version", "No incluido en esta versión", "Non inclus dans cette version", "In dieser Version nicht enthalten", "Non incluso in questa versione", "Não incluído nesta versão"),
+    LICENSES_SOURCE(
+        "K'Os source code: {0}", "Código fuente de K'Os: {0}", "Code source de K'Os : {0}", "Quellcode von K'Os: {0}", "Codice sorgente di K'Os: {0}", "Código-fonte do K'Os: {0}",
+    ),
+    LICENSES_HINTS("↑ ↓  Scroll     B  Close", "↑ ↓  Desplazar     B  Cerrar", "↑ ↓  Défiler     B  Fermer", "↑ ↓  Blättern     B  Schließen", "↑ ↓  Scorri     B  Chiudi", "↑ ↓  Deslocar     B  Fechar"),
     WEB_OPEN_ON(
         "Open this address in a browser on your network", "Abre esta dirección en un navegador de tu red", "Ouvrez cette adresse dans un navigateur de votre réseau",
         "Öffne diese Adresse in einem Browser in deinem Netz", "Apri questo indirizzo in un browser della tua rete", "Abre este endereço num navegador da tua rede",

@@ -94,6 +94,9 @@ const val CORE_ROW = 97
 /** «Tipografía» en los ajustes generales: la fuente de toda la interfaz. */
 const val FONT_ROW = 96
 
+/** «Licencias», la última de los ajustes generales: abre la lista de licencias ([LicensesScreen]). */
+const val LICENSES_ROW = 95
+
 /** La consola cuyo modelo cambia la opción [id]: la del sistema abierto (68) o la de su fila en los generales. */
 fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
     if (id == 68) def else MODELS.keys.elementAtOrNull(id - MODEL_ROWS)?.let { key -> ui.library.firstOrNull { it.def.id == key && key !in ui.hidden }?.def }
@@ -126,7 +129,7 @@ fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (se
         SettingsGroup(null, listOf(listOf(46, 47))),
         group(S.SAVER, 52, 53),
     )
-    Section.App -> listOf(group(null, 5, 9, WEB_ROW))
+    Section.App -> listOf(group(null, 5, 9, WEB_ROW, LICENSES_ROW))
 }.filter { it.lines.isNotEmpty() }
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
@@ -187,6 +190,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         63 -> if (def == null) none else act(S.HIDE_SYSTEM, S.HELP_HIDE_SYSTEM, S.HIDE_GO.s)
         GENERAL_ROW -> act(S.KOS_SETTINGS, S.HELP_KOS_SETTINGS, S.KOS_SETTINGS_GO.s)
         WEB_ROW -> act(S.WEB_PANEL, S.HELP_WEB_PANEL, S.WEB_PANEL_GO.s)
+        LICENSES_ROW -> act(S.LICENSES, S.HELP_LICENSES, S.LICENSES_GO.s)
         64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else S.HIDDEN_COUNT.s(n)) }
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)
         8 -> if (def == null) none else pick(
@@ -367,6 +371,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
     GENERAL_ROW -> Icon(G.Sliders, INDIGO)
     WEB_ROW -> Icon(G.Globe, TEAL)
+    LICENSES_ROW -> Icon(G.Label, GREY)
     CORE_ROW -> Icon(G.Download, GREEN)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)

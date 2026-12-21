@@ -483,7 +483,7 @@ Lo que tiene la versión de tele:
 
 - **Aparece en la pantalla de inicio de la tele** con su propio banner, y funciona en teles de 32 y de 64 bits.
 - **Los juegos se abren dentro de K'Os**, sin instalar RetroArch ni otro emulador. Núcleos integrados: **Game Boy,
-  Game Boy Color y Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm) y **PlayStation** (PCSX-ReARMed). Cada sistema
+  Game Boy Color y Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm), **PlayStation** (PCSX-ReARMed) y **PC Engine / TurboGrafx-16** (Beetle PCE Fast). Cada sistema
   usa su núcleo integrado cuando su emulador habitual no está instalado; se elige en las opciones del sistema (**Emulador**). Los demás
   sistemas siguen necesitando su emulador, como en una consola. Los juegos en **`.zip` o `.7z`** también se abren: K'Os
   saca antes el ROM (los de recreativas se pasan tal cual).
@@ -494,7 +494,7 @@ Lo que tiene la versión de tele:
   reiniciar y salir. Un segundo mando juega como jugador 2. Se abre con **ATRÁS** en el
   mando de la tele o con **SELECT + START** en un mando de juego. Las partidas guardadas van a `RetroArch/saves` (los
   mismos archivos que usa RetroArch) y los estados a `RetroArch/kos/states`. Las BIOS se leen de `RetroArch/system`
-  (PlayStation va mejor con la suya).
+  (PlayStation va mejor con la suya; los juegos de CD de PC Engine necesitan `syscard3.pce`).
 - **Se maneja con el mando de la tele**: flechas y **OK** para moverse y abrir, **ATRÁS** para volver, **MENÚ** para los
   ajustes y **OK** mantenido para las opciones de un sistema. La leyenda de botones enseña las teclas del mando.
 - **Panel web** (**Ajustes › K'Os › Panel web**): la tele enseña una dirección, un PIN y un código QR; ábrelo desde un
@@ -657,7 +657,7 @@ El código es propio y la aplicación no incluye juegos, BIOS, carátulas, logos
 ni imágenes de consolas: la aplicación los lee de tu dispositivo o los descarga, cuando tú lo pides,
 de estas fuentes, cada una con su propia licencia:
 
-- Emulación integrada: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) y núcleos libretro tomados, ya compilados, de [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) y FCEUmm (GPLv2) en los dos APK; Gambatte (GPLv2) y PCSX-ReARMed (GPLv2) en el de tele.
+- Emulación integrada: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) y núcleos libretro tomados, ya compilados, de [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) y FCEUmm (GPLv2) en los dos APK; Gambatte (GPLv2), PCSX-ReARMed (GPLv2) y Beetle PCE Fast (GPLv2) en el de tele.
 - Código QR del panel web: núcleo de [ZXing](https://github.com/zxing/zxing) (Apache 2.0).
 - Carátulas: [libretro-thumbnails](https://github.com/libretro-thumbnails) y [ScreenScraper](https://www.screenscraper.fr).
 - Listas de juegos (DAT No-Intro): [libretro-database](https://github.com/libretro/libretro-database), bajadas al dispositivo, no incluidas.

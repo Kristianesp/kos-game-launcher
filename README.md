@@ -491,7 +491,7 @@ What the TV version has:
 
 - **It shows up on the TV home screen** with its own banner, and runs on 32-bit and 64-bit TVs.
 - **Games run inside K'Os**, with no RetroArch or other emulator to install. Built-in cores: **Game Boy, Game Boy
-  Color and Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm) and **PlayStation** (PCSX-ReARMed). Each system uses
+  Color and Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm), **PlayStation** (PCSX-ReARMed) and **PC Engine / TurboGrafx-16** (Beetle PCE Fast). Each system uses
   its built-in core when its usual emulator is not installed; you can choose in the system's options (**Emulator**). Other
   systems still need their emulator, as on a handheld. Games packed as **`.zip` or `.7z`** open too: K'Os unpacks the
   ROM first (arcade sets are passed as they are).
@@ -501,7 +501,7 @@ What the TV version has:
 - **In-game menu**: continue, four save-state slots, disc change, the core's own options, restart and exit. A second
   gamepad plays as player 2. It opens with **BACK** on the remote or
   **SELECT + START** on a gamepad. Battery saves go to `RetroArch/saves` (the same files RetroArch uses) and states
-  to `RetroArch/kos/states`. BIOS files are read from `RetroArch/system` (PlayStation plays better with one).
+  to `RetroArch/kos/states`. BIOS files are read from `RetroArch/system` (PlayStation plays better with one; PC Engine CD games need `syscard3.pce`).
 - **Remote control navigation**: arrows and **OK** to move and open, **BACK** to go back, **MENU** for the settings,
   and holding **OK** for a system's options. The button legend shows the remote's keys.
 - **Web panel** (**Settings › K'Os › Web panel**): the TV shows an address, a PIN and a QR code; open it from a
@@ -664,7 +664,7 @@ The code is original and the app ships no games, BIOS files, covers, logos or co
 reads them from your device or downloads them, when you ask, from these sources, each under its
 own licence:
 
-- Built-in emulation: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) and libretro cores taken, already built, from [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) and FCEUmm (GPLv2) in both APKs; Gambatte (GPLv2) and PCSX-ReARMed (GPLv2) in the TV one.
+- Built-in emulation: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) and libretro cores taken, already built, from [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) and FCEUmm (GPLv2) in both APKs; Gambatte (GPLv2), PCSX-ReARMed (GPLv2) and Beetle PCE Fast (GPLv2) in the TV one.
 - QR code of the web panel: [ZXing](https://github.com/zxing/zxing) core (Apache 2.0).
 - Covers: [libretro-thumbnails](https://github.com/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
 - Game lists (No-Intro DATs): [libretro-database](https://github.com/libretro/libretro-database), downloaded to the device, not included.

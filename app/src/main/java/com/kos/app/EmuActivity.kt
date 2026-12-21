@@ -14,6 +14,7 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -28,9 +29,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.unit.dp
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.LibretroDroid
+import com.swordfish.libretrodroid.ShaderConfig
 import com.swordfish.libretrodroid.Variable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -46,7 +49,7 @@ import java.util.zip.ZipFile
  * Núcleos que pueden venir dentro de K'Os; ningún otro se carga. mgba y fceumm van en todos los APK; los demás, solo
  * en el de depuración propio (cores-personal), y [builtinInstalled] dice si están de verdad.
  */
-val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus_gx", "fbneo", "pcsx_rearmed")
+val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus_gx", "fbneo", "pcsx_rearmed", "mednafen_pce_fast")
 
 internal const val EXTRA_CORE = "core"
 internal const val EXTRA_ROM = "rom"
@@ -95,18 +98,45 @@ internal const val STATE_SLOTS = 4
 /** Archivo de la ranura [slot] (1 a [STATE_SLOTS]): la 1 es [base] tal cual, para no perder los estados de antes. */
 internal fun slotFile(base: File, slot: Int): File = if (slot <= 1) base else File(base.parentFile, "${base.name}$slot")
 
+/**
+ * Líneas de barrido pintadas encima del juego, como las de una tele de tubo de 240 líneas. Van en píxeles de la
+ * pantalla, así que se ven igual con juegos de baja o de alta resolución.
+ */
+internal class ScanlinesView(context: Context) : View(context) {
+    private val soft = android.graphics.Paint().apply { color = 0x2E000000 }
+    private val dark = android.graphics.Paint().apply { color = 0x66000000 }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val step = height / 240f
+        var y = 0f
+        while (y < height) {
+            canvas.drawRect(0f, y + step * 0.45f, width.toFloat(), y + step * 0.65f, soft)
+            canvas.drawRect(0f, y + step * 0.65f, width.toFloat(), y + step, dark)
+            y += step
+        }
+    }
+}
+
 /** Filas del menú del motor integrado. */
-internal enum class EmuRow { Continue, Save, Load, Disk, Options, Restart, Exit }
+internal enum class EmuRow { Continue, Save, Load, Disk, Filter, Options, Restart, Exit }
+
+/** Filtros de imagen del motor integrado (los que trae LibretroDroid), en el orden en que se ofrecen. */
+internal enum class EmuFilter(private val text: S?) {
+    None(S.FILTER_NONE), Crt(null), Lcd(null), Sharp(S.FILTER_SHARP), Smooth(S.FILTER_SMOOTH), Lines(S.FILTER_LINES);
+
+    val label: String get() = text?.s ?: name.uppercase()
+}
 
 /**
  * Las filas que se ofrecen: guardar y reiniciar con el juego ya en marcha; cargar, si además hay algún estado;
- * el disco, si el juego tiene más de uno; las opciones, si el núcleo declara alguna.
+ * el disco, si el juego tiene más de uno; el filtro, siempre que haya imagen; las opciones, si el núcleo declara alguna.
  */
 internal fun emuRows(running: Boolean, hasState: Boolean, disks: Int = 0, options: Boolean = false): List<EmuRow> = listOfNotNull(
     EmuRow.Continue,
     EmuRow.Save.takeIf { running },
     EmuRow.Load.takeIf { running && hasState },
     EmuRow.Disk.takeIf { running && disks > 1 },
+    EmuRow.Filter.takeIf { running },
     EmuRow.Options.takeIf { running && options },
     EmuRow.Restart.takeIf { running },
     EmuRow.Exit,
@@ -246,6 +276,15 @@ class EmuActivity : ComponentActivity() {
     private var disks by mutableStateOf(0)
     private var disk by mutableStateOf(0)
 
+    /** Filtro de imagen: se recuerda por sistema. */
+    private var shade by mutableStateOf(EmuFilter.None)
+    private var lines: View? = null
+
+    /** SELECT mantenido abre el menú, como SELECT + START. */
+    private val holdSelect = Runnable { openMenu() }
+    private val shadeKey get() = "@shader_${intent.getStringExtra(EXTRA_SYSTEM)}"
+    private val tv by lazy { isTelevision(this) }
+
     /** Lista de opciones del núcleo, abierta desde el menú. */
     private var optionsOpen by mutableStateOf(false)
     private var options by mutableStateOf(emptyList<CoreOption>())
@@ -316,6 +355,8 @@ class EmuActivity : ComponentActivity() {
             savesDirectory = saves.absolutePath
             saveRAMState = savedSram
             preferLowLatencyAudio = true
+            shade = EmuFilter.entries.getOrElse(optionPrefs.getInt(shadeKey, 0)) { EmuFilter.None }
+            shader = shaderOf(shade)
             // Las opciones del núcleo que se cambiaron en el menú, desde el arranque.
             variables = savedOptions(core, optionPrefs.all).map { (key, value) -> Variable(key, value, "") }.toTypedArray()
         }
@@ -323,6 +364,10 @@ class EmuActivity : ComponentActivity() {
         this.view = view
         lifecycle.addObserver(view)
         val frame = FrameLayout(this).apply { addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+        lines = ScanlinesView(this).also {
+            it.visibility = if (shade == EmuFilter.Lines) View.VISIBLE else View.GONE
+            frame.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
         this.frame = frame
         menuRom = rom
         // Las preferencias (idioma, botones, efectos, tema) se leen siempre al arrancar, abra o no el menú.
@@ -419,10 +464,13 @@ class EmuActivity : ComponentActivity() {
                 if (menuOpen && optionsOpen) {
                     // Solo las que caben, con la elegida a la vista; la nota dice por cuál se va.
                     val first = listWindow(optionSel, options.size, OPTION_ROWS)
-                    val lines = options.drop(first).take(OPTION_ROWS).map { MenuLine(clip(it.name, 22), clip(it.value, 12)) }
+                    // La elegida se lee entera (ocupa las líneas que necesite); las demás, recortadas.
+                    val lines = options.drop(first).take(OPTION_ROWS).mapIndexed { i, it ->
+                        if (first + i == optionSel) MenuLine(it.name, it.value) else MenuLine(clip(it.name, 44), clip(it.value, 22))
+                    }
                     val note = if (options.size > OPTION_ROWS) "${optionSel + 1}/${options.size}" else null
-                    MenuScreen(lines.size) {
-                        MenuPanel(S.EMU_MENU_OPTIONS.s, accent, lines, optionSel - first, note, hints = listOf(S.EMU_MENU_HINTS_OPTIONS.s))
+                    MenuScreen(lines.size, OPTIONS_WIDTH) {
+                        MenuPanel(S.EMU_MENU_OPTIONS.s, accent, lines, optionSel - first, note, hints = listOf(S.EMU_MENU_HINTS_OPTIONS.s), width = OPTIONS_WIDTH)
                     }
                 } else if (menuOpen) {
                     val slotText = if (slot in slotsUsed) S.EMU_MENU_SLOT.s(slot) else S.EMU_MENU_SLOT_EMPTY.s(slot)
@@ -432,6 +480,7 @@ class EmuActivity : ComponentActivity() {
                             EmuRow.Save -> MenuLine(S.MENU_SAVE.s, slotText)
                             EmuRow.Load -> MenuLine(S.MENU_LOAD.s, slotText)
                             EmuRow.Disk -> MenuLine(S.EMU_MENU_DISK.s, "${disk + 1}/$disks")
+                            EmuRow.Filter -> MenuLine(S.FILTER.s, shade.label)
                             EmuRow.Options -> MenuLine(S.EMU_MENU_OPTIONS.s)
                             EmuRow.Restart -> MenuLine(S.MENU_RESTART.s)
                             EmuRow.Exit -> MenuLine(S.MENU_EXIT.s)
@@ -528,6 +577,7 @@ class EmuActivity : ComponentActivity() {
     private fun openMenu() {
         val view = view ?: return
         if (menuOpen || leaving) return
+        handler.removeCallbacks(holdSelect)
         releaseAll(view)
         pauseCore()
         val base = state
@@ -567,8 +617,24 @@ class EmuActivity : ComponentActivity() {
         when (rows.getOrNull(selected)) {
             EmuRow.Save, EmuRow.Load -> slot = cycle(slot - 1, delta, STATE_SLOTS) + 1
             EmuRow.Disk -> changeDisk(delta)
+            EmuRow.Filter -> {
+                shade = EmuFilter.entries[cycle(shade.ordinal, delta, EmuFilter.entries.size)]
+                view?.shader = shaderOf(shade)
+                lines?.visibility = if (shade == EmuFilter.Lines) View.VISIBLE else View.GONE
+                optionPrefs.edit().putInt(shadeKey, shade.ordinal).apply()
+            }
             else -> Unit
         }
+    }
+
+    private fun shaderOf(shade: EmuFilter): ShaderConfig = when (shade) {
+        EmuFilter.None -> ShaderConfig.Default
+        EmuFilter.Crt -> ShaderConfig.CRT
+        EmuFilter.Lcd -> ShaderConfig.LCD
+        EmuFilter.Sharp -> ShaderConfig.Sharp
+        EmuFilter.Smooth -> ShaderConfig.CUT()
+        // Las líneas las pinta K'Os encima: las de LibretroDroid se apagan solas con juegos de alta resolución.
+        EmuFilter.Lines -> ShaderConfig.Default
     }
 
     /** Cambia la opción elegida en el núcleo (en pausa: la recoge al seguir) y la guarda para la próxima vez. */
@@ -613,6 +679,7 @@ class EmuActivity : ComponentActivity() {
                 bytes.isNotEmpty() && view.unserializeState(bytes, true)
             }
             EmuRow.Disk -> Unit
+            EmuRow.Filter -> change(1)
             EmuRow.Options -> {
                 optionSel = 0
                 optionsOpen = true
@@ -705,6 +772,8 @@ class EmuActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val view = view ?: return super.dispatchKeyEvent(event)
         if (event.keyCode in VOLUME) return super.dispatchKeyEvent(event)
+        // En la tele, las leyendas del menú hablan del último mando usado: el de la tele (OK, ATRÁS) o uno de juego.
+        if (tv && event.action == KeyEvent.ACTION_DOWN) Press.remote = !isPad(event)
         if (menuOpen) {
             menuKey(event)
             return true
@@ -723,13 +792,17 @@ class EmuActivity : ComponentActivity() {
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 held += port to code
+                if (code == KeyEvent.KEYCODE_BUTTON_SELECT) handler.postDelayed(holdSelect, HOLD_SELECT_MS)
                 // SELECT + START del mismo mando, sea cual sea su jugador.
                 if ((port to KeyEvent.KEYCODE_BUTTON_SELECT) in held && (port to KeyEvent.KEYCODE_BUTTON_START) in held) {
                     openMenu()
                     return true
                 }
             }
-            KeyEvent.ACTION_UP -> held -= port to code
+            KeyEvent.ACTION_UP -> {
+                held -= port to code
+                if (code == KeyEvent.KEYCODE_BUTTON_SELECT) handler.removeCallbacks(holdSelect)
+            }
             else -> return true
         }
         view.sendKeyEvent(event.action, code, port)
@@ -770,6 +843,12 @@ class EmuActivity : ComponentActivity() {
 
         /** Opciones del núcleo a la vista a la vez. */
         const val OPTION_ROWS = 7
+
+        /** Cuánto hay que mantener SELECT para que abra el menú. */
+        const val HOLD_SELECT_MS = 800L
+
+        /** Ancho del panel de opciones: sus nombres y valores son largos. */
+        val OPTIONS_WIDTH = 640.dp
 
         /** Clave de los controles propios de la portátil en el reparto de puertos (no es id de ningún dispositivo). */
         const val BUILT_IN = Int.MIN_VALUE

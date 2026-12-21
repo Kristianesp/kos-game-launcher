@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
@@ -442,18 +444,21 @@ private enum class MenuRow { Continue, Save, Load, Turbo, Filter, Framing, Resta
 /** Fila del menú en el juego ya escrita: su nombre y, si se cambia con ← →, su valor. */
 internal class MenuLine(val name: String, val value: String? = null)
 
+/** Ancho del menú en el juego. */
+internal val MENU_WIDTH = 430.dp
+
 /** Velo sobre el juego y escala del menú según la pantalla; con muchas filas, algo más pequeño. */
 @androidx.compose.runtime.Composable
-internal fun MenuScreen(rows: Int, content: @androidx.compose.runtime.Composable () -> Unit) {
+internal fun MenuScreen(rows: Int, width: Dp = MENU_WIDTH, content: @androidx.compose.runtime.Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.66f)), contentAlignment = Alignment.Center) {
-        val scale = min(constraints.maxHeight / (if (rows > 7) 600f else 540f), constraints.maxWidth / 620f)
+        val scale = min(constraints.maxHeight / (if (rows > 7) 600f else 540f), constraints.maxWidth / (width.value + 190f))
         CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale)) { content() }
     }
 }
 
 /** Panel del menú en el juego: título, filas con la elegida resaltada, nota opcional y leyendas. */
 @androidx.compose.runtime.Composable
-internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, selected: Int, note: String?, hints: List<String>) {
+internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, selected: Int, note: String?, hints: List<String>, width: Dp = MENU_WIDTH) {
     // Panel oscuro de siempre; con el tema claro, claro (su texto es oscuro) y en Pop, el del tema.
     val panel = if (skin.light || skin.vivid) Panel else Color(0xFF1B1D24)
     // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin efectos no hay capa.
@@ -467,7 +472,7 @@ internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, sele
     } else Modifier
     val shape = RoundedCornerShape(22.dp)
     Column(
-        Modifier.then(entrance).width(430.dp).clip(shape)
+        Modifier.then(entrance).width(width).clip(shape)
             .background(panel)
             .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
             .border(1.dp, (if (skin.light) Color.Black else Color.White).copy(alpha = 0.10f), shape)
@@ -492,7 +497,7 @@ internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, sele
                 if (value != null) BasicText(
                     if (active) "‹  $value  ›" else value,
                     style = text(16, color = if (active) Paper else Muted),
-                    modifier = Modifier.valuePulse(active, value, TransformOrigin(1f, 0.5f)),
+                    modifier = Modifier.padding(start = 12.dp).widthIn(max = width * 0.5f).valuePulse(active, value, TransformOrigin(1f, 0.5f)),
                 )
             }
         }

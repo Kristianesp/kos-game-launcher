@@ -78,7 +78,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
-    // Núcleos libres que solo lleva la versión de teles (Gambatte, PCSX-ReARMed: GPLv2); los de consola van en jniLibs.
+    // Núcleos libres que solo lleva la versión de teles (Gambatte, PCSX-ReARMed, Beetle PCE Fast: GPLv2); los de consola van en jniLibs.
     for (type in listOf("debug", "tv", "personal")) sourceSets[type].jniLibs.srcDir("cores-tv")
     // Núcleos de licencia no comercial (snes9x, genesis_plus_gx, fbneo): solo en los APK propios (depuración y personal), nunca en los publicados ni en git.
     if (file("cores-personal").isDirectory) for (type in listOf("debug", "personal")) sourceSets[type].jniLibs.srcDir("cores-personal")

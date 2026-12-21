@@ -24,6 +24,7 @@ internal val CORE_EXTENSIONS: Map<String, Set<String>> = mapOf(
     "snes9x" to setOf("smc", "sfc", "swc", "fig", "bs", "st"),
     "genesis_plus_gx" to setOf("mdx", "md", "smd", "gen", "bin", "cue", "iso", "chd", "bms", "sms", "gg", "sg", "68k", "sgd", "m3u"),
     "pcsx_rearmed" to setOf("bin", "cue", "img", "mdf", "pbp", "toc", "cbn", "m3u", "ccd", "chd", "iso", "exe"),
+    "mednafen_pce_fast" to setOf("pce", "cue", "ccd", "chd", "toc", "m3u"),
 )
 
 /** Tope de lo descomprimido: más que cualquier cartucho; un disco de PlayStation entero no cabe. */
@@ -61,8 +62,13 @@ internal fun chooseEntry(entries: List<String>, accepted: Set<String>?): String?
     val files = entries.filterNot(::isJunk)
     files.singleOrNull()?.let { return it }
     if (accepted == null) return null
-    return files.filter { entryBaseName(it).substringAfterLast('.', "").lowercase() in accepted }.singleOrNull()
+    val chosen = files.filter { entryBaseName(it).substringAfterLast('.', "").lowercase() in accepted }.singleOrNull()
+    // Una hoja de CD sola no es el juego: sus pistas van en otras entradas y aquí solo se saca una.
+    return chosen?.takeUnless { entryBaseName(it).substringAfterLast('.', "").lowercase() in CD_SHEETS }
 }
+
+/** Hojas de CD: nombran otros archivos (las pistas), así que no valen descomprimidas ellas solas. */
+private val CD_SHEETS = setOf("cue", "ccd", "toc", "m3u", "gdi")
 
 /**
  * Dónde se descomprime: con el nombre del archivo original y la extensión de la entrada (el núcleo la mira), así

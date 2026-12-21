@@ -45,6 +45,10 @@ class RomArchiveTest {
         assertEquals("Tetris.GB", chooseEntry(listOf("leeme.txt", "Tetris.GB", "portada.png"), CORE_EXTENSIONS["gambatte"]))
         // Lo que mete el Finder del Mac no cuenta.
         assertEquals("Tetris.gb", chooseEntry(listOf("Tetris.gb", "__MACOSX/._Tetris.gb"), CORE_EXTENSIONS["gambatte"]))
+        // PC Engine: el cartucho .pce, o la hoja .cue de un CD (las pistas .bin no las abre el núcleo).
+        assertEquals("Bonk.pce", chooseEntry(listOf("leeme.txt", "Bonk.pce"), CORE_EXTENSIONS["mednafen_pce_fast"]))
+        // Un CD comprimido: la hoja sola no vale sin sus pistas, así que no se elige.
+        assertNull(chooseEntry(listOf("Ys (Track 1).bin", "Ys (Track 2).bin", "Ys.cue"), CORE_EXTENSIONS["mednafen_pce_fast"]))
     }
 
     @Test fun `ambiguo o sin ninguna válida, no se elige`() {
@@ -59,6 +63,7 @@ class RomArchiveTest {
         assertFalse(needsUnpacking("mame2003_plus", File("/roms/arcade/sf2.7z")))
         assertTrue(needsUnpacking("gambatte", File("/roms/gb/Tetris.ZIP")))
         assertTrue(needsUnpacking("pcsx_rearmed", File("/roms/psx/Juego.7z")))
+        assertTrue(needsUnpacking("mednafen_pce_fast", File("/roms/tg16/Bonk.zip")))
         assertFalse(needsUnpacking("gambatte", File("/roms/gb/Tetris.gb")))
     }
 

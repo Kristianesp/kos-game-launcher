@@ -192,7 +192,7 @@ val SYSTEMS = listOf(
     SystemDef("psx", "PlayStation", "PSX", 0xFF7D8590, DUCKSTATION, cores("swanstation", "pcsx_rearmed", "mednafen_psx_hw") + Launch.Builtin("pcsx_rearmed")),
     SystemDef("ps2", "PlayStation 2", "PS2", 0xFF2D4FA8, AETHERSX2),
     SystemDef("psp", "PSP", "PSP", 0xFF5B6A8A, PPSSPP, listOf(PPSSPP_GOLD) + cores("ppsspp")),
-    SystemDef("tg16", "TurboGrafx-16", "TG16", 0xFFE08A1E, ra("mednafen_pce_fast"), cores("mednafen_pce")),
+    SystemDef("tg16", "TurboGrafx-16", "TG16", 0xFFE08A1E, ra("mednafen_pce_fast"), cores("mednafen_pce") + Launch.Builtin("mednafen_pce_fast")),
     SystemDef("ngpc", "Neo Geo Pocket Color", "NGPC", 0xFF3E8E5A, ra("mednafen_ngp"), cores("race")),
     SystemDef("neogeo", "Neo Geo", "NEO", 0xFFC9A227, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),
     SystemDef("arcade", "Arcade", "ARC", 0xFFD64B7A, ra("fbneo"), cores("mame2003_plus") + builtin("fbneo")),

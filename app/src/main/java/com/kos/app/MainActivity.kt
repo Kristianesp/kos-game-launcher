@@ -199,6 +199,9 @@ class UiState {
 
     /** Panel web abierto: su servidor solo vive mientras se ve. */
     var web by mutableStateOf<WebPanel?>(null)
+
+    /** Pantalla de licencias abierta: su lista, que la cruceta desplaza desde aquí. Cada vez se abre desde arriba. */
+    var licenses by mutableStateOf<androidx.compose.foundation.lazy.LazyListState?>(null)
     var cartRow by mutableStateOf(17)
 
     /** Imágenes del juego que pueden ir en la etiqueta de su cartucho, buscadas al abrir el cuadro. */
@@ -537,6 +540,15 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (back || code == KeyEvent.KEYCODE_BUTTON_START) closeWebPanel()
+    }
+
+    /** Con las licencias delante: la cruceta desplaza de una en una (mantenida, sigue) y B o ATRÁS vuelve a los ajustes. */
+    private fun onLicensesKey(list: androidx.compose.foundation.lazy.LazyListState, code: Int, repeat: Int) {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> lifecycleScope.launch { list.scrollToItem((list.firstVisibleItemIndex - 1).coerceAtLeast(0)) }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (list.canScrollForward) lifecycleScope.launch { list.scrollToItem(list.firstVisibleItemIndex + 1) }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.licenses = null
+        }
     }
 
     /** Los últimos juegos, con la foto de donde se dejó cada uno. */
@@ -1183,6 +1195,10 @@ class MainActivity : ComponentActivity() {
             onWebKey(web, code, repeat)
             return true
         }
+        ui.licenses?.let { list ->
+            onLicensesKey(list, code, repeat)
+            return true
+        }
         if (ui.askKeys != 0) {
             if (repeat == 0 && code in CONFIRM) answerGameKeys(true)
             if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK)) answerGameKeys(false)
@@ -1815,6 +1831,7 @@ class MainActivity : ComponentActivity() {
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             WEB_ROW -> if (delta > 0) openWebPanel()
+            LICENSES_ROW -> if (delta > 0) ui.licenses = androidx.compose.foundation.lazy.LazyListState()
             CORE_ROW -> if (def != null && delta > 0) {
                 val offered = CoreStore.offer(def)
                 if (offered != null) downloadCore(offered) else CoreStore.removable(def)?.let { removeCore(it) }

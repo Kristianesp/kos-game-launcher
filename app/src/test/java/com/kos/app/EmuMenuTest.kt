@@ -30,8 +30,8 @@ class EmuMenuTest {
 
     @Test
     fun `rows offer load only with a state and nothing but continue and exit before the game runs`() {
-        assertEquals(listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Load, EmuRow.Restart, EmuRow.Exit), emuRows(running = true, hasState = true))
-        assertEquals(listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Restart, EmuRow.Exit), emuRows(running = true, hasState = false))
+        assertEquals(listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Load, EmuRow.Filter, EmuRow.Restart, EmuRow.Exit), emuRows(running = true, hasState = true))
+        assertEquals(listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Filter, EmuRow.Restart, EmuRow.Exit), emuRows(running = true, hasState = false))
         assertEquals(listOf(EmuRow.Continue, EmuRow.Exit), emuRows(running = false, hasState = true))
     }
 
@@ -59,10 +59,10 @@ class EmuMenuTest {
     @Test
     fun `disc and options rows appear only when there is something to change`() {
         assertEquals(
-            listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Load, EmuRow.Disk, EmuRow.Options, EmuRow.Restart, EmuRow.Exit),
+            listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Load, EmuRow.Disk, EmuRow.Filter, EmuRow.Options, EmuRow.Restart, EmuRow.Exit),
             emuRows(running = true, hasState = true, disks = 2, options = true),
         )
-        assertEquals(listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Restart, EmuRow.Exit), emuRows(running = true, hasState = false, disks = 1))
+        assertEquals(listOf(EmuRow.Continue, EmuRow.Save, EmuRow.Filter, EmuRow.Restart, EmuRow.Exit), emuRows(running = true, hasState = false, disks = 1))
         assertEquals(listOf(EmuRow.Continue, EmuRow.Exit), emuRows(running = false, hasState = false, disks = 3, options = true))
     }
 

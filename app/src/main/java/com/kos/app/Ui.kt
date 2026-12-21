@@ -267,6 +267,7 @@ private fun Screens(ui: UiState) {
             AskPanel(S.UPDATE.s, if (ui.updating) ui.updateStatus else S.UPDATE_ASK.s(new.version), if (ui.updating) "" else S.UPDATE_ASK_HINTS.s, accent)
         }
         ui.web?.let { WebPanelScreen(it, accent) }
+        ui.licenses?.let { LicensesScreen(it, accent) }
         ui.message?.let { Toast(it) }
         if (ui.intro) Intro(ready = !ui.loading) { ui.intro = false }
     }
