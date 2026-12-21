@@ -11,11 +11,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -124,6 +126,8 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
     val pitch = remember { Animatable(0f) }
     val here = remember { arrayOf(Offset.Zero) }
     val from = remember(launch) { spot.at?.takeIf { launch && it.isAttached }?.boundsInRoot() }
+    // En la tele ([Lite]), el tamaño al que el cartucho ya está pintado en la lista, para reutilizarlo.
+    val listed = remember(launch) { spot.drawn?.takeIf { Lite && from != null } }
     val disc = spins(def)
     LaunchedEffect(launch) {
         if (!launch) {
@@ -212,7 +216,18 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
                         alpha = if (drop.value < 1f) 1f else 0f
                     },
                 ) {
-                    Solid(def, game, accent, with(density) { side.toDp() }, imageLoader(LocalContext.current), null, thick = !disc, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
+                    if (listed != null) {
+                        // En la tele, el cartucho al tamaño de la lista (sus imágenes ya pintadas) y agrandado por la capa:
+                        // pintar otro juego de imágenes mayores, justo cuando arranca el juego, era memoria y tiempo de más.
+                        val up = side / with(density) { listed.toPx() }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Box(Modifier.requiredSize(listed).graphicsLayer { scaleX = up; scaleY = up }) {
+                                Solid(def, game, accent, listed, imageLoader(LocalContext.current), null, thick = !disc, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
+                            }
+                        }
+                    } else {
+                        Solid(def, game, accent, with(density) { side.toDp() }, imageLoader(LocalContext.current), null, thick = !disc, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
+                    }
                 }
             }
         }

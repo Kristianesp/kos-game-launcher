@@ -85,6 +85,9 @@ const val GENERAL_ROW = 99
 /** «Panel web» en los ajustes generales: abre su pantalla, con el servidor en marcha mientras se ve. */
 const val WEB_ROW = 98
 
+/** «Descargar núcleo» en las opciones de un sistema: solo mientras falte su núcleo integrado y se pueda bajar (ver [CoreStore]). */
+const val CORE_ROW = 97
+
 /** La consola cuyo modelo cambia la opción [id]: la del sistema abierto (68) o la de su fila en los generales. */
 fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
     if (id == 68) def else MODELS.keys.elementAtOrNull(id - MODEL_ROWS)?.let { key -> ui.library.firstOrNull { it.def.id == key && key !in ui.hidden }?.def }
@@ -122,7 +125,7 @@ fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (se
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
 fun systemGroups(def: SystemDef, ui: UiState): List<SettingsGroup> = listOf(
-    group(S.GROUP_OPEN, 8, 29, 60, 14.takeIf { Dual.available }),
+    group(S.GROUP_OPEN, 8, CORE_ROW.takeIf { CoreStore.offer(def) != null }, 29, 60, 14.takeIf { Dual.available }),
     group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
     // El modelo, solo con las tarjetas realistas, que son las que lo enseñan.
@@ -183,6 +186,14 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
             S.EMULATOR, S.HELP_EMULATOR,
             def.options.map { it.label + if (installed(context, it)) "" else "  (${S.NOT_INSTALLED.s})" }, def.options.indexOf(def.active),
         )
+        CORE_ROW -> def?.let { CoreStore.offer(it) }?.let { core ->
+            val name = CORE_NAMES[core] ?: core
+            val value = CoreStore.progress[core]?.let { S.CORE_PROGRESS.s(it) }
+                ?: if (CoreStore.waiting(core)) S.CORE_CONFIRM.s
+                else if (core in CoreStore.failed) S.CORE_RETRY.s
+                else S.CORE_DOWNLOAD.s(CoreStore.megabytes(core) ?: 0)
+            Setting(Launch.Builtin(core).label, S.CORE_HELP.s(name), value = value)
+        } ?: none
         9 -> act(S.UPDATE, S.HELP_UPDATE, ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" })
         10 -> act(S.IN_GAME_MENU, S.HELP_IN_GAME, if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s)
         11 -> if (def == null) none else flip(S.MEDIA_CROP, S.HELP_CROP, cropsMedia(def))
@@ -343,6 +354,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
     GENERAL_ROW -> Icon(G.Sliders, INDIGO)
     WEB_ROW -> Icon(G.Globe, TEAL)
+    CORE_ROW -> Icon(G.Download, GREEN)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
     68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> Icon(G.Card, PINK)

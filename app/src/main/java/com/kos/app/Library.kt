@@ -85,7 +85,8 @@ fun missingEmulators(context: Context): Set<String> =
     SYSTEMS.filter { def -> def.alternatives.any { it is Launch.Builtin } }
         .flatMap { def -> listOf(def.launch) + def.alternatives.filterIsInstance<Launch.Builtin>() }
         .distinctBy { it.key }
-        .filterNot { installed(context, it) }
+        // Un núcleo bajado con CoreStore cuenta como instalado aunque el APK no lo traiga.
+        .filterNot { installed(context, it) || (it is Launch.Builtin && CoreStore.installed(context, it.core) != null) }
         .map { it.key }.toSet()
 
 /**
@@ -250,6 +251,8 @@ fun scanLibrary(context: Context): List<GameSystem> {
     // Cada carpeta roms se lista una sola vez para todos los sistemas; solo se mira en disco si es carpeta
     // la entrada que se llama como uno, y no las demás (en ES-DE hay más de cien).
     val romEntries = romDirs.map { it.listFiles().orEmpty() }
+    // Solo en la tele: los títulos de un gamelist.xml que no ha cambiado no se vuelven a analizar.
+    val gamelists = if (Lite) gamelistCache(context) else null
 
     return SYSTEMS.mapNotNull { def ->
         val folders = romEntries.flatMap { entries ->
@@ -271,7 +274,9 @@ fun scanLibrary(context: Context): List<GameSystem> {
             File(es, "downloaded_media/${def.id}/covers").listFiles()?.forEach { covers[it.nameWithoutExtension] = it }
             if (def.id !in MEDIA_IS_CABINET) File(es, "downloaded_media/${def.id}/physicalmedia").listFiles()?.forEach { media[it.nameWithoutExtension] = it }
             File(es, "downloaded_media/${def.id}/videos").listFiles()?.forEach { videos[it.nameWithoutExtension] = it }
-            readGamelist(File(es, "gamelists/${def.id}/gamelist.xml"), names)
+            val gamelist = File(es, "gamelists/${def.id}/gamelist.xml")
+            // Los títulos del archivo, aplicados en el mismo orden que si se leyera aquí: mismo resultado.
+            if (gamelists != null) names.putAll(gamelists.names(gamelist)) else readGamelist(gamelist, names)
         }
 
         val switch = def.id in SWITCH_SYSTEMS
@@ -300,6 +305,16 @@ fun scanLibrary(context: Context): List<GameSystem> {
         }.sortedBy { it.title.lowercase() }
 
         if (games.isEmpty()) null else GameSystem(def, games)
+    }.also { gamelists?.save(File(context.cacheDir, GAMELIST_CACHE_FILE)) }
+}
+
+/** Caché de títulos de los gamelist.xml, cargada del disco la primera vez que se busca en la tele. */
+private var gamelistCacheLoaded: GamelistCache? = null
+
+private fun gamelistCache(context: Context): GamelistCache = synchronized(GamelistCache::class) {
+    gamelistCacheLoaded ?: GamelistCache(::readGamelist).also {
+        it.load(File(context.cacheDir, GAMELIST_CACHE_FILE))
+        gamelistCacheLoaded = it
     }
 }
 
@@ -439,10 +454,10 @@ fun labelName(file: File?): String =
     else if (file.parentFile?.parentFile?.name == "cartlabels") S.IMAGE_REAL.s
     else LABEL_FOLDERS[file.parentFile?.name]?.s ?: file.nameWithoutExtension
 
-/** Lee los nombres bonitos del gamelist.xml de ES-DE: nombre de archivo -> título. */
-private fun readGamelist(file: File, out: MutableMap<String, String>) {
-    if (!file.isFile) return
-    runCatching {
+/** Lee los nombres bonitos del gamelist.xml de ES-DE: nombre de archivo -> título. Dice si lo leyó entero. */
+private fun readGamelist(file: File, out: MutableMap<String, String>): Boolean {
+    if (!file.isFile) return false
+    return runCatching {
         file.inputStream().use { input ->
             val parser = Xml.newPullParser()
             parser.setInput(input, null)
@@ -472,5 +487,5 @@ private fun readGamelist(file: File, out: MutableMap<String, String>) {
                 event = parser.next()
             }
         }
-    }
+    }.isSuccess
 }

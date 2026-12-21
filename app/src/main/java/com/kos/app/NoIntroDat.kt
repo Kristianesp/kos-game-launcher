@@ -39,7 +39,15 @@ object NoIntroDat {
         }
     }
 
-    private val loaded = HashMap<String, Dat>()
+    /**
+     * Listas ya leídas. En la tele solo las 2 últimas usadas: la pasada va sistema por sistema, así que
+     * no se acumulan todas en memoria hasta el final; como mucho se relee una si se alternan sistemas.
+     * Fuera de la tele no se suelta ninguna hasta [release], como siempre (releer podría volver a bajarla).
+     */
+    private val loaded = object : LinkedHashMap<String, Dat>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Dat>?) = Lite && size > MAX_LOADED
+    }
+    private const val MAX_LOADED = 2
 
     /** Último intento fallido de bajar la lista de cada sistema: no se repite en cada juego. */
     private val failedAt = HashMap<String, Long>()

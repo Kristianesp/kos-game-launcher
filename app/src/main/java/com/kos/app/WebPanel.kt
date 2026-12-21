@@ -82,6 +82,10 @@ class WebPanel(context: Context) {
     @Volatile var changed = false
         private set
 
+    /** Se han importado ajustes: K'Os solo los lee al arrancar, así que se aplican la próxima vez que se abra (o si quien cierra el panel recarga). */
+    @Volatile var settingsChanged = false
+        private set
+
     /** El instalador del sistema, abierto desde aquí tras confirmar en la tele, tapa K'Os: no es salir. */
     @Volatile var installerOpen = false
 
@@ -180,6 +184,9 @@ class WebPanel(context: Context) {
                 "GET" to "/api/apk" -> json(apkJson())
                 "PUT" to "/api/apk" -> uploadApk(req)
                 "GET" to "/api/apps" -> json(apps())
+                "DELETE" to "/api/apps" -> uninstall(req)
+                "GET" to "/api/settings" -> exportSettings()
+                "PUT" to "/api/settings" -> importSettings(req)
                 else -> status(if (req.path in ROUTES) 405 else 404)
             }
         } catch (e: HttpError) {
@@ -428,8 +435,59 @@ class WebPanel(context: Context) {
             val ai = info.applicationInfo ?: return@mapNotNull null
             val size = (listOf(ai.sourceDir) + ai.splitSourceDirs.orEmpty()).sumOf { runCatching { File(it).length() }.getOrDefault(0L) }
             JSONObject().put("name", ai.loadLabel(pm).toString().take(80)).put("package", pkg).put("version", info.versionName?.take(40) ?: "").put("size", size)
+                .put("removable", removable(ai))
         }
         return JSONArray(rows.sortedBy { it.getString("name").lowercase() })
+    }
+
+    /** Las que puso el usuario: las del sistema no se desinstalan desde aquí. */
+    private fun removable(ai: android.content.pm.ApplicationInfo) = ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+
+    /**
+     * Pide al sistema desinstalar una app de la lista. Como al instalar, es el aparato quien confirma: el
+     * sistema enseña su pregunta y sin el sí en el mando no se quita nada.
+     */
+    private fun uninstall(req: HttpRequest): HttpResponse {
+        val pkg = req.query["package"] ?: throw HttpError(400, "package")
+        if (pkg !in backgroundApps(app)) return status(404)
+        val ai = runCatching { app.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: return status(404)
+        if (!removable(ai)) return status(403)
+        val answer = PendingIntent.getBroadcast(
+            app, pkg.hashCode(), Intent(app, WebPanelReceiver::class.java).setAction(WebPanelReceiver.UNINSTALL),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+        return runCatching { app.packageManager.packageInstaller.uninstall(pkg, answer.intentSender) }.fold({ status(202) }, { status(500) })
+    }
+
+    // --- Ajustes ---
+
+    private fun prefs() = app.getSharedPreferences("kos", Context.MODE_PRIVATE)
+
+    /** Los ajustes que pueden viajar a otro aparato, como archivo para descargar. Nada de PIN, cuentas, rutas ni historial: ver [exportable]. */
+    private fun exportSettings(): HttpResponse = HttpResponse(
+        200, body = backupJson(exportable(prefs().all)).toByteArray(Charsets.UTF_8),
+        headers = mapOf("Content-Disposition" to "attachment; filename=\"kos-settings.json\""),
+    )
+
+    /**
+     * Importa un archivo de ajustes del mismo panel (misma sesión y mismo token anti-CSRF que el resto de escrituras).
+     * Se revisa entero antes de tocar nada ([readBackup]): si algo no cuadra, no se aplica nada a medias.
+     */
+    private fun importSettings(req: HttpRequest): HttpResponse {
+        if (req.header("content-length") == null) return status(411)
+        if (req.length > MAX_BACKUP) return status(413)
+        val bytes = req.body.readBytes()
+        if (bytes.size.toLong() != req.length) return status(400)
+        return when (val check = readBackup(bytes.toString(Charsets.UTF_8))) {
+            is BackupCheck.Bad -> HttpResponse(422, body = JSONObject().put("error", check.why.code).toString().toByteArray())
+            is BackupCheck.Ok -> {
+                // Panel cerrado mientras llegaba: no se deja nada escrito.
+                if (!open) return status(503)
+                if (!applyBackup(prefs(), check.values)) return status(500)
+                settingsChanged = true
+                json(JSONObject().put("applied", check.values.size).put("skipped", check.skipped))
+            }
+        }
     }
 
     // --- Respuestas ---
@@ -448,7 +506,7 @@ class WebPanel(context: Context) {
         /** El panel abierto ahora, para la respuesta del instalador. */
         @Volatile var current: WebPanel? = null
         private const val APK_PART = "web.apk.part"
-        private val ROUTES = setOf("/api/session", "/api/logout", "/api/storage", "/api/systems", "/api/games", "/api/bios", "/api/apk", "/api/apps")
+        private val ROUTES = setOf("/api/session", "/api/logout", "/api/storage", "/api/systems", "/api/games", "/api/bios", "/api/apk", "/api/apps", "/api/settings")
     }
 }
 
@@ -482,10 +540,15 @@ class WebPanelReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
             WebPanel.current?.installerOpen = true
-            runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { WebPanel.current?.installed(PackageInstaller.STATUS_FAILURE) }
+            runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { if (intent.action != UNINSTALL) WebPanel.current?.installed(PackageInstaller.STATUS_FAILURE) }
             return
         }
-        WebPanel.current?.installed(status)
+        // El resultado de una desinstalación no es el de un APK enviado: la página vuelve a pedir la lista.
+        if (intent.action != UNINSTALL) WebPanel.current?.installed(status)
+    }
+
+    companion object {
+        const val UNINSTALL = "com.kos.app.web.UNINSTALL"
     }
 }
 
@@ -495,7 +558,10 @@ private val WEB_STRINGS = linkedMapOf(
     "space" to S.WEB_SPACE, "internal" to S.WEB_INTERNAL, "freeOf" to S.WEB_FREE_OF, "systems" to S.WEB_SYSTEMS, "games" to S.WEB_GAMES,
     "noGames" to S.WEB_NO_GAMES, "upload" to S.WEB_UPLOAD, "delete" to S.WEB_DELETE, "deleteSure" to S.WEB_DELETE_SURE, "back" to S.WEB_BACK,
     "bios" to S.WEB_BIOS, "app" to S.WEB_APP, "appHelp" to S.WEB_APP_HELP, "waiting" to S.WEB_APK_WAITING, "installing" to S.WEB_APK_INSTALLING,
-    "installed" to S.WEB_APK_INSTALLED, "rejected" to S.WEB_APK_REJECTED, "failed" to S.WEB_APK_FAILED, "invalid" to S.WEB_APK_INVALID, "incompatible" to S.WEB_APK_INCOMPATIBLE, "appsInstalled" to S.WEB_APPS_INSTALLED,
+    "installed" to S.WEB_APK_INSTALLED, "rejected" to S.WEB_APK_REJECTED, "failed" to S.WEB_APK_FAILED, "invalid" to S.WEB_APK_INVALID, "incompatible" to S.WEB_APK_INCOMPATIBLE, "appsInstalled" to S.WEB_APPS_INSTALLED, "uninstall" to S.WEB_UNINSTALL, "uninstallSure" to S.WEB_UNINSTALL_SURE, "uninstallAsked" to S.WEB_UNINSTALL_ASKED,
     "exists" to S.WEB_EXISTS, "noSpace" to S.WEB_NO_SPACE, "tooBig" to S.WEB_TOO_BIG, "error" to S.WEB_ERROR, "logout" to S.WEB_LOGOUT, "expired" to S.WEB_EXPIRED,
     "plain" to S.WEB_PLAIN, "done" to S.WEB_DONE,
+    "backupTab" to S.WEB_BACKUP_TAB, "backupHelp" to S.WEB_BACKUP_HELP, "backupExport" to S.WEB_BACKUP_EXPORT, "backupImport" to S.WEB_BACKUP_IMPORT,
+    "backupSure" to S.WEB_BACKUP_SURE, "backupExported" to S.WEB_BACKUP_EXPORTED, "backupImported" to S.WEB_BACKUP_IMPORTED,
+    "backupBad" to S.WEB_BACKUP_BAD, "backupVersion" to S.WEB_BACKUP_VERSION,
 )

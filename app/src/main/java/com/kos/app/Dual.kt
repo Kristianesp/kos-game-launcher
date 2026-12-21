@@ -354,13 +354,17 @@ data class Clip(val file: java.io.File, val quiet: Boolean)
 /** Reproductores que esperan a los demás para empezar a la vez (las dos mitades de un vídeo de DS). */
 private val waiting = ArrayList<android.media.MediaPlayer>()
 
+/** En la tele ([Lite]), el vídeo de vista previa que ya se ha visto entero: no se repite y vuelve la carátula. */
+private var playedOut by mutableStateOf<java.io.File?>(null)
+
 /**
  * Vídeo del juego en bucle dentro de su hueco. Es invisible hasta que pinta su primer fotograma y
  * entonces se funde sobre lo que haya debajo: no se ve el hueco vacío mientras carga.
  * Con [together] > 1 espera a que estén listos tantos reproductores para arrancar sincronizados.
+ * Con [once] (en la tele, salvo en el visor) se ve una vez y avisa a [clipOf] para que vuelva la carátula.
  */
 @Composable
-internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, together: Int = 1, onShown: () -> Unit = {}) {
+internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, together: Int = 1, once: Boolean = Lite, onShown: () -> Unit = {}) {
     var aspect by remember(file) { mutableStateOf(4f / 3f) }
     var visible by remember(file) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(450), label = "video")
@@ -395,7 +399,9 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
                             runCatching {
                                 player.setSurface(android.view.Surface(texture))
                                 player.setDataSource(file.path)
-                                player.isLooping = true
+                                player.isLooping = !once
+                                // Una vez visto vuelve la carátula: en bucle tenía la tele pintando sin parar.
+                                if (once) player.setOnCompletionListener { playedOut = file }
                                 if (mute) player.setVolume(0f, 0f)
                                 player.setOnPreparedListener {
                                     if (it.videoWidth > 0 && it.videoHeight > 0) aspect = it.videoWidth.toFloat() / it.videoHeight
@@ -455,11 +461,13 @@ internal fun clipOf(ui: UiState, game: Game, on: Boolean): Clip? {
     LaunchedEffect(game, video, Dual.videoDelay) {
         ready = false
         if (video != null) {
+            // Al volver a elegirlo se puede ver otra vez.
+            if (playedOut == video) playedOut = null
             delay(Dual.videoDelay * 1000L)
             ready = true
         }
     }
-    return if (ready && video != null) Clip(video, ui.music.playing || !Dual.videoSound) else null
+    return if (ready && video != null && playedOut != video) Clip(video, ui.music.playing || !Dual.videoSound) else null
 }
 
 /**
@@ -477,8 +485,8 @@ fun Viewer(ui: UiState, display: Int) {
     if (!first && !split) return
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { ui.viewer = null } }, contentAlignment = Alignment.Center) {
         when {
-            video != null && split -> Video(video, quiet = !first || ui.music.playing, fit = if (first) Fit.Top else Fit.Bottom, together = 2)
-            video != null -> Video(video, quiet = ui.music.playing)
+            video != null && split -> Video(video, quiet = !first || ui.music.playing, fit = if (first) Fit.Top else Fit.Bottom, together = 2, once = false)
+            video != null -> Video(video, quiet = ui.music.playing, once = false)
             game.cover != null -> coil.compose.AsyncImage(
                 model = game.cover, imageLoader = imageLoader(androidx.compose.ui.platform.LocalContext.current), contentDescription = game.title,
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, modifier = Modifier.fillMaxSize(),

@@ -116,10 +116,11 @@ function showApp() {
 
 function selectTab(name) {
   document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-  ['systems', 'bios', 'apk'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
+  ['systems', 'bios', 'apk', 'settings'].forEach((n) => { $('tab-' + n).hidden = n !== name; });
   if (name === 'systems') { closeSystem(); loadSystems(); }
   if (name === 'bios') loadBios();
   if (name === 'apk') pollApk();
+  if (name === 'settings') backupMessage('', true);
 }
 
 async function loadSpace() {
@@ -267,6 +268,23 @@ async function loadApps() {
     const name = el('span', 'name', a.name);
     name.append(el('code', 'pkg', a.package));
     li.append(name, el('span', 'size', [a.version, bytes(a.size)].filter(Boolean).join(' · ')));
+    if (a.removable) {
+      const del = el('button', 'ghost danger', t('uninstall'));
+      del.type = 'button';
+      del.addEventListener('click', async () => {
+        if (!window.confirm(t('uninstallSure', a.name))) return;
+        del.disabled = true;
+        try {
+          const res = await api('DELETE', '/api/apps?package=' + encodeURIComponent(a.package));
+          if (res.status === 202) {
+            // Se confirma en el aparato: la lista se vuelve a pedir un par de veces mientras tanto.
+            del.textContent = t('uninstallAsked');
+            [4000, 10000, 20000].forEach((ms) => setTimeout(() => { if (!$('tab-apk').hidden) { loadApps(); loadSpace(); } }, ms));
+          } else { window.alert(problem(res.status)); del.disabled = false; }
+        } catch (e) { if (!(e instanceof Expired)) window.alert(t('error')); }
+      });
+      li.append(del);
+    }
     return li;
   }));
 }
@@ -282,6 +300,50 @@ async function pollApk() {
   loadApps();
   await tick();
   apkTimer = setInterval(tick, 1500);
+}
+
+// --- Ajustes: se bajan a un archivo y se suben en otro aparato; el servidor decide qué viaja ---
+
+function backupMessage(text, ok) {
+  const box = $('backup-msg');
+  box.textContent = text;
+  box.className = 'msg' + (ok ? ' ok' : '');
+}
+
+async function exportSettings() {
+  try {
+    const res = await api('GET', '/api/settings');
+    if (!res.ok) { backupMessage(problem(res.status), false); return; }
+    const url = URL.createObjectURL(await res.blob());
+    const link = el('a');
+    link.href = url;
+    link.download = 'kos-settings.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    backupMessage(t('backupExported'), true);
+  } catch (e) { if (!(e instanceof Expired)) backupMessage(t('error'), false); }
+}
+
+async function importSettings(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  // Mismo tope que el servidor, que es quien manda: así se ahorra subir un archivo que no es.
+  if (file.size > 256 * 1024) { backupMessage(t('tooBig'), false); return; }
+  if (!window.confirm(t('backupSure'))) return;
+  try {
+    const res = await api('PUT', '/api/settings', file);
+    if (res.ok) {
+      const done = await res.json();
+      backupMessage(t('backupImported', done.applied, done.skipped), true);
+      return;
+    }
+    let why = '';
+    if (res.status === 422) { try { why = (await res.json()).error; } catch (e) { /* sin detalle */ } }
+    backupMessage(res.status !== 422 ? problem(res.status) : why === 'version' ? t('backupVersion') : t('backupBad'), false);
+  } catch (e) { if (!(e instanceof Expired)) backupMessage(t('error'), false); }
 }
 
 // --- Arranque ---
@@ -304,6 +366,8 @@ async function start() {
     await uploadAll(e.target, $('apk-uploads'), (f) => '/api/apk?name=' + encodeURIComponent(f.name));
     pollApk();
   });
+  $('backup-export').addEventListener('click', exportSettings);
+  $('backup-file').addEventListener('change', (e) => importSettings(e.target));
   const res = await fetch('/api/session', { credentials: 'same-origin', cache: 'no-store' }).catch(() => null);
   if (res && res.ok) { csrf = (await res.json()).csrf; showApp(); return; }
   showLogin('');

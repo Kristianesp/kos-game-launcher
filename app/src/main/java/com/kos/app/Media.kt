@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -1826,6 +1828,9 @@ internal class Spot {
     /** Cómo está girado en ese momento, para seguir desde ahí. */
     var yaw = 0f
     var pitch = 0f
+
+    /** El tamaño al que está pintado en la lista: en la tele, [Insert] reutiliza esas imágenes. */
+    var drawn: Dp? = null
 }
 
 internal val LocalSpot = compositionLocalOf<Spot?> { null }
@@ -1841,13 +1846,13 @@ internal fun MediaCover(
 ) {
     val spot = LocalSpot.current
     val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    if (chosen) SideEffect { at[0]?.let { spot?.at = it } }
     val disc = spins(def)
     // No se ladea ni coge grosor hasta que la selección se para: al pasar juegos deprisa no se prepara nada.
     var held by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     // Los cartuchos alargados se dibujan algo mayores que su hueco, centrados en él.
     val drawn = size * mediaGrow(def, game)
+    if (chosen) SideEffect { at[0]?.let { spot?.at = it }; spot?.drawn = drawn }
     val px = with(density) { drawn.roundToPx() }
     LaunchedEffect(tilt, game) {
         held = false
@@ -2030,7 +2035,7 @@ private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
     fun bake(draw: DrawScope.() -> Unit): ImageBitmap {
         val img = ImageBitmap(px, px)
         CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat()), draw)
-        return img
+        return onGpu(img)
     }
     val made = glossed(cart.color) { Baked(
         wall = bake { wall(cart) },
@@ -2041,10 +2046,24 @@ private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
         front = if (cart.bevel == null) null else bake { drawPath(cart.outline(cart.inset(body(cart), 0f)), Color.White) },
     ) }
     synchronized(BAKED) {
-        if (BAKED.size >= 3) BAKED.remove(BAKED.keys.first())
+        // En la tele, con poca memoria, solo el elegido y el anterior: al abrir el juego se reutiliza el de la lista.
+        if (BAKED.size >= if (Lite) 2 else 3) BAKED.remove(BAKED.keys.first())
         BAKED[cart to px] = made
     }
     return made
+}
+
+/**
+ * En la tele ([Lite]), la imagen ya pintada pasa a la memoria de la GPU: si no, estaba dos veces, en
+ * píxeles y en textura. Si no se puede, sigue la de siempre. Solo para imágenes recién pintadas que
+ * nadie más tiene, porque la original se suelta; y nunca para pintar encima otras imágenes.
+ */
+private fun onGpu(img: ImageBitmap): ImageBitmap {
+    if (!Lite) return img
+    val soft = img.asAndroidBitmap()
+    val gpu = runCatching { soft.copy(android.graphics.Bitmap.Config.HARDWARE, false) }.getOrNull() ?: return img
+    soft.recycle()
+    return gpu.asImageBitmap()
 }
 
 /**
@@ -2275,7 +2294,8 @@ private data class FaceKey(val cart: Cartridge, val px: Int, val accent: Int, va
 
 /** [FaceKey.plain]: sin el hueco de la etiqueta, plástico liso (Master System con la etiqueta real arriba). */
 private val FACES = object : LinkedHashMap<FaceKey, ImageBitmap>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FaceKey, ImageBitmap>?) = size > 12
+    // En la tele guarda menos: las que están en pantalla las retiene cada una igualmente.
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FaceKey, ImageBitmap>?) = size > if (Lite) 4 else 12
 }
 
 /** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
@@ -2330,7 +2350,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
     val tint = if (cart.tinted) lit.toArgb() else 0
     val face = remember(cart, px, tint, realTop) {
         FACES.getOrPut(FaceKey(cart, px, tint, realTop)) {
-            ImageBitmap(px, px).also { img ->
+            onGpu(ImageBitmap(px, px).also { img ->
                 CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
                     val b = Rect(left.toPx(), top.toPx(), (left + w).toPx(), (top + h).toPx())
                     val path = cart.outline(b)
@@ -2342,7 +2362,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
                     cart.mark?.let { engrave(measurer, def.id == "gba", b.part(it), cart.color) }
                     }
                 }
-            }
+            })
         }
     }
     Box(Modifier.size(size)) {
@@ -2607,8 +2627,9 @@ private val NearlyFit = object : ContentScale {
 @Composable
 private fun Label(cover: java.io.File, game: Game, loader: ImageLoader, crop: Boolean) {
     if (!crop) {
-        // El difuminado es de Android 12; antes queda la misma copia, solo oscurecida.
-        val soft = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier
+        // El difuminado es de Android 12; antes queda la misma copia, solo oscurecida. En la tele ([Lite]) también
+        // va sin él: cada cartucho a la vista sumaba una capa difuminada más para la GPU.
+        val soft = if (!Lite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier
         AsyncImage(
             model = cover, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Crop,
             alpha = 0.5f, modifier = Modifier.fillMaxSize().then(soft),

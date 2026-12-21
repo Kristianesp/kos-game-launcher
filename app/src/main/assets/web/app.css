@@ -109,5 +109,8 @@ main { flex: 1; width: 100%; max-width: 980px; margin: 0 auto; padding: 20px 16p
   .grid { grid-template-columns: 1fr 1fr; }
 }
 
+.msg.ok { color: var(--ok); }
+#backup-msg { margin-top: 12px; }
+
 .sub { margin: 24px 0 8px; font-size: 15px; color: var(--muted); font-weight: 600; }
 .files .pkg { display: block; color: var(--muted); font-size: 12px; }

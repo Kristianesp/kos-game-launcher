@@ -676,6 +676,30 @@ internal object Pad {
     }
 }
 
+/**
+ * La leyenda [hints] dicha con las teclas del mando a distancia de la tele, que solo tiene cruceta, OK, ATRÁS y
+ * MENÚ: A es OK, B es [back], START es [menu] e Y es OK mantenido ([hold]). Lo que pide un botón que el mando no
+ * tiene (X, gatillos, SELECT) no se enseña. Las que ya están escritas para él (con OK) se dejan como están.
+ */
+internal fun remoteHints(hints: String, back: String, menu: String, hold: String): String {
+    val all = hints.split("     ")
+    if (all.any { it.substringBefore("  ").let { cap -> cap == "OK" || cap == back || cap == menu } }) return hints
+    return all.mapNotNull { hint ->
+        val cap = hint.substringBefore("  ")
+        val action = hint.substringAfter("  ", "")
+        when {
+            cap == "A" -> "OK  $action"
+            cap == "B" -> "$back  $action"
+            cap == "START" -> "$menu  $action"
+            cap == "Y" -> "OK  $hold: ${action.replaceFirstChar { it.lowercase() }}"
+            cap.split(' ', '/', '+').filter { it.isNotEmpty() }.all { it in ARROWS } -> hint
+            else -> null
+        }
+    }.joinToString("     ")
+}
+
+private val ARROWS = setOf("↑", "↓", "←", "→")
+
 /** Etiqueta de tecla de la leyenda para un botón; las cuatro direcciones se reducen a «↑» y «←». Null si no hay tecla. */
 internal fun pressCap(keyCode: Int): String? = when (keyCode) {
     android.view.KeyEvent.KEYCODE_BUTTON_A -> Pad.caps("A")
@@ -706,9 +730,11 @@ internal fun Hints(hints: String, modifier: Modifier = Modifier, visible: Boolea
         return
     }
     val vfx = VisualEffects
+    // Con el mando de la tele en la mano, cualquier leyenda habla de sus teclas y calla las que no tiene.
+    val told = if (Press.remote) remoteHints(hints, S.HINT_KEY_BACK.s, S.HINT_KEY_MENU.s, S.HINT_KEY_HOLD.s) else hints
     // Cada ayuda es «BOTÓN  acción»: el botón se dibuja como una tecla física con relieve y la acción al lado.
     Row(modifier.padding(bottom = 15.dp).fitWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        hints.split("     ").forEachIndexed { index, hint ->
+        told.split("     ").forEachIndexed { index, hint ->
             if (index > 0) Spacer(Modifier.width(14.dp))
             val cap = hint.substringBefore("  ")
             // La tecla A toma el acento del sistema solo con efectos y si hay acento.
@@ -1239,7 +1265,7 @@ private class Coverage(private val path: String) : coil.transform.Transformation
 @Composable
 internal fun SystemLogo(art: java.io.File, name: String, scale: Float = 1f) {
     val context = LocalContext.current
-    val request = remember(art) { coil.request.ImageRequest.Builder(context).data(art).transformations(Trim).allowHardware(false).build() }
+    val request = remember(art) { coil.request.ImageRequest.Builder(context).data(art).transformations(if (Lite) listOf(Trim, Gpu) else listOf(Trim)).allowHardware(false).build() }
     val loader = imageLoader(context)
     // Todos ocupan parecido: los alargados mandan por ancho y los de dos líneas (NES, SNES) crecen en alto.
     var aspect by remember(art) { mutableStateOf(6.6f) }
@@ -1293,6 +1319,17 @@ private object Trim : coil.transform.Transformation {
     }
 }
 
+/**
+ * En la tele ([Lite]), el dibujo ya recortado y medido pasa a la memoria de la GPU: en píxeles estaba dos
+ * veces, una para leerlo y otra como textura. Va el último, porque los otros pasos leen los píxeles.
+ */
+private object Gpu : coil.transform.Transformation {
+    override val cacheKey = "gpu"
+
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap =
+        runCatching { input.copy(android.graphics.Bitmap.Config.HARDWARE, false) }.getOrNull() ?: input
+}
+
 /** Parte del lado del hueco que ocupa un dibujo cuadrado; los alargados se compensan para pesar lo mismo. */
 private const val ART_WEIGHT = 0.74f
 
@@ -1306,7 +1343,7 @@ internal fun SystemArt(art: java.io.File, def: SystemDef, style: CardStyle, modi
     var aspect by remember(art) { mutableStateOf(1f) }
     // Teñido de un color, además se mide si queda en una mancha; [solid] lo cuenta al cargar.
     val request = remember(art, tint != null) {
-        coil.request.ImageRequest.Builder(context).data(art).transformations(if (tint != null) listOf(Trim, Coverage(art.path)) else listOf(Trim)).allowHardware(false).build()
+        coil.request.ImageRequest.Builder(context).data(art).transformations(listOfNotNull(Trim, if (tint != null) Coverage(art.path) else null, if (Lite) Gpu else null)).allowHardware(false).build()
     }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = min(maxWidth.value, maxHeight.value)

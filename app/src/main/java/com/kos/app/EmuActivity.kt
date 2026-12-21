@@ -30,6 +30,7 @@ import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
 import com.swordfish.libretrodroid.LibretroDroid
+import com.swordfish.libretrodroid.Variable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -87,14 +88,25 @@ internal fun writeAtomically(target: File, bytes: ByteArray) {
     }
 }
 
-/** Filas del menú del motor integrado. */
-internal enum class EmuRow { Continue, Save, Load, Restart, Exit }
+/** Ranuras de estado del menú; la 1 es el estado de siempre. */
+internal const val STATE_SLOTS = 4
 
-/** Las filas que se ofrecen: guardar y reiniciar con el juego ya en marcha; cargar, si además hay estado. */
-internal fun emuRows(running: Boolean, hasState: Boolean): List<EmuRow> = listOfNotNull(
+/** Archivo de la ranura [slot] (1 a [STATE_SLOTS]): la 1 es [base] tal cual, para no perder los estados de antes. */
+internal fun slotFile(base: File, slot: Int): File = if (slot <= 1) base else File(base.parentFile, "${base.name}$slot")
+
+/** Filas del menú del motor integrado. */
+internal enum class EmuRow { Continue, Save, Load, Disk, Options, Restart, Exit }
+
+/**
+ * Las filas que se ofrecen: guardar y reiniciar con el juego ya en marcha; cargar, si además hay algún estado;
+ * el disco, si el juego tiene más de uno; las opciones, si el núcleo declara alguna.
+ */
+internal fun emuRows(running: Boolean, hasState: Boolean, disks: Int = 0, options: Boolean = false): List<EmuRow> = listOfNotNull(
     EmuRow.Continue,
     EmuRow.Save.takeIf { running },
     EmuRow.Load.takeIf { running && hasState },
+    EmuRow.Disk.takeIf { running && disks > 1 },
+    EmuRow.Options.takeIf { running && options },
     EmuRow.Restart.takeIf { running },
     EmuRow.Exit,
 )
@@ -102,11 +114,70 @@ internal fun emuRows(running: Boolean, hasState: Boolean): List<EmuRow> = listOf
 /** Fila elegida tras moverse [delta] entre [count] filas, sin dar la vuelta. */
 internal fun moveRow(selected: Int, delta: Int, count: Int): Int = (selected + delta).coerceIn(0, (count - 1).coerceAtLeast(0))
 
+/** Valor elegido tras moverse [delta] entre [count] (ranura, disco, opción): da la vuelta, son pocos. */
+internal fun cycle(index: Int, delta: Int, count: Int): Int = if (count <= 0) 0 else Math.floorMod(index + delta, count)
+
+/** Una opción del núcleo: clave, nombre, valores posibles y el elegido. */
+internal data class CoreOption(val key: String, val name: String, val values: List<String>, val value: String)
+
+/**
+ * LibretroDroid da la descripción tal como la declara el núcleo, «Nombre; valor1|valor2|…» (el primero es el de
+ * fábrica). Una variable sin valores (p. ej. una guardada que este núcleo ya no tiene) no se ofrece.
+ */
+internal fun coreOption(key: String?, value: String?, description: String?): CoreOption? {
+    if (key.isNullOrEmpty() || description == null) return null
+    val cut = description.indexOf(';')
+    if (cut < 0) return null
+    val values = description.substring(cut + 1).trimStart().split('|').filter { it.isNotEmpty() }
+    if (values.size < 2) return null
+    val name = description.substring(0, cut).trim().ifEmpty { key }
+    return CoreOption(key, name, values, value?.takeIf { it in values } ?: values.first())
+}
+
+/** La opción con el valor [delta] pasos más allá. */
+internal fun CoreOption.step(delta: Int): CoreOption =
+    copy(value = values[cycle(values.indexOf(value).coerceAtLeast(0), delta, values.size)])
+
+/** Clave en las preferencias de las opciones: por núcleo, porque cada uno tiene las suyas. */
+internal fun optionPref(core: String, key: String) = "$core:$key"
+
+/** Las opciones guardadas de [core], como clave y valor, entre todas las preferencias [all]. */
+internal fun savedOptions(core: String, all: Map<String, *>): List<Pair<String, String>> {
+    val prefix = "$core:"
+    return all.mapNotNull { (k, v) ->
+        if (!k.startsWith(prefix) || v !is String || k.length == prefix.length) null else k.substring(prefix.length) to v
+    }.sortedBy { it.first }
+}
+
+/** Primera fila a la vista de una lista de [count] con [size] a la vez, con la elegida hacia el centro. */
+internal fun listWindow(selected: Int, count: Int, size: Int): Int =
+    (selected - size / 2).coerceIn(0, (count - size).coerceAtLeast(0))
+
+/** Recorta un texto que no cabe en la fila. */
+internal fun clip(text: String, max: Int): String = if (text.length <= max) text else text.take(max - 1).trimEnd() + "…"
+
+/** Puertos del núcleo (jugadores) que se reparten entre mandos. */
+internal const val PAD_PORTS = 4
+
+/**
+ * Puerto del mando [id]: el primero que se usa es el jugador 1, el siguiente el 2, y así; [order] los recuerda.
+ * Si ya no quedan puertos, al jugador 1.
+ */
+internal fun padPort(order: MutableList<Int>, id: Int, ports: Int = PAD_PORTS): Int {
+    val index = order.indexOf(id)
+    if (index >= 0) return index
+    if (order.size >= ports) return 0
+    order += id
+    return order.size - 1
+}
+
 private val coresInApk = HashMap<String, Boolean>()
 
 /** Si el núcleo viene en el APK para el ABI de este proceso. Sin extraer las bibliotecas, se mira dentro del APK. */
 fun builtinInstalled(context: Context, core: String): Boolean {
     if (builtinCore(core) == null) return false
+    // Antes que la caché: uno bajado con CoreStore puede llegar después de haber mirado el APK.
+    if (CoreStore.installed(context, core) != null) return true
     return synchronized(coresInApk) {
         coresInApk.getOrPut(core) {
             runCatching {
@@ -150,7 +221,10 @@ class EmuActivity : ComponentActivity() {
     private var sram: File? = null
     private var savedSram: ByteArray? = null
     private var state: File? = null
-    private val held = HashSet<Int>()
+
+    /** Lo pulsado, por puerto y tecla, y el orden en que se han usado los mandos (su puerto). */
+    private val held = HashSet<Pair<Int, Int>>()
+    private val ports = ArrayList<Int>()
     private val handler = Handler(Looper.getMainLooper())
     private val createdAt = SystemClock.elapsedRealtime()
     private var firstFrameMs = -1L
@@ -163,11 +237,33 @@ class EmuActivity : ComponentActivity() {
     private var rows by mutableStateOf(listOf(EmuRow.Continue, EmuRow.Exit))
     private var selected by mutableStateOf(0)
 
+    /** Ranura elegida para guardar y cargar (se recuerda mientras dura el juego) y las que tienen algo. */
+    private var slot by mutableStateOf(1)
+    private var slotsUsed by mutableStateOf(emptySet<Int>())
+
+    /** Discos del juego y el puesto (desde 0); se leen tras el primer fotograma. */
+    private var disks by mutableStateOf(0)
+    private var disk by mutableStateOf(0)
+
+    /** Lista de opciones del núcleo, abierta desde el menú. */
+    private var optionsOpen by mutableStateOf(false)
+    private var options by mutableStateOf(emptyList<CoreOption>())
+    private var optionSel by mutableStateOf(0)
+
+    /** Opciones elegidas, por núcleo: preferencias propias de este proceso; las "kos" son del lanzador. */
+    private val optionPrefs by lazy { getSharedPreferences("emu_options", MODE_PRIVATE) }
+
+    /** Capa raíz, la vista del menú (null hasta que se crea) y la ROM para su título. */
+    private var frame: FrameLayout? = null
+    private var menu: ComposeView? = null
+    private var menuRom: File? = null
+
     /** Se está guardando o cargando: el menú no atiende hasta que acabe. */
     private var busy = false
 
-    /** Última dirección vertical de la cruceta analógica (HAT) en el menú, para moverse una vez por pulsación. */
+    /** Última dirección de la cruceta analógica (HAT) en el menú, para moverse una vez por pulsación. */
     private var hat = 0
+    private var hatX = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -187,20 +283,28 @@ class EmuActivity : ComponentActivity() {
         // El núcleo va por su nombre: sin extraer las bibliotecas (lo normal), no está en nativeLibraryDir y
         // el enlazador lo encuentra dentro del APK; extraídas, también lo busca allí.
         val data = GLRetroViewData(this).apply {
-            coreFilePath = coreLibrary(core)
+            // Uno descargado va por su ruta; los del APK, por su nombre.
+            coreFilePath = CoreStore.path(this@EmuActivity, core)?.absolutePath ?: coreLibrary(core)
             gameFilePath = rom.absolutePath
             systemDirectory = File(root, "RetroArch/system").absolutePath
             savesDirectory = saves.absolutePath
             saveRAMState = savedSram
             preferLowLatencyAudio = true
+            // Las opciones del núcleo que se cambiaron en el menú, desde el arranque.
+            variables = savedOptions(core, optionPrefs.all).map { (key, value) -> Variable(key, value, "") }.toTypedArray()
         }
         val view = GLRetroView(this, data)
         this.view = view
         lifecycle.addObserver(view)
-        setContentView(FrameLayout(this).apply {
-            addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(menuView(rom), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        })
+        val frame = FrameLayout(this).apply { addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+        this.frame = frame
+        menuRom = rom
+        // Las preferencias (idioma, botones, efectos, tema) se leen siempre al arrancar, abra o no el menú.
+        loadMenuPrefs()
+        // En la tele el menú (Compose) se crea la primera vez que se abre: casi nunca se abre y así el
+        // juego arranca sin cargar Compose. En las portátiles, como siempre, desde el principio.
+        if (!isTelevision(this)) addMenu()
+        setContentView(frame)
 
         lifecycleScope.launch {
             // Contar cada fotograma despierta el hilo principal decenas de veces por segundo: solo para el
@@ -226,6 +330,19 @@ class EmuActivity : ComponentActivity() {
         if (ready) return
         ready = true
         firstFrameMs = SystemClock.elapsedRealtime() - createdAt
+        readDisks()
+    }
+
+    /** Cuántos discos tiene el juego y cuál está puesto: el núcleo lo sabe ya cargado, en su hilo. */
+    private fun readDisks() {
+        val view = view ?: return
+        lifecycleScope.launch {
+            val (count, current) = withContext(Dispatchers.IO) {
+                runCatching { view.getAvailableDisks(true) to view.getCurrentDisk(true) }.getOrDefault(0 to 0)
+            }
+            disks = count
+            disk = current.coerceIn(0, (count - 1).coerceAtLeast(0))
+        }
     }
 
     // Autoguardado y diagnóstico, solo con el juego a la vista: al pararse, onPause ya ha guardado la SRAM.
@@ -242,32 +359,54 @@ class EmuActivity : ComponentActivity() {
         super.onStop()
     }
 
-    /** El menú, con el aspecto del de RetroArch y el tema del lanzador (este proceso no lo tiene cargado). */
-    private fun menuView(rom: File): ComposeView {
+    /** Lo que el menú necesita de las preferencias del lanzador (este proceso no lo tiene cargado). */
+    private fun loadMenuPrefs() {
         val prefs = getSharedPreferences("kos", MODE_PRIVATE)
         if (I18n.choice == null) I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
         VisualEffects = prefs.getBoolean("vfx", true)
         Pad.nintendo = prefs.getBoolean("pad_nintendo", false)
         loadSkin(prefs)
+    }
+
+    /** Añade el menú encima del juego, una sola vez. */
+    private fun addMenu() {
+        if (menu != null) return
+        val frame = frame ?: return
+        val rom = menuRom ?: return
+        menu = menuView(rom).also { frame.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+    }
+
+    /** El menú, con el aspecto del de RetroArch y el tema del lanzador. */
+    private fun menuView(rom: File): ComposeView {
         val def = intent.getStringExtra(EXTRA_SYSTEM).let { id -> SYSTEMS.firstOrNull { it.id == id } }
         val title = intent.getStringExtra(EXTRA_TITLE) ?: rom.nameWithoutExtension
         return ComposeView(this).apply {
             isFocusable = false
             setContent {
-                if (menuOpen) {
+                val accent = def?.let { colorOf(it) } ?: Muted
+                if (menuOpen && optionsOpen) {
+                    // Solo las que caben, con la elegida a la vista; la nota dice por cuál se va.
+                    val first = listWindow(optionSel, options.size, OPTION_ROWS)
+                    val lines = options.drop(first).take(OPTION_ROWS).map { MenuLine(clip(it.name, 22), clip(it.value, 12)) }
+                    val note = if (options.size > OPTION_ROWS) "${optionSel + 1}/${options.size}" else null
+                    MenuScreen(lines.size) {
+                        MenuPanel(S.EMU_MENU_OPTIONS.s, accent, lines, optionSel - first, note, hints = listOf(S.EMU_MENU_HINTS_OPTIONS.s))
+                    }
+                } else if (menuOpen) {
+                    val slotText = if (slot in slotsUsed) S.EMU_MENU_SLOT.s(slot) else S.EMU_MENU_SLOT_EMPTY.s(slot)
                     val lines = rows.map { row ->
-                        MenuLine(
-                            when (row) {
-                                EmuRow.Continue -> S.MENU_CONTINUE.s
-                                EmuRow.Save -> S.MENU_SAVE.s
-                                EmuRow.Load -> S.MENU_LOAD.s
-                                EmuRow.Restart -> S.MENU_RESTART.s
-                                EmuRow.Exit -> S.MENU_EXIT.s
-                            },
-                        )
+                        when (row) {
+                            EmuRow.Continue -> MenuLine(S.MENU_CONTINUE.s)
+                            EmuRow.Save -> MenuLine(S.MENU_SAVE.s, slotText)
+                            EmuRow.Load -> MenuLine(S.MENU_LOAD.s, slotText)
+                            EmuRow.Disk -> MenuLine(S.EMU_MENU_DISK.s, "${disk + 1}/$disks")
+                            EmuRow.Options -> MenuLine(S.EMU_MENU_OPTIONS.s)
+                            EmuRow.Restart -> MenuLine(S.MENU_RESTART.s)
+                            EmuRow.Exit -> MenuLine(S.MENU_EXIT.s)
+                        }
                     }
                     MenuScreen(lines.size) {
-                        MenuPanel(title, def?.let { colorOf(it) } ?: Muted, lines, selected, note = null, hints = listOf(S.HINTS_MENU.s))
+                        MenuPanel(title, accent, lines, selected, note = null, hints = listOf(S.HINTS_MENU.s))
                     }
                 }
             }
@@ -345,11 +484,13 @@ class EmuActivity : ComponentActivity() {
 
     /** Suelta en el núcleo todo lo pulsado, para que nada se quede apretado mientras está el menú. */
     private fun releaseAll(view: GLRetroView) {
-        held.forEach { view.sendKeyEvent(KeyEvent.ACTION_UP, it, 0) }
+        held.forEach { (port, code) -> view.sendKeyEvent(KeyEvent.ACTION_UP, code, port) }
         held.clear()
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, 0f, 0f, 0)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, 0)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f, 0)
+        for (port in 0 until ports.size.coerceAtLeast(1)) {
+            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, 0f, 0f, port)
+            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, 0f, 0f, port)
+            view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, 0f, 0f, port)
+        }
     }
 
     private fun openMenu() {
@@ -357,30 +498,94 @@ class EmuActivity : ComponentActivity() {
         if (menuOpen || leaving) return
         releaseAll(view)
         pauseCore()
-        rows = emuRows(ready, state?.isFile == true)
+        val base = state
+        slotsUsed = if (base == null) emptySet() else (1..STATE_SLOTS).filterTo(HashSet()) { slotFile(base, it).isFile }
+        // Con el núcleo en pausa se pueden leer sus opciones sin pisarle.
+        options = if (ready) readOptions(view) else emptyList()
+        rows = emuRows(ready, slotsUsed.isNotEmpty(), disks, options.isNotEmpty())
         selected = 0
+        optionsOpen = false
+        optionSel = 0
         hat = 0
+        hatX = 0
+        addMenu()
         menuOpen = true
     }
 
     private fun closeMenu() {
         if (!menuOpen) return
         menuOpen = false
+        optionsOpen = false
         resumeCore()
     }
 
+    /** Las opciones que el núcleo declara, con su valor actual. */
+    private fun readOptions(view: GLRetroView): List<CoreOption> =
+        runCatching { view.getVariables().mapNotNull { coreOption(it.key, it.value, it.description) } }.getOrDefault(emptyList())
+
+    /** Arriba y abajo: la fila del menú o la opción. */
+    private fun move(delta: Int) {
+        if (optionsOpen) optionSel = moveRow(optionSel, delta, options.size)
+        else selected = moveRow(selected, delta, rows.size)
+    }
+
+    /** Izquierda y derecha: la ranura, el disco o el valor de la opción. */
+    private fun change(delta: Int) {
+        if (optionsOpen) return changeOption(delta)
+        when (rows.getOrNull(selected)) {
+            EmuRow.Save, EmuRow.Load -> slot = cycle(slot - 1, delta, STATE_SLOTS) + 1
+            EmuRow.Disk -> changeDisk(delta)
+            else -> Unit
+        }
+    }
+
+    /** Cambia la opción elegida en el núcleo (en pausa: la recoge al seguir) y la guarda para la próxima vez. */
+    private fun changeOption(delta: Int) {
+        val option = options.getOrNull(optionSel)?.step(delta) ?: return
+        options = options.toMutableList().also { it[optionSel] = option }
+        runCatching { view?.updateVariables(Variable(option.key, option.value, "")) }
+            .onFailure { Log.w(TAG, "core=$core option_failed=${it.javaClass.simpleName}") }
+        optionPrefs.edit().putString(optionPref(core, option.key), option.value).apply()
+    }
+
+    /** Pone otro disco: el núcleo lo hace en su hilo; el menú espera. */
+    private fun changeDisk(delta: Int) {
+        val view = view ?: return
+        if (disks < 2) return
+        val next = cycle(disk, delta, disks)
+        busy = true
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { view.changeDisk(next, true) }.isSuccess }
+            busy = false
+            if (ok) disk = next else Log.w(TAG, "core=$core disk_failed")
+        }
+    }
+
+    /** Atrás: de las opciones al menú; del menú, al juego. */
+    private fun back() {
+        if (optionsOpen) optionsOpen = false else closeMenu()
+    }
+
     private fun accept() {
+        if (optionsOpen) return changeOption(1)
+        val file = state?.let { slotFile(it, slot) }
         when (rows.getOrNull(selected)) {
             EmuRow.Continue -> closeMenu()
-            EmuRow.Save -> runOnCore(S.STATE_SAVE_FAILED) { view, file ->
+            EmuRow.Save -> runOnCore(S.STATE_SAVE_FAILED, file) { view, target ->
                 val bytes = view.serializeState(true)
-                bytes.isNotEmpty() && runCatching { writeAtomically(file, bytes) }.isSuccess
+                bytes.isNotEmpty() && runCatching { writeAtomically(target, bytes) }.isSuccess
             }
-            EmuRow.Load -> runOnCore(S.STATE_LOAD_FAILED) { view, file ->
-                val bytes = file.readBytes()
+            // Una ranura vacía no se carga: ya se ve que lo está.
+            EmuRow.Load -> if (slot in slotsUsed) runOnCore(S.STATE_LOAD_FAILED, file) { view, source ->
+                val bytes = source.readBytes()
                 bytes.isNotEmpty() && view.unserializeState(bytes, true)
             }
-            EmuRow.Restart -> runOnCore(null) { view, _ -> view.reset(true); true }
+            EmuRow.Disk -> Unit
+            EmuRow.Options -> {
+                optionSel = 0
+                optionsOpen = true
+            }
+            EmuRow.Restart -> runOnCore(null, state) { view, _ -> view.reset(true); true }
             EmuRow.Exit -> leave()
             null -> Unit
         }
@@ -390,9 +595,9 @@ class EmuActivity : ComponentActivity() {
      * Le encarga algo al núcleo fuera del hilo principal (se espera a que lo haga) y luego vuelve al juego.
      * Si no sale bien, avisa con [failed]; el juego sigue igual.
      */
-    private fun runOnCore(failed: S?, task: (GLRetroView, File) -> Boolean) {
+    private fun runOnCore(failed: S?, file: File?, task: (GLRetroView, File) -> Boolean) {
         val view = view ?: return
-        val file = state ?: return
+        file ?: return
         busy = true
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { task(view, file) }.getOrDefault(false) }
@@ -432,18 +637,37 @@ class EmuActivity : ComponentActivity() {
     private fun isPad(event: KeyEvent) =
         event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
 
-    /** Con el menú abierto: cruceta para elegir, A/OK para aceptar y B/atrás para volver al juego. */
+    /** Con el menú abierto: arriba y abajo para elegir, izquierda y derecha para cambiar, A/OK acepta y B/atrás vuelve. */
     private fun menuKey(event: KeyEvent) {
         if (event.action != KeyEvent.ACTION_DOWN) return
         val code = event.keyCode
         if (event.repeatCount == 0) pressCap(code)?.let { Press.cap = it; Press.count++ }
         if (busy) return
         when (code) {
-            KeyEvent.KEYCODE_DPAD_UP -> selected = moveRow(selected, -1, rows.size)
-            KeyEvent.KEYCODE_DPAD_DOWN -> selected = moveRow(selected, 1, rows.size)
+            KeyEvent.KEYCODE_DPAD_UP -> move(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> move(1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> change(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> change(1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (event.repeatCount == 0) accept()
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (event.repeatCount == 0) closeMenu()
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (event.repeatCount == 0) back()
         }
+    }
+
+    /**
+     * Puerto del núcleo para lo que llega de [device]: cada mando, el suyo. Los controles propios de una portátil
+     * pueden llegar como varios dispositivos y son todos el mismo jugador; el mando de la tele, el jugador 1.
+     */
+    private fun portOf(device: InputDevice?, pad: Boolean): Int {
+        if (!pad || device == null) return 0
+        // Antes de Android 10 no se sabe cuáles son los controles propios: todo al jugador 1, como siempre.
+        if (Build.VERSION.SDK_INT < 29) return 0
+        val id = if (!device.isExternal) BUILT_IN else device.id
+        // Un mando que se reconecta llega con otro número: ocupa el puerto del que ya no está, no uno nuevo.
+        if (id !in ports) {
+            val gone = ports.indexOfFirst { it != BUILT_IN && InputDevice.getDevice(it) == null }
+            if (gone >= 0) { ports[gone] = id; return gone }
+        }
+        return padPort(ports, id)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -459,21 +683,24 @@ class EmuActivity : ComponentActivity() {
             return true
         }
         // Mando de la tele: OK hace de A y play/pausa o menú de START, para poder al menos empezar a jugar.
-        val code = if (isPad(event)) event.keyCode else REMOTE[event.keyCode] ?: event.keyCode
+        val pad = isPad(event)
+        val code = if (pad) event.keyCode else REMOTE[event.keyCode] ?: event.keyCode
         if (!KeyEvent.isGamepadButton(code) && code !in DPAD) return super.dispatchKeyEvent(event)
         if (event.repeatCount > 0) return true
+        val port = portOf(event.device, pad)
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
-                held += code
-                if (KeyEvent.KEYCODE_BUTTON_SELECT in held && KeyEvent.KEYCODE_BUTTON_START in held) {
+                held += port to code
+                // SELECT + START del mismo mando, sea cual sea su jugador.
+                if ((port to KeyEvent.KEYCODE_BUTTON_SELECT) in held && (port to KeyEvent.KEYCODE_BUTTON_START) in held) {
                     openMenu()
                     return true
                 }
             }
-            KeyEvent.ACTION_UP -> held -= code
+            KeyEvent.ACTION_UP -> held -= port to code
             else -> return true
         }
-        view.sendKeyEvent(event.action, code, 0)
+        view.sendKeyEvent(event.action, code, port)
         return true
     }
 
@@ -483,14 +710,21 @@ class EmuActivity : ComponentActivity() {
         if (menuOpen) {
             // La cruceta de algunos mandos llega como HAT y no como teclas: se mueve al inclinarla, no al mantenerla.
             val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
-            val now = if (y < -0.5f) -1 else if (y > 0.5f) 1 else 0
-            if (now != 0 && now != hat && !busy) selected = moveRow(selected, now, rows.size)
-            hat = now
+            val x = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+            val nowY = if (y < -0.5f) -1 else if (y > 0.5f) 1 else 0
+            val nowX = if (x < -0.5f) -1 else if (x > 0.5f) 1 else 0
+            if (!busy) {
+                if (nowY != 0 && nowY != hat) move(nowY)
+                if (nowX != 0 && nowX != hatX) change(nowX)
+            }
+            hat = nowY
+            hatX = nowX
             return true
         }
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y), 0)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y), 0)
-        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), 0)
+        val port = portOf(event.device, true)
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_DPAD, event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y), port)
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_LEFT, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y), port)
+        view.sendMotionEvent(GLRetroView.MOTION_SOURCE_ANALOG_RIGHT, event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ), port)
         return true
     }
 
@@ -501,6 +735,12 @@ class EmuActivity : ComponentActivity() {
         const val TAG = "KosEmu"
         const val REPORT_MS = 5_000L
         const val AUTOSAVE_MS = 30_000L
+
+        /** Opciones del núcleo a la vista a la vez. */
+        const val OPTION_ROWS = 7
+
+        /** Clave de los controles propios de la portátil en el reparto de puertos (no es id de ningún dispositivo). */
+        const val BUILT_IN = Int.MIN_VALUE
         val DPAD = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
         val VOLUME = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
         val REMOTE = mapOf(

@@ -29,6 +29,7 @@
       <button type="button" class="tab" data-tab="systems" data-t="systems"></button>
       <button type="button" class="tab" data-tab="bios" data-t="bios"></button>
       <button type="button" class="tab" data-tab="apk" data-t="app"></button>
+      <button type="button" class="tab" data-tab="settings" data-t="backupTab"></button>
     </nav>
 
     <section id="space" class="volumes" aria-live="polite"></section>
@@ -70,6 +71,18 @@
       </div>
       <h3 class="sub" data-t="appsInstalled"></h3>
       <ul id="apps" class="files"></ul>
+    </section>
+
+    <section id="tab-settings" class="pane" hidden>
+      <div class="bar">
+        <h2 data-t="backupTab"></h2>
+      </div>
+      <p class="hint" data-t="backupHelp"></p>
+      <div class="bar">
+        <button id="backup-export" type="button" class="primary" data-t="backupExport"></button>
+        <label class="file"><span data-t="backupImport"></span><input id="backup-file" type="file" accept="application/json,.json"></label>
+      </div>
+      <p id="backup-msg" class="msg" role="status" aria-live="polite"></p>
     </section>
   </div>
 </main>

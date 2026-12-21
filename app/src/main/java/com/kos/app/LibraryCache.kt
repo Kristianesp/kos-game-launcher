@@ -75,3 +75,93 @@ fun loadSnapshot(file: File, key: String): List<GameSystem>? =
     runCatching { if (file.isFile) file.inputStream().use { readSnapshot(it, key) } else null }.getOrNull()
 
 private val SNAPSHOT_LOCK = Any()
+
+/** Nombre, dentro de cacheDir, de los títulos guardados de los gamelist.xml de ES-DE. */
+internal const val GAMELIST_CACHE_FILE = "gamelists.cache"
+
+/** Versión del formato de [GamelistCache]: súbela si cambia lo que se guarda o cómo se lee el gamelist. */
+internal const val GAMELIST_CACHE_VERSION = 1
+
+/**
+ * Títulos ya leídos de cada gamelist.xml de ES-DE (nombre de archivo -> título), con la fecha y el tamaño
+ * del archivo. Si no ha cambiado ninguno de los dos se reutilizan, en vez de volver a analizar el XML
+ * entero (con descripciones y demás) en cada arranque. [parse] lee el archivo en el mapa y dice si lo leyó
+ * entero; lo leído a medias vale para esa vez, como sin caché, pero no se guarda.
+ */
+internal class GamelistCache(private val parse: (File, MutableMap<String, String>) -> Boolean) {
+    private class Entry(val modified: Long, val length: Long, val names: Map<String, String>)
+
+    private val entries = HashMap<String, Entry>()
+    private var dirty = false
+
+    /** Títulos de [file]; vacío si ya no existe (y se olvida lo guardado de él). */
+    @Synchronized
+    fun names(file: File): Map<String, String> {
+        if (!file.isFile) {
+            if (entries.remove(file.path) != null) dirty = true
+            return emptyMap()
+        }
+        // Se miran antes de leer: si el archivo cambia mientras se lee, la próxima vez no coinciden y se relee.
+        val modified = file.lastModified()
+        val length = file.length()
+        entries[file.path]?.takeIf { it.modified == modified && it.length == length }?.let { return it.names }
+        val names = HashMap<String, String>()
+        if (parse(file, names)) entries[file.path] = Entry(modified, length, names) else entries.remove(file.path)
+        dirty = true
+        return names
+    }
+
+    @Synchronized
+    fun write(out: OutputStream) {
+        val data = DataOutputStream(out.buffered())
+        data.writeInt(GAMELIST_CACHE_VERSION)
+        data.writeInt(entries.size)
+        for ((path, entry) in entries) {
+            data.writeUTF(path)
+            data.writeLong(entry.modified)
+            data.writeLong(entry.length)
+            data.writeInt(entry.names.size)
+            for ((file, title) in entry.names) { data.writeUTF(file); data.writeUTF(title) }
+        }
+        data.flush()
+    }
+
+    /** Carga lo guardado; si es de otra versión o está dañado no carga nada y se relee todo, como sin caché. */
+    @Synchronized
+    fun read(input: InputStream) {
+        val found = runCatching {
+            val data = DataInputStream(input.buffered())
+            require(data.readInt() == GAMELIST_CACHE_VERSION)
+            fun count() = data.readInt().also { require(it in 0..SNAPSHOT_MAX) }
+            val map = HashMap<String, Entry>()
+            repeat(count()) {
+                val path = data.readUTF()
+                val modified = data.readLong()
+                val length = data.readLong()
+                val names = HashMap<String, String>()
+                repeat(count()) { names[data.readUTF()] = data.readUTF() }
+                map[path] = Entry(modified, length, names)
+            }
+            require(data.read() == -1)
+            map
+        }.getOrNull() ?: return
+        entries.clear()
+        entries.putAll(found)
+    }
+
+    fun load(file: File) {
+        runCatching { if (file.isFile) file.inputStream().use { read(it) } }
+    }
+
+    /** Guarda de una vez (archivo aparte y cambio de nombre), solo si algo cambió desde la última vez. */
+    @Synchronized
+    fun save(file: File) {
+        if (!dirty) return
+        val tmp = File(file.path + ".tmp")
+        runCatching {
+            tmp.outputStream().use { out -> write(out); out.fd.sync() }
+            Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            dirty = false
+        }.onFailure { tmp.delete() }
+    }
+}

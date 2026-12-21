@@ -524,6 +524,8 @@ class MainActivity : ComponentActivity() {
         web.stop()
         ui.web = null
         if (web.changed) rescan()
+        // Los ajustes importados solo se leen al crear la pantalla: se vuelve a crear para que valgan ya.
+        if (web.settingsChanged) recreate()
     }
 
     /** Con el panel web delante: confirmar o rechazar el APK subido y, si no hay ninguno, cerrar. */
@@ -1670,11 +1672,12 @@ class MainActivity : ComponentActivity() {
         val lines = settingsGroups(ui, system?.def).flatMap { it.lines }
         val at = lines.indexOfFirst { ui.settingsRow in it }.coerceAtLeast(0)
         val column = lines[at].indexOf(ui.settingsRow)
-        fun toLine(step: Int) { ui.settingsRow = lines[(at + step + lines.size) % lines.size].let { it[column.coerceIn(0, it.lastIndex)] } }
+        fun toLine(step: Int) { CoreStore.disarm(); ui.settingsRow = lines[(at + step + lines.size) % lines.size].let { it[column.coerceIn(0, it.lastIndex)] } }
         fun side(step: Int) {
             if (ui.settingsGeneral && step < 0 && column <= 0) { if (repeat == 0) ui.settingsRail = true }
             else if (lines[at].size > 1) ui.settingsRow = lines[at][(column + step).coerceIn(0, lines[at].lastIndex)]
-            else if (repeat == 0 && !ui.settingsGeneral) changeSetting(system, step)
+            // Descargar un núcleo pide OK: la cruceta no lo confirma.
+            else if (repeat == 0 && !ui.settingsGeneral && ui.settingsRow != CORE_ROW) changeSetting(system, step)
         }
         when (code) {
             // Mantenida se para en el extremo; dar la vuelta pide una pulsación nueva.
@@ -1812,6 +1815,7 @@ class MainActivity : ComponentActivity() {
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             WEB_ROW -> if (delta > 0) openWebPanel()
+            CORE_ROW -> if (def != null && delta > 0) CoreStore.offer(def)?.let { downloadCore(it) }
             27, 28 -> {
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
@@ -2457,6 +2461,23 @@ class MainActivity : ComponentActivity() {
                 ui.settingsRow = 60
                 openSettings(general = false)
             }
+        }
+    }
+
+    /** Primer OK: el aviso de la licencia. Segundo OK: la descarga, con su progreso en la propia opción. */
+    private fun downloadCore(core: String) {
+        if (CoreStore.busy(core)) return
+        val name = CORE_NAMES[core] ?: core
+        if (!CoreStore.confirm(core)) { ui.message = S.CORE_NOTICE.s(name); return }
+        lifecycleScope.launch {
+            val ok = CoreStore.download(applicationContext, core)
+            if (ok) {
+                // Se vuelve a mirar entero: restar solo este podía cruzarse con la comprobación de onResume.
+                Emulators.missing = withContext(Dispatchers.IO) { missingEmulators(applicationContext) }
+                // La opción desaparece al instalarse: el foco pasa al emulador, que ya ofrece el núcleo.
+                if (ui.settingsRow == CORE_ROW) ui.settingsRow = 8
+            }
+            ui.message = if (ok) S.CORE_READY.s(name) else S.CORE_FAILED.s(name)
         }
     }
 
