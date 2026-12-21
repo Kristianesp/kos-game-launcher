@@ -20,9 +20,9 @@ What the menu offers depends on what the game is running on.
 | Continue | Yes | Yes | Yes |
 | Save state | Quick slot | — | Four slots |
 | Load state | Quick slot | — | Four slots |
-| Turbo | ×1 or ×4 | — | — |
+| Turbo or speed | ×1 or ×4 | — | ×1, ×2 or ×3 |
 | Disc | — | — | Multi-disc games |
-| Filter | 2D and arcade | — | Nine filters |
+| Filter | 2D and arcade | — | Eleven filters |
 | Framing | Yes | — | — |
 | Core options | — | — | If any |
 | Restart game | Yes | Yes | Yes |
@@ -51,6 +51,8 @@ permission. It opens in any of these ways:
 - **SELECT** held for about 0.8 seconds.
 - **BACK** on the TV remote.
 
+<p align="center"><img src="../menu-integrado.png" width="620" alt="Menu of a NES game on a built-in core: save state, speed, filter, display, core options, restart and exit"></p>
+
 This is what differs from the RetroArch menu:
 
 - **Four save-state slots**, chosen with **← →**. **Load state** appears once a slot has something in it.
@@ -63,6 +65,10 @@ This is what differs from the RetroArch menu:
   `RetroArch/kos/marcos/`, named after the system id (`gba.png`, `gbc.png`). K'Os includes none.
 - **Core options** are the core's own settings, remembered for each core. When there are many (PlayStation has
   about sixty) they come grouped by category, and holding the d-pad keeps scrolling through the lists.
+
+<p align="center"><img src="../tubo-crt.png" width="620" alt="A NES game with the CRT tube filter on a 1080p TV, next to a magnified detail showing the scanlines"></p>
+
+*The CRT tube filter on a 1080p TV; on the right, a magnified detail.*
 
 On Android 10 or later a second gamepad plays as player 2, up to four players. What the TV remote does during
 a game is in the [Android TV guide](android-tv.md#remote-control).

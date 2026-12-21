@@ -272,7 +272,7 @@ In the sheet, **Y** › **Hide this game** takes it out of the lists, search, re
 after asking you to confirm. It deletes and moves no file. To bring it back, unmark it in
 **Settings › Systems › Hidden games**.
 
-<p align="center"><img src="../ficha-buscar.png" width="620" alt="The sheet of Pokémon Crystal with its details and description, and the search screen with its keyboard and results"></p>
+<p align="center"><img src="../ficha-buscar-2.png" width="620" alt="The sheet of Advance Wars 2 with its details and description, and the search screen with its keyboard and results"></p>
 
 ## Finding a game
 

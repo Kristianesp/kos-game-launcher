@@ -15,7 +15,7 @@
 
 [Características](#características) · [Capturas](#capturas) · [Primeros pasos](#primeros-pasos) · [Sistemas](#sistemas-admitidos) · [Controles](#controles) · [Android TV](#android-tv) · [Documentación](#documentación) · [Privacidad](#privacidad) · [Créditos](#créditos-y-contenido-de-terceros)
 
-<p><img src="docs/sistemas-10.png" width="620" alt="Selector de sistemas con la Game Boy Color en el centro, su logo arriba y la leyenda de botones debajo"></p>
+<p><img src="docs/sistemas-11.png" width="620" alt="Selector de sistemas con la Game Boy Color en el centro, su logo arriba y la leyenda de botones debajo"></p>
 
 </div>
 
@@ -71,10 +71,10 @@ cada juego en el emulador que toque. No es un lanzador de inicio: se instala y s
     <th width="25%">Cubo</th>
   </tr>
   <tr>
-    <td><img src="docs/juegos-3d-5.png" width="100%" alt="Cajas de Game Boy Advance en el carrusel 3D, con su reflejo"></td>
-    <td><img src="docs/juegos-fila-5.png" width="100%" alt="Carátulas de NES en la vista en fila"></td>
-    <td><img src="docs/juegos-columna-5.png" width="100%" alt="Carátulas de Game Gear en la vista en columna"></td>
-    <td><img src="docs/juegos-cubo-5.png" width="100%" alt="Carátula de Nintendo DS en el cubo giratorio"></td>
+    <td><img src="docs/juegos-3d-6.png" width="100%" alt="Cajas de Game Boy Advance en el carrusel 3D, con su reflejo"></td>
+    <td><img src="docs/juegos-fila-6.png" width="100%" alt="Carátulas de Game Boy Advance en la vista en fila"></td>
+    <td><img src="docs/juegos-columna-6.png" width="100%" alt="Carátulas de Game Boy Advance en la vista en columna"></td>
+    <td><img src="docs/juegos-cubo-6.png" width="100%" alt="Carátula de Game Boy Advance en el cubo giratorio"></td>
   </tr>
 </table>
 
@@ -107,8 +107,8 @@ cada juego en el emulador que toque. No es un lanzador de inicio: se instala y s
   <tr>
     <td><img src="docs/realista-cuadricula.png" width="100%" alt="Cuadrícula de sistemas en estilo Realista, con Favoritos al principio"></td>
     <td><img src="docs/recientes.png" width="100%" alt="Juegos recientes, cada uno con la foto de donde se dejó"></td>
-    <td><img src="docs/ajustes-sistema-6.png" width="100%" alt="Opciones del sistema PlayStation, con una muestra de su disco"></td>
-    <td><img src="docs/ajustes-11.png" width="100%" alt="Ajustes generales, abiertos en la sección Aspecto"></td>
+    <td><img src="docs/ajustes-sistema-7.png" width="100%" alt="Opciones del sistema NES"></td>
+    <td><img src="docs/ajustes-12.png" width="100%" alt="Ajustes generales, abiertos en la sección Aspecto"></td>
   </tr>
 </table>
 

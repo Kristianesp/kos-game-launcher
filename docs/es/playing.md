@@ -20,9 +20,9 @@ Lo que ofrece el menú depende de dónde se esté ejecutando el juego.
 | Continuar | Sí | Sí | Sí |
 | Guardar estado | Ranura rápida | — | Cuatro ranuras |
 | Cargar estado | Ranura rápida | — | Cuatro ranuras |
-| Turbo | ×1 o ×4 | — | — |
+| Turbo o velocidad | ×1 o ×4 | — | ×1, ×2 o ×3 |
 | Disco | — | — | Juegos multidisco |
-| Filtro | 2D y recreativas | — | Nueve filtros |
+| Filtro | 2D y recreativas | — | Once filtros |
 | Encuadre | Sí | — | — |
 | Opciones del núcleo | — | — | Si tiene |
 | Reiniciar juego | Sí | Sí | Sí |
@@ -52,6 +52,8 @@ menú, que no necesita ningún permiso. Se abre de cualquiera de estas formas:
 - **SELECT** mantenido unos 0,8 segundos.
 - **ATRÁS** en el mando a distancia de la tele.
 
+<p align="center"><img src="../menu-integrado.png" width="620" alt="Menú de un juego de NES con núcleo integrado: guardar estado, velocidad, filtro, pantalla, opciones del núcleo, reiniciar y salir"></p>
+
 Esto es lo que cambia respecto al menú de RetroArch:
 
 - **Cuatro ranuras de estado**, que se eligen con **← →**. **Cargar estado** aparece cuando alguna tiene algo.
@@ -65,6 +67,10 @@ Esto es lo que cambia respecto al menú de RetroArch:
 - **Opciones del núcleo** son los ajustes propios del núcleo, que se recuerdan para cada uno. Cuando hay muchas
   (PlayStation tiene unas sesenta) salen agrupadas por categorías, y en las listas basta con mantener la cruceta
   para seguir avanzando.
+
+<p align="center"><img src="../tubo-crt.png" width="620" alt="Un juego de NES con el filtro Tubo CRT en una tele a 1080p, y al lado un detalle ampliado donde se ven las líneas"></p>
+
+*El filtro Tubo CRT en una tele a 1080p; a la derecha, un detalle ampliado.*
 
 Con Android 10 o posterior, un segundo mando juega como jugador 2, hasta un máximo de cuatro jugadores. Lo que
 hace el mando a distancia durante la partida está en la [guía de Android TV](android-tv.md#mando-a-distancia).

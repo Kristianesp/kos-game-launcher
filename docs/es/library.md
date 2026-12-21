@@ -280,7 +280,7 @@ En la ficha, **Y** › **Ocultar este juego** lo quita de las listas, la búsque
 al azar, tras pedir confirmación. No borra ni mueve ningún archivo. Para que vuelva, desmárcalo en
 **Ajustes › Sistemas › Juegos ocultos**.
 
-<p align="center"><img src="../ficha-buscar.png" width="620" alt="La ficha de Pokémon Cristal con sus datos y su descripción, y la pantalla de búsqueda con el teclado y los resultados"></p>
+<p align="center"><img src="../ficha-buscar-2.png" width="620" alt="La ficha de Advance Wars 2 con sus datos y su descripción, y la pantalla de búsqueda con el teclado y los resultados"></p>
 
 ## Buscar un juego
 

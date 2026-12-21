@@ -15,7 +15,7 @@
 
 [Features](#features) · [Screenshots](#screenshots) · [Getting started](#getting-started) · [Systems](#supported-systems) · [Controls](#controls) · [Android TV](#android-tv) · [Documentation](#documentation) · [Privacy](#privacy) · [Credits](#credits-and-third-party-content)
 
-<p><img src="docs/sistemas-10.png" width="620" alt="System selector with the Game Boy Color in the centre, its logo above and the button legend below"></p>
+<p><img src="docs/sistemas-11.png" width="620" alt="System selector with the Game Boy Color in the centre, its logo above and the button legend below"></p>
 
 </div>
 
@@ -71,10 +71,10 @@ a home launcher: you install it and open it like any other app.
     <th width="25%">Cube</th>
   </tr>
   <tr>
-    <td><img src="docs/juegos-3d-5.png" width="100%" alt="Game Boy Advance boxes in the 3D carousel, with their reflection"></td>
-    <td><img src="docs/juegos-fila-5.png" width="100%" alt="NES covers in the row view"></td>
-    <td><img src="docs/juegos-columna-5.png" width="100%" alt="Game Gear covers in the column view"></td>
-    <td><img src="docs/juegos-cubo-5.png" width="100%" alt="Nintendo DS cover on the rotating cube"></td>
+    <td><img src="docs/juegos-3d-6.png" width="100%" alt="Game Boy Advance boxes in the 3D carousel, with their reflection"></td>
+    <td><img src="docs/juegos-fila-6.png" width="100%" alt="Game Boy Advance covers in the row view"></td>
+    <td><img src="docs/juegos-columna-6.png" width="100%" alt="Game Boy Advance covers in the column view"></td>
+    <td><img src="docs/juegos-cubo-6.png" width="100%" alt="Game Boy Advance cover on the rotating cube"></td>
   </tr>
 </table>
 
@@ -107,8 +107,8 @@ a home launcher: you install it and open it like any other app.
   <tr>
     <td><img src="docs/realista-cuadricula.png" width="100%" alt="Grid of systems in the Realistic style, with Favourites first"></td>
     <td><img src="docs/recientes.png" width="100%" alt="Recent games, each with a picture of where it was left"></td>
-    <td><img src="docs/ajustes-sistema-6.png" width="100%" alt="Options of the PlayStation system, with a sample of its disc"></td>
-    <td><img src="docs/ajustes-11.png" width="100%" alt="General settings, open on the Look section"></td>
+    <td><img src="docs/ajustes-sistema-7.png" width="100%" alt="Options of the NES system"></td>
+    <td><img src="docs/ajustes-12.png" width="100%" alt="General settings, open on the Look section"></td>
   </tr>
 </table>
 

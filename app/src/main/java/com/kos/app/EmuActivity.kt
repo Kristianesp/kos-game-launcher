@@ -768,6 +768,7 @@ class EmuActivity : ComponentActivity() {
     private fun startTimers() {
         if (BuildConfig.DEBUG) handler.postDelayed(report, REPORT_MS)
         handler.postDelayed(autosave, AUTOSAVE_MS)
+        handler.postDelayed(shape, SHAPE_MS)
         screen?.start()
         heat.start()
     }
@@ -780,6 +781,7 @@ class EmuActivity : ComponentActivity() {
     override fun onStop() {
         handler.removeCallbacks(report)
         handler.removeCallbacks(autosave)
+        handler.removeCallbacks(shape)
         screen?.stop()
         heat.stop()
         await(saving)
@@ -908,6 +910,13 @@ class EmuActivity : ComponentActivity() {
     }
 
     private fun toast(text: S, long: Boolean = false) = Toast.makeText(this, text.s, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+
+    private val shape = object : Runnable {
+        override fun run() {
+            arrange()
+            handler.postDelayed(this, SHAPE_MS)
+        }
+    }
 
     /** Fotogramas de los últimos 5 s y lo que tardó el primero. Solo el núcleo y cifras. */
     private val report = object : Runnable {
@@ -1327,7 +1336,7 @@ class EmuActivity : ComponentActivity() {
 
     /**
      * Coloca la imagen en el hueco del marco, si hay uno puesto, y los filtros de encima justo sobre la imagen. Hasta el
-     * primer fotograma no se sabe su proporción.
+     * primer fotograma no se sabe su proporción, y luego puede cambiar ([shape]): si todo sigue igual, no hace nada.
      */
     private fun arrange() {
         val view = view ?: return
@@ -1696,6 +1705,9 @@ class EmuActivity : ComponentActivity() {
         const val TAG = "KosEmu"
         const val REPORT_MS = 5_000L
         const val AUTOSAVE_MS = 30_000L
+
+        /** Cada cuánto se mira si el juego ha cambiado la proporción de su imagen: Mega Drive lo hace ya empezado. */
+        const val SHAPE_MS = 500L
 
         /** Lo más que se espera a que se guarde, o a que el núcleo acabe un fotograma. */
         const val SAVE_WAIT_MS = 2_000L
