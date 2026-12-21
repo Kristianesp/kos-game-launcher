@@ -12,6 +12,10 @@ class CoversTest {
         assertEquals(listOf(Covers.Flat, Covers.Box, Covers.Flow, Covers.Media, Covers.Mix), Covers.choices(Covers.Mix, setOf(Covers.Box)))
     }
 
-    @Test fun sinVistaRepetida() =
-        assertEquals(listOf(ViewMode.Row, ViewMode.Column, ViewMode.Cube), viewChoices(Covers.Media))
+    @Test fun laVistaCartuchoPasaASerImagen() {
+        // Quien la tenía puesta sigue viendo sus cartuchos; las demás vistas y su imagen no cambian.
+        assertEquals(ViewMode.Row.ordinal to Covers.Media.ordinal, migrateView(3, Covers.Flat.ordinal))
+        for (view in ViewMode.entries) assertEquals(view.ordinal to Covers.Flow.ordinal, migrateView(view.ordinal, Covers.Flow.ordinal))
+        assertEquals(listOf(ViewMode.Row, ViewMode.Column, ViewMode.Cube), ViewMode.entries)
+    }
 }

@@ -107,12 +107,22 @@ class MusicPlayer {
     private var equalizer: Equalizer? = null
     private var interrupted = false
 
+    /** El reproductor ya admite órdenes: mientras se prepara, pausarlo o preguntarle la duración es un error. */
+    private var prepared = false
+
+    /** Canción en pausa sin reproductor ([unload]): por dónde iba y cuánto dura, en ms. */
+    private var heldAt = 0
+    private var heldFor = 0
+
+    /** Aviso de un archivo que no se puede reproducir, sabido ya con la canción elegida. */
+    var onProblem: (String) -> Unit = {}
+
     val now: Track? get() = tracks.getOrNull(current)
 
     /** Milisegundos reproducidos y duración de la canción que suena. */
-    fun position(): Int = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0)
+    fun position(): Int = if (prepared) runCatching { player?.currentPosition ?: 0 }.getOrDefault(0) else heldAt
 
-    fun duration(): Int = runCatching { player?.duration ?: 0 }.getOrDefault(0).coerceAtLeast(0)
+    fun duration(): Int = (if (prepared) runCatching { player?.duration ?: 0 }.getOrDefault(0) else heldFor).coerceAtLeast(0)
 
     /** Ganancia (dB) de cada banda con el ajuste elegido. */
     val gains: List<Int> get() = if (preset == EqPreset.Manual) manual else preset.gains
@@ -145,7 +155,7 @@ class MusicPlayer {
 
     /** Lleva el ajuste al ecualizador del sistema; si el dispositivo no tiene, la música suena igual. */
     fun applyEq() {
-        val media = player ?: return
+        val media = player?.takeIf { prepared } ?: return
         runCatching {
             val eq = equalizer ?: Equalizer(0, media.audioSessionId).also { equalizer = it }
             val range = eq.bandLevelRange
@@ -164,8 +174,9 @@ class MusicPlayer {
     /** A sobre la canción que suena la pausa o la reanuda; sobre otra, la empieza. */
     fun activate(): String? {
         if (selected != current) return play(selected)
-        val media = player ?: return play(selected)
-        if (playing) media.pause() else media.start()
+        val media = player ?: return play(selected, heldAt)
+        // Si aún se prepara, sonará o no al terminar, según quede [playing].
+        if (prepared) { if (playing) media.pause() else media.start() }
         playing = !playing
         return null
     }
@@ -181,12 +192,19 @@ class MusicPlayer {
         return play(next)
     }
 
-    /** Devuelve un aviso si el archivo no se puede reproducir. */
-    private fun play(index: Int): String? {
+    /**
+     * Empieza la canción [index], desde el milisegundo [from]. Se prepara sin parar la interfaz; si mientras se elige otra,
+     * lo que llegue de esta ya no cuenta. Devuelve un aviso si el archivo no se puede abrir; si falla después, [onProblem].
+     */
+    private fun play(index: Int, from: Int = 0): String? {
         val track = tracks.getOrNull(index) ?: return null
+        val length = heldFor
         release()
+        heldAt = from
+        heldFor = if (from > 0) length else 0
         return runCatching {
-            player = MediaPlayer().apply {
+            player = MediaPlayer()
+            player?.apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -194,13 +212,25 @@ class MusicPlayer {
                         .build(),
                 )
                 setDataSource(track.file.path)
-                setOnCompletionListener { skip(1) }
-                prepare()
-                start()
+                setOnCompletionListener { if (it === player) skip(1) }
+                setOnPreparedListener {
+                    if (it !== player) return@setOnPreparedListener
+                    prepared = true
+                    if (from > 0) it.seekTo(from)
+                    applyEq()
+                    if (playing) it.start()
+                }
+                setOnErrorListener { failed, _, _ ->
+                    // Ya sonando, Android la da por terminada y se pasa a la siguiente.
+                    if (failed !== player || prepared) return@setOnErrorListener failed !== player
+                    release()
+                    onProblem(S.CANT_PLAY.s(track.title))
+                    true
+                }
+                prepareAsync()
             }
             current = index
             playing = true
-            applyEq()
             null
         }.getOrElse {
             release()
@@ -211,7 +241,7 @@ class MusicPlayer {
     /** Al salir de K'Os (por ejemplo, al abrir un juego). */
     fun interrupt() {
         if (!playing) return
-        player?.pause()
+        if (prepared) player?.pause()
         playing = false
         interrupted = true
     }
@@ -220,16 +250,32 @@ class MusicPlayer {
     fun resume() {
         if (!interrupted) return
         interrupted = false
-        player?.start()
+        if (prepared) player?.start()
         playing = player != null
     }
 
+    /** Suelta el reproductor si no suena, sin olvidar la canción ni por dónde iba: al reanudarla se vuelve a preparar. */
+    fun unload() {
+        if (playing || interrupted || player == null) return
+        val (at, length) = position() to duration()
+        close()
+        heldAt = at
+        heldFor = length
+    }
+
     fun release() {
+        close()
+        heldAt = 0
+        heldFor = 0
+        playing = false
+        current = -1
+    }
+
+    private fun close() {
         runCatching { equalizer?.release() }
         equalizer = null
         player?.release()
         player = null
-        playing = false
-        current = -1
+        prepared = false
     }
 }

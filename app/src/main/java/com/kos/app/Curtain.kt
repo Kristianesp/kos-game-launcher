@@ -75,7 +75,7 @@ internal object Curtain {
 
     /** Lo echa en cada pantalla de [parts]. Vuelve cuando ya se ve, o false si no se puede. */
     suspend fun raise(service: Context?, parts: List<Sheet>): Boolean {
-        if (service == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        if (service == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Fx.motion == Amount.Off) return false
         drop()
         sheets = parts
         // Pase lo que pase, no se queda echado sobre el juego.
@@ -167,7 +167,7 @@ internal object Curtain {
         }
         LaunchedEffect(lifting) {
             if (!lifting) return@LaunchedEffect
-            if (sheet.tiles) out.animateTo(1f, tween(TILES_MS, easing = androidx.compose.animation.core.LinearEasing)) else alpha.animateTo(0f, tween(FADE_MS))
+            if (sheet.tiles) out.animateTo(1f, tween(motion(TILES_MS), easing = androidx.compose.animation.core.LinearEasing)) else alpha.animateTo(0f, tween(motion(FADE_MS)))
             if (sheets.all { it === sheet || it.lifted }) drop() else sheet.lifted = true
         }
         // La misma escala que [KosApp]: el cartucho sale justo de donde estaba.

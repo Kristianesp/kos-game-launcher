@@ -55,8 +55,12 @@ This is what differs from the RetroArch menu:
 
 - **Four save-state slots**, chosen with **← →**. **Load state** appears once a slot has something in it.
 - **Disc** changes disc, in games that have more than one.
-- **Filter** offers nine: None, CRT, LCD, Sharp, Smooth, Scanlines, zFast CRT, CRT-Pi and CRT EasyMode. K'Os
+- **Filter** offers eleven: None, CRT, LCD, Sharp, Smooth, Scanlines, zFast CRT, CRT-Pi, CRT EasyMode, Light grid and
+  CRT tube. The last two are a still picture over the game that costs next to nothing: the grid is a CRT one, or LCD
+  pixels on Game Boy, Color and Advance; the tube adds coloured phosphor, rounded corners and shaded edges. K'Os
   remembers the one you choose for each system.
+- **Bezel**, in the display settings, surrounds the game with a picture of yours: a PNG with a transparent window in
+  `RetroArch/kos/marcos/`, named after the system id (`gba.png`, `gbc.png`). K'Os includes none.
 - **Core options** are the core's own settings, remembered for each core. When there are many (PlayStation has
   about sixty) they come grouped by category, and holding the d-pad keeps scrolling through the lists.
 
@@ -66,9 +70,8 @@ a game is in the [Android TV guide](android-tv.md#remote-control).
 In-game saves are written every 30 seconds while you play. Where saves and states are kept is in
 [saves, states and BIOS files](emulators.md#saves-states-and-bios-files).
 
-> [!WARNING]
-> Built-in cores do not resume where you left off. Leaving keeps only the in-game save: if you want the exact
-> spot, save a state before you exit.
+Leaving also keeps your exact spot, and when you open the game again K'Os asks whether to **Continue where you left off**
+or **Start from the beginning**.
 
 ## Turning the menu on
 
@@ -140,6 +143,15 @@ shortcuts are not added there.
 The game's own save is written to disk every few seconds, so exiting from the menu loses nothing. Games opened
 from K'Os do not show RetroArch's notices (saved, loaded, configuration…).
 
+## Performance mode
+
+**Settings › Emulation › Performance mode** clears everything else out of the way when a game opens: K'Os stops its
+downloads and music and frees the images it kept in memory. RetroArch spreads the work and runs smoother, with a little
+more input delay, even with **Faster buttons** on. With the heaviest filters, built-in cores draw at 720 lines (full resolution otherwise), and they drop the costliest
+extras, except those you chose yourself.
+
+It has three values: Automatic, which leaves it off on a handheld and on on a [television](android-tv.md); On and Off.
+
 ## Carrying on where you left off
 
 When you leave a RetroArch game, your exact spot is saved, and opening the game again takes you back there. It is
@@ -200,7 +212,7 @@ CRT and LCD are two light, single-pass shaders written for K'Os ([what they cost
 scanlines adapt to each screen's resolution, so they come out even on small screens too.
 
 In **Settings › Emulation › Bezels** you choose whether bezels are painted Coloured, the default, or Pure black,
-which avoids burn-in on OLED screens.
+which avoids burn-in on OLED screens. The option only shows if a system uses a bezel.
 
 K'Os saves your choice as RetroArch content-directory configuration, with versions for OpenGL and Vulkan. It marks
 the files it writes and never touches a configuration you made yourself.

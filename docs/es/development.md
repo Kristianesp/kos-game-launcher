@@ -125,6 +125,9 @@ Pantallas, dibujo, animaciones y traducciones.
 | `MainActivity.kt` | Actividad principal, estado de la interfaz y manejo con mando |
 | `Ui.kt` | Pantallas, temas, carrusel y cuadrícula, lista de juegos y leyenda de botones |
 | `Settings.kt` | Panel de ajustes: secciones, opciones y sus valores |
+| `Tokens.kt` | Escala de textos, radios, espacios y márgenes, y el mínimo y el margen seguro de la tele |
+| `Effects.kt` | Niveles visuales y efectos que lleva cada uno |
+| `ListPanels.kt` | «Más» de la ficha, filtros, letra del salto, y toque y lectura en voz alta de filas y tarjetas |
 | `Dual.kt` | Segunda pantalla, escaparate, vídeos, visor y pantalla en negro al descargar |
 | `Media.kt` | Cartuchos y discos dibujados por código, colores y acabados de carcasa |
 | `Carton.kt` | Cajas de cartón de los juegos en 3D |
@@ -148,6 +151,8 @@ Lo que K'Os lee del aparato y lo que guarda sobre tus juegos.
 | `Library.kt` | Sistemas admitidos, sus emuladores y lectura de la biblioteca |
 | `LibraryCache.kt` | Copia de la última búsqueda, para arrancar al momento |
 | `GameInfo.kt` | Ficha del juego, a partir del `gamelist.xml` de ES-DE |
+| `Filters.kt` | Filtros, saltos, juego al azar y juegos ocultos, sin interfaz |
+| `PlayTime.kt` | Tiempo jugado a cada juego |
 | `Shelves.kt` | Favoritos, colecciones, sistemas de apps, lista de recientes, selectores y teclado en pantalla |
 | `Recent.kt` | Pantalla de juegos recientes, con la foto de donde los dejaste |
 | `Music.kt` | Reproductor de música |
@@ -162,6 +167,8 @@ Cómo se abren los juegos, dentro de K'Os o en otra aplicación, y lo que se con
 | Archivo | Contenido |
 | --- | --- |
 | `EmuActivity.kt` | Emulador integrado (LibretroDroid) con su menú en el juego, ranuras, filtros y opciones del núcleo |
+| `EmuSaves.kt`, `EmuPad.kt`, `EmuPerf.kt`, `EmuScreen.kt`, `EmuPanel.kt` | Partes del emulador integrado: guardados y seguir donde se dejó, mando, rendimiento, Hz de la pantalla y menú |
+| `Perf.kt`, `GameFocus.kt` | Modo rendimiento y apps de fondo que cierra en la tele |
 | `CoreStore.kt` | Núcleos opcionales: descarga, comprobación SHA-256 y borrado |
 | `RomArchive.kt` | Descompresión de juegos `.zip` y `.7z` para los núcleos integrados |
 | `Launcher.kt` | Apertura de juegos en emuladores externos |

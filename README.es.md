@@ -30,7 +30,7 @@ cada juego en el emulador que toque. No es un lanzador de inicio: se instala y s
 - **Nada que configurar.** Lee las carpetas `Roms/<sistema>` de la tarjeta SD y de la memoria interna, y las imágenes que ya tengas de ES-DE.
 - **Descarga lo que falta.** Carátulas, cajas 3D, etiquetas de cartucho, logos y, si quieres, vídeos, desde ScreenScraper con tu propia cuenta.
 - **Cartuchos, discos y cajas.** Cada sistema tiene los suyos, dibujados a partir de los reales, con la carátula del juego o su etiqueta auténtica.
-- **Cuatro vistas y diez tipos de imagen**, que se cambian al vuelo desde la lista de juegos.
+- **Tres vistas y diez tipos de imagen**, que se cambian al vuelo desde la lista de juegos.
 - **Todo a mano.** Favoritos, colecciones, juegos recientes, búsqueda por nombre y una ficha con los datos de cada juego.
 - **Reproductor de música** con ecualizador, para las canciones de tu carpeta `Music`.
 
@@ -257,7 +257,7 @@ K'Os no tiene publicidad, ni telemetría, ni cuentas propias. Solo se conecta a 
 | --- | --- | --- |
 | Versiones nuevas | GitHub | K'Os las busca al arrancar y al volver a la aplicación pasados más de diez minutos. Solo descarga una si la aceptas |
 | Imágenes de los sistemas | GitHub y GitLab | La primera vez que hace falta cada imagen, en cualquier red |
-| Imágenes de los juegos | ScreenScraper, con tu cuenta | Por su cuenta con wifi, o solo cuando lo pidas: **Ajustes › Scraper › Buscar** |
+| Imágenes de los juegos | ScreenScraper, con tu cuenta | Por su cuenta con wifi, o solo cuando lo pidas: **Ajustes › Scraper › Descargar** |
 | Logos de título y listas de juegos | GitHub (libretro) | Junto con las imágenes de los juegos, también sin cuenta |
 | Núcleos opcionales | GitHub | Solo cuando los pides |
 

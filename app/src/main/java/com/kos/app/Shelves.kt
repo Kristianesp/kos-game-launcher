@@ -77,15 +77,41 @@ fun musicDef() = SystemDef(MUSIC, S.MUSIC_CARD.s, "♪", SHELF_COLORS[3], Launch
 
 fun favoritesDef() = SystemDef(FAVORITES, S.FAVORITES.s, "★", SHELF_COLORS[0], Launch.Own)
 
-/** Juegos de las claves [keys], buscados en [systems], con su sistema de verdad apuntado. En orden alfabético. */
-fun shelfGames(keys: Collection<String>, systems: List<GameSystem>): List<Game> {
-    if (keys.isEmpty()) return emptyList()
-    val wanted = keys.toHashSet()
-    val found = ArrayList<Game>()
+/** Un juego y su posición en la biblioteca. */
+class Indexed(val at: Int, val game: Game)
+
+/** Los juegos de [systems] con alguna de las claves [keys], por su clave (el mismo archivo puede estar en dos memorias), con su sistema de verdad apuntado. */
+fun indexGames(keys: Set<String>, systems: List<GameSystem>): Map<String, List<Indexed>> {
+    if (keys.isEmpty()) return emptyMap()
+    val found = HashMap<String, ArrayList<Indexed>>()
+    var at = 0
     for (system in systems) for (game in system.games) {
-        if ("${system.def.id}/${game.file.name}" in wanted) found += game.copy(home = system.def)
+        val key = "${system.def.id}/${game.file.name}"
+        if (key in keys) found.getOrPut(key) { ArrayList(1) } += Indexed(at, game.copy(home = system.def))
+        at++
     }
-    return found.sortedBy { it.title.lowercase() }
+    return found
+}
+
+/** Juegos de las claves [keys], sacados de [index]. En orden alfabético; con el mismo título, en el de la biblioteca. */
+fun shelfGames(keys: Collection<String>, index: Map<String, List<Indexed>>): List<Game> =
+    keys.toSet().flatMap { index[it].orEmpty() }.sortedBy { it.at }.map { it.game }.sortedBy { it.title.lowercase() }
+
+/** Juegos de las claves [keys], buscados en [systems]. */
+fun shelfGames(keys: Collection<String>, systems: List<GameSystem>): List<Game> = shelfGames(keys, indexGames(keys.toHashSet(), systems))
+
+/**
+ * La lista de sistemas: favoritos, colecciones y sistemas propios delante; luego los de [library] sin los de [hidden] y,
+ * al final, la música. [apps]: los juegos ya montados de cada sistema de apps.
+ */
+fun assembleSystems(library: List<GameSystem>, hidden: Set<String>, favorites: Set<String>, shelves: List<Shelf>, apps: Map<String, GameSystem>): List<GameSystem> {
+    val made = shelves.filter { it.apps }.associate { it.id to GameSystem(shelfDef(it), apps[it.id]?.games.orEmpty()) }
+    // Los sistemas ocultos no salen, ni sus juegos en favoritos y colecciones; sus archivos siguen ahí.
+    val found = library.filter { it.def.id !in hidden }
+    val index = indexGames(favorites + shelves.filter { !it.apps }.flatMap { it.items }, found + made.values)
+    val built = shelves.map { made[it.id] ?: GameSystem(shelfDef(it), shelfGames(it.items, index)) }
+    val own = listOfNotNull(shelfGames(favorites, index).takeIf { it.isNotEmpty() }?.let { GameSystem(favoritesDef(), it) }) + built
+    return own + found + listOf(GameSystem(musicDef(), emptyList())).filter { own.isNotEmpty() || library.isNotEmpty() }
 }
 
 /** Apps que el usuario abre a mano, en consola o en tele, sin K'Os: las que se pueden cerrar si quedan detrás. */
@@ -250,7 +276,7 @@ private fun tilesArt(color: Long): String {
 fun shelfRows(id: String): List<Int> = if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)
 
 /** Qué se escribe o elige en el [Picker]. */
-enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden, Play, SsUser, SsPassword }
+enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden, HiddenGames, Play, SsUser, SsPassword }
 
 /** Fila del selector: [id] es la clave del juego o el paquete de la app. */
 data class PickItem(val id: String, val title: String, val detail: String)

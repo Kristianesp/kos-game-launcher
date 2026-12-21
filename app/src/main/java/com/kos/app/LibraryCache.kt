@@ -82,13 +82,16 @@ internal const val GAMELIST_CACHE_FILE = "gamelists.cache"
 /** Versión del formato de [GamelistCache]: súbela si cambia lo que se guarda o cómo se lee el gamelist. */
 internal const val GAMELIST_CACHE_VERSION = 1
 
+/** Títulos que guarda como mucho [GamelistCache] entre todos los archivos; los que no caben se leen cada vez. */
+internal const val GAMELIST_CACHE_MAX = 50_000
+
 /**
  * Títulos ya leídos de cada gamelist.xml de ES-DE (nombre de archivo -> título), con la fecha y el tamaño
  * del archivo. Si no ha cambiado ninguno de los dos se reutilizan, en vez de volver a analizar el XML
  * entero (con descripciones y demás) en cada arranque. [parse] lee el archivo en el mapa y dice si lo leyó
  * entero; lo leído a medias vale para esa vez, como sin caché, pero no se guarda.
  */
-internal class GamelistCache(private val parse: (File, MutableMap<String, String>) -> Boolean) {
+internal class GamelistCache(private val max: Int = GAMELIST_CACHE_MAX, private val parse: (File, MutableMap<String, String>) -> Boolean) {
     private class Entry(val modified: Long, val length: Long, val names: Map<String, String>)
 
     private val entries = HashMap<String, Entry>()
@@ -106,9 +109,17 @@ internal class GamelistCache(private val parse: (File, MutableMap<String, String
         val length = file.length()
         entries[file.path]?.takeIf { it.modified == modified && it.length == length }?.let { return it.names }
         val names = HashMap<String, String>()
-        if (parse(file, names)) entries[file.path] = Entry(modified, length, names) else entries.remove(file.path)
-        dirty = true
+        val had = entries.remove(file.path) != null
+        val fits = parse(file, names) && entries.values.sumOf { it.names.size } + names.size <= max
+        if (fits) entries[file.path] = Entry(modified, length, names)
+        if (had || fits) dirty = true
         return names
+    }
+
+    /** Olvida lo guardado de los archivos que no están en [paths]. */
+    @Synchronized
+    fun keepOnly(paths: Set<String>) {
+        if (entries.keys.retainAll(paths)) dirty = true
     }
 
     @Synchronized

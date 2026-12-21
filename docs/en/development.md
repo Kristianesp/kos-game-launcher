@@ -125,6 +125,9 @@ Screens, drawing, animations and translations.
 | `MainActivity.kt` | Main activity, interface state and controller handling |
 | `Ui.kt` | Screens, themes, carousel and grid, game list and button legend |
 | `Settings.kt` | Settings panel: sections, options and their values |
+| `Tokens.kt` | Scale of texts, corners, spaces and margins, and the TV minimum and safe margin |
+| `Effects.kt` | Visual levels and the effects of each one |
+| `ListPanels.kt` | **More** in the game sheet, filters, jump letter, and touch and screen reader support for rows and cards |
 | `Dual.kt` | Second screen, showcase, videos, viewer and black screen while downloading |
 | `Media.kt` | Cartridges and discs drawn in code, shell colours and finishes |
 | `Carton.kt` | Cardboard game boxes in 3D |
@@ -148,6 +151,8 @@ What K'Os reads from the device and what it keeps about your games.
 | `Library.kt` | Supported systems, their emulators and library scanning |
 | `LibraryCache.kt` | Copy of the last scan, for an instant start |
 | `GameInfo.kt` | Game sheet, from ES-DE's `gamelist.xml` |
+| `Filters.kt` | Filters, jumps, random game and hidden games, with no interface |
+| `PlayTime.kt` | Time played in each game |
 | `Shelves.kt` | Favourites, collections, app systems, recent list, pickers and on-screen keyboard |
 | `Recent.kt` | Recent games screen, with a picture of where you left them |
 | `Music.kt` | Music player |
@@ -162,6 +167,8 @@ How games are opened, inside K'Os or in another app, and what is set up around t
 | File | Contents |
 | --- | --- |
 | `EmuActivity.kt` | Built-in emulator (LibretroDroid) with its in-game menu, save slots, filters and core options |
+| `EmuSaves.kt`, `EmuPad.kt`, `EmuPerf.kt`, `EmuScreen.kt`, `EmuPanel.kt` | Parts of the built-in emulator: saves and resuming, gamepad, performance, screen refresh rate and menu |
+| `Perf.kt`, `GameFocus.kt` | Performance mode and the background apps it closes on a television |
 | `CoreStore.kt` | Optional cores: download, SHA-256 check and removal |
 | `RomArchive.kt` | Unpacking of `.zip` and `.7z` games for the built-in cores |
 | `Launcher.kt` | Opening games in external emulators |

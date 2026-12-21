@@ -61,18 +61,18 @@ see [arcade boards](library.md#arcade-boards).
 ## When it searches
 
 A search goes through your games and downloads what each one is missing. It can start by itself or from a button:
-the first two rows below are the values of **Settings › Scraper › Search**, and the two buttons are in the same
+the first two rows below are the values of **Settings › Scraper › Download**, and the two buttons are in the same
 section.
 
 | Setting | What it does |
 | --- | --- |
 | On opening, on Wi-Fi | The default. K'Os searches by itself when it opens and when you come back to it, only on unmetered networks, never on mobile data. |
 | Only with the button | Nothing is searched until you ask. |
-| **Search now** | Searches the system you are viewing, on any network, mobile data included. |
-| **Search in all** | Searches every system, on any network, mobile data included. |
+| **Download covers** | Searches the system you are viewing, on any network, mobile data included. |
+| **Download all** | Searches every system, on any network, mobile data included. |
 
 A search starts with the system you are viewing, from the selected game outwards; the automatic one and
-**Search in all** then go on with the other systems. While it runs, both buttons show how far it has got.
+**Download all** then go on with the other systems. While it runs, both buttons show how far it has got.
 
 It runs only with K'Os in front: it stops when you open a game and leaves nothing running. Coming back to K'Os does
 not start another automatic search until 30 minutes have passed.
@@ -102,7 +102,8 @@ name does not count. With any other value, that region goes first and the rest f
 ## Black screen while downloading
 
 A search can take a long time, so K'Os can black out the screens while it runs, to spare an OLED, without the
-console going to sleep. Set the wait in **Settings › Scraper › Black screen › While downloading**: Never, or after
+console going to sleep. Set the wait in **Settings › Look › Black screen › While downloading**
+(with two screens, in **Settings › Two screens**): Never, or after
 10, 20 or 30 seconds, or 1, 2 or 5 minutes. It is 20 seconds by default.
 
 If you touch nothing for that long, the screens dim and then go black (off, on an OLED), with only a very faint
@@ -142,6 +143,6 @@ to it.
 
 These limits keep a search from asking ScreenScraper for more than it needs.
 
-- **Games not found.** For two weeks the automatic search does not ask again about a game it could not complete, unless the file changes, you add an account or you switch on more kinds of media. **Search now**, **Search in all** and holding **X** ask again at once.
+- **Games not found.** For two weeks the automatic search does not ask again about a game it could not complete, unless the file changes, you add an account or you switch on more kinds of media. **Download covers**, **Download all** and holding **X** ask again at once.
 - **One at a time.** Requests to ScreenScraper are made one after another, never several at once.
 - **Quota.** When ScreenScraper says the quota has been reached, or rejects the account, K'Os stops asking it for the rest of that search.

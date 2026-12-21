@@ -13,6 +13,166 @@ index a64dea7..255a922 100644
          externalNativeBuild {
              cmake {
                  // Available arguments are inside ${SDK}/cmake/.../android.toolchain.cmake file
+diff --git a/libretrodroid/src/main/cpp/CMakeLists.txt b/libretrodroid/src/main/cpp/CMakeLists.txt
+index 5a845df..0a3c701 100644
+--- a/libretrodroid/src/main/cpp/CMakeLists.txt
++++ b/libretrodroid/src/main/cpp/CMakeLists.txt
+@@ -54,6 +54,8 @@ add_library(libretrodroid SHARED
+         resamplers/sincresampler.cpp
+         fpssync.h
+         fpssync.cpp
++        performancehint.h
++        performancehint.cpp
+         environment.h
+         environment.cpp
+         input.h
+diff --git a/libretrodroid/src/main/cpp/audio.cpp b/libretrodroid/src/main/cpp/audio.cpp
+index c6e721a..c15464f 100644
+--- a/libretrodroid/src/main/cpp/audio.cpp
++++ b/libretrodroid/src/main/cpp/audio.cpp
+@@ -18,16 +18,23 @@
+ #include "log.h"
+ 
+ #include "audio.h"
++#include <algorithm>
+ #include <cmath>
+ #include <memory>
+ 
+ namespace libretrodroid {
+ 
+-Audio::Audio(int32_t sampleRate, double refreshRate, bool preferLowLatencyAudio) {
+-    LOGI("Audio initialization has been called with input sample rate %d", sampleRate);
++Audio::Audio(
++    double sampleRate,
++    double timeStretchFactor,
++    double refreshRate,
++    bool preferLowLatencyAudio,
++    float bufferSizeInVideoFrames
++) : inputSampleRate(sampleRate), timeStretchFactor(timeStretchFactor) {
++    LOGI("Audio initialization has been called with input sample rate %d", computeStretchedSampleRate());
+ 
+     contentRefreshRate = refreshRate;
+-    inputSampleRate = sampleRate;
++    requestedBufferSizeInVideoFrames = bufferSizeInVideoFrames;
+     audioLatencySettings = findBestLatencySettings(preferLowLatencyAudio);
+     initializeStream();
+ }
+@@ -52,9 +59,10 @@ bool Audio::initializeStream() {
+ 
+     oboe::Result result = builder.openManagedStream(stream);
+     if (result == oboe::Result::OK) {
+-        baseConversionFactor = (double) inputSampleRate / stream->getSampleRate();
++        streamSampleRate = stream->getSampleRate();
+         fifoBuffer = std::make_unique<oboe::FifoBuffer>(2, audioBufferSize);
+         temporaryAudioBuffer = std::unique_ptr<int16_t[]>(new int16_t[audioBufferSize]);
++        temporaryAudioBufferFrames = audioBufferSize / 2;
+         latencyTuner = std::make_unique<oboe::LatencyTuner>(*stream);
+         return true;
+     } else {
+@@ -77,11 +85,18 @@ int32_t Audio::computeAudioBufferSize() {
+     double maxLatency = computeMaximumLatency();
+     LOGI("Average audio latency set to: %f ms", maxLatency * 0.5);
+     double sampleRateDivisor = 500.0 / maxLatency;
+-    return roundToEven(inputSampleRate / sampleRateDivisor);
++    return roundToEven(computeStretchedSampleRate() / sampleRateDivisor);
++}
++
++int32_t Audio::computeStretchedSampleRate() const {
++    return (int32_t) std::lround(inputSampleRate * timeStretchFactor.load());
+ }
+ 
+ double Audio::computeMaximumLatency() const {
+-    double maxLatency = (audioLatencySettings->bufferSizeInVideoFrames / contentRefreshRate) * 1000;
++    double bufferSizeInVideoFrames = requestedBufferSizeInVideoFrames > 0
++        ? requestedBufferSizeInVideoFrames
++        : audioLatencySettings->bufferSizeInVideoFrames;
++    double maxLatency = (bufferSizeInVideoFrames / contentRefreshRate) * 1000;
+     return std::max(maxLatency, 32.0);
+ }
+ 
+@@ -105,8 +120,13 @@ void Audio::setPlaybackSpeed(const double newPlaybackSpeed) {
+     playbackSpeed = newPlaybackSpeed;
+ }
+ 
++void Audio::setTimeStretchFactor(double newTimeStretchFactor) {
++    timeStretchFactor = newTimeStretchFactor;
++}
++
+ oboe::DataCallbackResult Audio::onAudioReady(oboe::AudioStream *oboeStream, void *audioData, int32_t numFrames) {
+     double dynamicBufferFactor = computeDynamicBufferConversionFactor(0.001 * numFrames);
++    double baseConversionFactor = (double) computeStretchedSampleRate() / streamSampleRate;
+     double finalConversionFactor = baseConversionFactor * dynamicBufferFactor * playbackSpeed;
+ 
+     // When using low-latency stream, numFrames is very low (~100) and the dynamic buffer scaling doesn't work with rounding.
+@@ -115,6 +135,9 @@ oboe::DataCallbackResult Audio::onAudioReady(oboe::AudioStream *oboeStream, void
+     int32_t currentFramesToSubmit = std::round(framesToSubmit);
+     framesToSubmit -= currentFramesToSubmit;
+ 
++    // With small buffers and fast forward a single callback could ask for more than the temporary buffer can hold.
++    currentFramesToSubmit = std::min(currentFramesToSubmit, temporaryAudioBufferFrames);
++
+     fifoBuffer->readNow(temporaryAudioBuffer.get(), currentFramesToSubmit * 2);
+ 
+     auto outputArray = reinterpret_cast<int16_t *>(audioData);
+diff --git a/libretrodroid/src/main/cpp/audio.h b/libretrodroid/src/main/cpp/audio.h
+index b0cb5ed..683e390 100644
+--- a/libretrodroid/src/main/cpp/audio.h
++++ b/libretrodroid/src/main/cpp/audio.h
+@@ -19,6 +19,7 @@
+ #define LIBRETRODROID_AUDIO_H
+ 
+ #include <array>
++#include <atomic>
+ #include <unistd.h>
+ #include <oboe/Oboe.h>
+ #include <oboe/FifoBuffer.h>
+@@ -38,7 +39,13 @@ private:
+     const AudioLatencySettings LOW_LATENCY_SETTINGS { 4, true };
+ 
+ public:
+-    Audio(int32_t sampleRate, double refreshRate, bool preferLowLatencyAudio);
++    Audio(
++        double sampleRate,
++        double timeStretchFactor,
++        double refreshRate,
++        bool preferLowLatencyAudio,
++        float bufferSizeInVideoFrames
++    );
+     ~Audio() override = default;
+ 
+     void start();
+@@ -55,11 +62,13 @@ public:
+ public:
+     void write(const int16_t *data, size_t frames);
+     void setPlaybackSpeed(const double newPlaybackSpeed);
++    void setTimeStretchFactor(double newTimeStretchFactor);
+ 
+ private:
+     static int32_t roundToEven(int32_t x);
+     double computeDynamicBufferConversionFactor(double dt);
+     int32_t computeAudioBufferSize();
++    int32_t computeStretchedSampleRate() const;
+     bool initializeStream();
+     std::unique_ptr<Audio::AudioLatencySettings> findBestLatencySettings(bool preferLowLatencyAudio);
+     double computeMaximumLatency() const;
+@@ -78,10 +87,15 @@ private:
+     std::unique_ptr<oboe::LatencyTuner> latencyTuner = nullptr;
+ 
+     bool startRequested = false;
+-    int32_t inputSampleRate;
++    double inputSampleRate;
++    std::atomic<double> timeStretchFactor;
+     double contentRefreshRate = 60.0;
+ 
+-    double baseConversionFactor = 1.0;
++    int32_t streamSampleRate = 48000;
++    int32_t temporaryAudioBufferFrames = 0;
++
++    // Zero means using the one defined by the latency settings.
++    float requestedBufferSizeInVideoFrames = 0.0F;
+ 
+     double framesToSubmit = 0.0;
+     double errorIntegral = 0.0;
 diff --git a/libretrodroid/src/main/cpp/environment.cpp b/libretrodroid/src/main/cpp/environment.cpp
 index 941de81..ada4090 100644
 --- a/libretrodroid/src/main/cpp/environment.cpp
@@ -202,10 +362,211 @@ index 9f4a06c..2741114 100644
  
  struct Controller {
 diff --git a/libretrodroid/src/main/cpp/libretrodroid.cpp b/libretrodroid/src/main/cpp/libretrodroid.cpp
-index 60640c4..1b42998 100644
+index 60640c4..187fb0d 100644
 --- a/libretrodroid/src/main/cpp/libretrodroid.cpp
 +++ b/libretrodroid/src/main/cpp/libretrodroid.cpp
-@@ -530,6 +530,11 @@ void LibretroDroid::handleVideoRefresh(
+@@ -19,6 +19,9 @@
+ 
+ #include <EGL/egl.h>
+ 
++#include <chrono>
++#include <cmath>
++#include <stdexcept>
+ #include <string>
+ #include <utility>
+ #include <vector>
+@@ -94,8 +97,10 @@ void LibretroDroid::resetGlobalVariables() {
+     audio = nullptr;
+     video = nullptr;
+     fpsSync = nullptr;
++    performanceHint = nullptr;
+     input = nullptr;
+     rumble = nullptr;
++    contentFps = 0.0;
+ }
+ 
+ int LibretroDroid::availableDisks() {
+@@ -146,12 +151,14 @@ void LibretroDroid::setControllerType(unsigned int port, unsigned int type) {
+ 
+ bool LibretroDroid::unserializeState(int8_t *data, size_t size) {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     return core->retro_unserialize(data, size);
+ }
+ 
+ JNIEXPORT jboolean JNICALL LibretroDroid::unserializeSRAM(int8_t* data, size_t size) {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     size_t sramSize = core->retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+     void *sramState = core->retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+@@ -173,6 +180,7 @@ JNIEXPORT jboolean JNICALL LibretroDroid::unserializeSRAM(int8_t* data, size_t s
+ 
+ std::pair<int8_t*, size_t> LibretroDroid::serializeSRAM() {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     size_t size = core->retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
+     auto* data = new int8_t[size];
+@@ -263,7 +271,9 @@ void LibretroDroid::create(
+     bool enableMicrophone,
+     bool duplicateFrames,
+     std::optional<ImmersiveMode::Config> immersiveModeConfig,
+-    const std::string& language
++    const std::string& language,
++    float audioBufferFrames,
++    bool enablePerformanceHint
+ ) {
+     LOGD("Performing libretrodroid create");
+ 
+@@ -276,11 +286,15 @@ void LibretroDroid::create(
+ 
+     openglESVersion = GLESVersion;
+     screenRefreshRate = refreshRate;
++    refreshesPerFrame = 1;
++    repeatsLeft = 0;
+     skipDuplicateFrames = duplicateFrames;
+     immersiveModeEnabled = GLESVersion >= 3 && immersiveModeConfig.has_value();
+     this->immersiveModeConfig = immersiveModeConfig.value_or(ImmersiveMode::Config{});
+     audioEnabled = true;
+     frameSpeed = 1;
++    this->audioBufferFrames = audioBufferFrames;
++    performanceHintEnabled = enablePerformanceHint;
+ 
+     core = std::make_unique<Core>(soFilePath);
+ 
+@@ -420,7 +434,9 @@ void LibretroDroid::destroy() {
+     core = nullptr;
+     rumble = nullptr;
+     fpsSync = nullptr;
++    performanceHint = nullptr;
+     audio = nullptr;
++    contentFps = 0.0;
+ 
+     Environment::getInstance().deinitialize();
+     VFS::getInstance().deinitialize();
+@@ -431,7 +447,11 @@ void LibretroDroid::resume() {
+ 
+     input = std::make_unique<Input>();
+ 
+-    fpsSync->reset();
++    {
++        // The GL thread can replace fpsSync (setScreenRefreshRate) even when the view is paused.
++        std::lock_guard<std::mutex> lock(coreLock);
++        fpsSync->reset();
++    }
+     audio->start();
+     refreshAspectRatio();
+ }
+@@ -446,8 +466,21 @@ void LibretroDroid::pause() {
+ void LibretroDroid::step() {
+     std::lock_guard<std::mutex> lock(coreLock);
+ 
++    if (!core) return;
++
++    // On a 120 Hz screen a 60 fps game is emulated every other refresh and drawn on all of them. Drawing only half of
++    // them lets the compositor go idle in between, and then it shows some frames one refresh too early.
++    if (repeatsLeft > 0) {
++        repeatsLeft--;
++        if (video) video->repeatFrame();
++        return;
++    }
++
+     LOGD("Stepping into retro_run()");
+ 
++    auto stepStart = std::chrono::steady_clock::now();
++    updatePerformanceHint();
++
+     unsigned frames = 1;
+     if (fpsSync) {
+         unsigned requestedFrames = fpsSync->advanceFrames();
+@@ -463,9 +496,18 @@ void LibretroDroid::step() {
+         video->renderFrame();
+     }
+ 
++    auto waitStart = std::chrono::steady_clock::now();
++
++    // A frame that needs most of its time leaves none for the repeats.
++    if (refreshesPerFrame > 1) {
++        auto frameTime = std::chrono::duration<double>(1.0 / screenRefreshRate);
++        repeatsLeft = (waitStart - stepStart) < frameTime * 0.7 ? refreshesPerFrame - 1 : 0;
++    }
++
+     if (fpsSync) {
+         fpsSync->wait();
+     }
++    auto waitEnd = std::chrono::steady_clock::now();
+ 
+     if (rumble && rumbleEnabled) {
+         rumble->fetchFromEnvironment();
+@@ -488,6 +530,32 @@ void LibretroDroid::step() {
+ 
+         video->updateRotation(Environment::getInstance().getScreenRotation());
+     }
++
++    if (performanceHint) {
++        auto workDuration = (waitStart - stepStart) + (std::chrono::steady_clock::now() - waitEnd);
++        performanceHint->reportActualDuration(
++            std::chrono::duration_cast<std::chrono::nanoseconds>(workDuration).count()
++        );
++    }
++}
++
++// This has to be called from the emulation thread, as the session is bound to the current thread.
++void LibretroDroid::updatePerformanceHint() {
++    double fps = contentFps;
++    if (!performanceHintEnabled || fps <= 0) return;
++
++    auto targetDuration = (int64_t) (1000000000.0 / fps);
++    if (!performanceHint || !performanceHint->belongsToCurrentThread()) {
++        performanceHint = std::make_unique<PerformanceHint>(targetDuration);
++    } else {
++        performanceHint->updateTarget(targetDuration);
++    }
++}
++
++void LibretroDroid::ensureCoreIsAvailable() const {
++    if (!core) {
++        throw std::runtime_error("Core is not available");
++    }
+ }
+ 
+ float LibretroDroid::getAspectRatio() {
+@@ -512,6 +580,32 @@ void LibretroDroid::setFrameSpeed(unsigned int speed) {
+     updateAudioSampleRateMultiplier();
+ }
+ 
++float LibretroDroid::getContentFps() const {
++    return (float) contentFps.load();
++}
++
++void LibretroDroid::setScreenRefreshRate(float refreshRate, unsigned int refreshes) {
++    std::lock_guard<std::mutex> lock(coreLock);
++
++    if (!std::isfinite(refreshRate) || refreshRate <= 0) return;
++
++    // With several refreshes per frame, the emulation sees a screen running at the rate of the game.
++    refreshes = std::max(refreshes, 1u);
++    refreshRate /= (float) refreshes;
++    if (refreshRate == screenRefreshRate && refreshes == refreshesPerFrame) return;
++    screenRefreshRate = refreshRate;
++    refreshesPerFrame = refreshes;
++    repeatsLeft = 0;
++
++    // If the game is not loaded yet, afterGameLoad() will pick up the new value.
++    if (!fpsSync) return;
++
++    fpsSync = std::make_unique<FPSSync>(contentFps, screenRefreshRate);
++    if (audio) {
++        audio->setTimeStretchFactor(fpsSync->getTimeStretchFactor());
++    }
++}
++
+ void LibretroDroid::setAudioEnabled(bool enabled) {
+     audioEnabled = enabled;
+ }
+@@ -530,6 +624,11 @@ void LibretroDroid::handleVideoRefresh(
      size_t pitch
  ) {
      if (video) {
@@ -217,8 +578,131 @@ index 60640c4..1b42998 100644
          video->onNewFrame(data, width, height, pitch);
  
          if (video->rendersInVideoCallback()) {
+@@ -566,12 +665,14 @@ uintptr_t LibretroDroid::handleGetCurrentFrameBuffer() {
+ 
+ void LibretroDroid::reset() {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     core->retro_reset();
+ }
+ 
+ std::pair<int8_t*, size_t> LibretroDroid::serializeState() {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     size_t size = core->retro_serialize_size();
+     auto data = new int8_t[size];
+@@ -583,12 +684,14 @@ std::pair<int8_t*, size_t> LibretroDroid::serializeState() {
+ 
+ void LibretroDroid::resetCheat() {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     core->retro_cheat_reset();
+ }
+ 
+ void LibretroDroid::setCheat(unsigned index, bool enabled, const std::string& code) {
+     std::lock_guard<std::mutex> lock(coreLock);
++    ensureCoreIsAvailable();
+ 
+     core->retro_cheat_set(index, enabled, Utils::cloneToCString(code));
+ }
+@@ -607,17 +710,18 @@ void LibretroDroid::afterGameLoad() {
+ 
+     fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);
+ 
+-    double inputSampleRate = system_av_info.timing.sample_rate * fpsSync->getTimeStretchFactor();
+-
+     audio = std::make_unique<Audio>(
+-        (int32_t) std::lround(inputSampleRate),
++        system_av_info.timing.sample_rate,
++        fpsSync->getTimeStretchFactor(),
+         system_av_info.timing.fps,
+-        preferLowLatencyAudio
++        preferLowLatencyAudio,
++        audioBufferFrames
+     );
+ 
+     updateAudioSampleRateMultiplier();
+ 
+     defaultAspectRatio = findDefaultAspectRatio(system_av_info);
++    contentFps = system_av_info.timing.fps;
+ }
+ 
+ float LibretroDroid::findDefaultAspectRatio(const retro_system_av_info& system_av_info) {
+diff --git a/libretrodroid/src/main/cpp/libretrodroid.h b/libretrodroid/src/main/cpp/libretrodroid.h
+index b507aee..3f035e0 100644
+--- a/libretrodroid/src/main/cpp/libretrodroid.h
++++ b/libretrodroid/src/main/cpp/libretrodroid.h
+@@ -22,6 +22,7 @@
+ 
+ #include <EGL/egl.h>
+ 
++#include <atomic>
+ #include <string>
+ #include <vector>
+ #include <unordered_set>
+@@ -35,6 +36,7 @@
+ #include "video.h"
+ #include "renderers/renderer.h"
+ #include "fpssync.h"
++#include "performancehint.h"
+ #include "input.h"
+ #include "rumble.h"
+ #include "shadermanager.h"
+@@ -89,7 +91,9 @@ public:
+         bool enableMicrophone,
+         bool duplicateFrames,
+         std::optional<ImmersiveMode::Config> immersiveModeConfig,
+-        const std::string& language
++        const std::string& language,
++        float audioBufferFrames,
++        bool enablePerformanceHint
+     );
+     void resume();
+     void step();
+@@ -128,6 +132,9 @@ public:
+ 
+     void setFrameSpeed(unsigned int speed);
+ 
++    float getContentFps() const;
++    void setScreenRefreshRate(float refreshRate, unsigned int refreshes);
++
+     void setAudioEnabled(bool enabled);
+ 
+     void setShaderConfig(ShaderManager::Config shaderConfig);
+@@ -146,6 +153,8 @@ private:
+     void updateAudioSampleRateMultiplier();
+     float findDefaultAspectRatio(const retro_system_av_info &system_av_info);
+     void afterGameLoad();
++    void ensureCoreIsAvailable() const;
++    void updatePerformanceHint();
+ 
+ protected:
+     static void callback_hw_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch);
+@@ -168,6 +177,11 @@ private:
+     Rect viewportRect = Rect(0.0F, 0.0F, 1.0F, 1.0F);
+     unsigned int viewportAlignment = V_ALIGN_CENTER;
+     float screenRefreshRate = 60.0;
++    unsigned int refreshesPerFrame = 1;
++    unsigned int repeatsLeft = 0;
++    std::atomic<double> contentFps { 0.0 };
++    float audioBufferFrames = 0.0F;
++    bool performanceHintEnabled = false;
+     int openglESVersion = 2;
+     bool skipDuplicateFrames = false;
+     bool immersiveModeEnabled = false;
+@@ -182,6 +196,7 @@ private:
+     std::unique_ptr<Audio> audio;
+     std::unique_ptr<Video> video;
+     std::unique_ptr<FPSSync> fpsSync;
++    std::unique_ptr<PerformanceHint> performanceHint;
+     std::unique_ptr<Input> input;
+     std::unique_ptr<Rumble> rumble;
+ };
 diff --git a/libretrodroid/src/main/cpp/libretrodroidjni.cpp b/libretrodroid/src/main/cpp/libretrodroidjni.cpp
-index 2ec15cf..7356dce 100644
+index 2ec15cf..6c4774f 100644
 --- a/libretrodroid/src/main/cpp/libretrodroidjni.cpp
 +++ b/libretrodroid/src/main/cpp/libretrodroidjni.cpp
 @@ -112,6 +112,10 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ge
@@ -232,6 +716,258 @@ index 2ec15cf..7356dce 100644
  
          env->SetObjectArrayElement(result, i, jVariable);
      }
+@@ -174,9 +178,10 @@ JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_unseri
+     jclass obj,
+     jbyteArray state
+ ) {
++    jbyte* data = nullptr;
+     try {
+         jboolean isCopy = JNI_FALSE;
+-        jbyte* data = env->GetByteArrayElements(state, &isCopy);
++        data = env->GetByteArrayElements(state, &isCopy);
+         jsize size = env->GetArrayLength(state);
+ 
+         bool result = LibretroDroid::getInstance().unserializeState(data, size);
+@@ -186,6 +191,9 @@ JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_unseri
+ 
+     } catch (std::exception &exception) {
+         LOGE("Error in unserializeState: %s", exception.what());
++        if (data != nullptr) {
++            env->ReleaseByteArrayElements(state, data, JNI_ABORT);
++        }
+         JavaUtils::throwRetroException(env, ERROR_SERIALIZATION);
+         return JNI_FALSE;
+     }
+@@ -244,22 +252,26 @@ JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_unseri
+     jclass obj,
+     jbyteArray sram
+ ) {
++    jbyte* data = nullptr;
+     try {
+         jboolean isCopy = JNI_FALSE;
+-        jbyte* data = env->GetByteArrayElements(sram, &isCopy);
++        data = env->GetByteArrayElements(sram, &isCopy);
+         jsize size = env->GetArrayLength(sram);
+ 
+-        LibretroDroid::getInstance().unserializeSRAM(data, size);
++        bool result = LibretroDroid::getInstance().unserializeSRAM(data, size);
+ 
+         env->ReleaseByteArrayElements(sram, data, JNI_ABORT);
+ 
++        return result ? JNI_TRUE : JNI_FALSE;
++
+     } catch (std::exception &exception) {
+         LOGE("Error in unserializeSRAM: %s", exception.what());
++        if (data != nullptr) {
++            env->ReleaseByteArrayElements(sram, data, JNI_ABORT);
++        }
+         JavaUtils::throwRetroException(env, ERROR_SERIALIZATION);
+         return JNI_FALSE;
+     }
+-
+-    return JNI_TRUE;
+ }
+ 
+ JNIEXPORT jbyteArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_serializeSRAM(
+@@ -355,7 +367,9 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_create(
+     jboolean enableMicrophone,
+     jboolean skipDuplicateFrames,
+     jobject immersiveMode,
+-    jstring language
++    jstring language,
++    jfloat audioBufferFrames,
++    jboolean enablePerformanceHint
+ ) {
+     try {
+         auto corePath = JniString(env, soFilePath);
+@@ -404,7 +418,9 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_create(
+             enableMicrophone,
+             skipDuplicateFrames,
+             parsedConfig,
+-            deviceLanguage.stdString()
++            deviceLanguage.stdString(),
++            audioBufferFrames,
++            enablePerformanceHint
+         );
+ 
+     } catch (libretrodroid::LibretroDroidError& exception) {
+@@ -564,6 +580,29 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setFrameSp
+     LibretroDroid::getInstance().setFrameSpeed(speed);
+ }
+ 
++JNIEXPORT jfloat JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getContentFps(
++    JNIEnv* env,
++    jclass obj
++) {
++    return LibretroDroid::getInstance().getContentFps();
++}
++
++JNIEXPORT jfloat JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_getContentAspect(
++    JNIEnv* env,
++    jclass obj
++) {
++    return LibretroDroid::getInstance().getAspectRatio();
++}
++
++JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setScreenRefreshRate(
++    JNIEnv* env,
++    jclass obj,
++    jfloat refreshRate,
++    jint refreshesPerFrame
++) {
++    LibretroDroid::getInstance().setScreenRefreshRate(refreshRate, (unsigned int) std::max(refreshesPerFrame, 1));
++}
++
+ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setAudioEnabled(
+     JNIEnv* env,
+     jclass obj,
+diff --git a/libretrodroid/src/main/cpp/performancehint.cpp b/libretrodroid/src/main/cpp/performancehint.cpp
+new file mode 100644
+index 0000000..1370950
+--- /dev/null
++++ b/libretrodroid/src/main/cpp/performancehint.cpp
+@@ -0,0 +1,75 @@
++/*
++ *     Copyright (C) 2019  Filippo Scognamiglio
++ *
++ *     This program is free software: you can redistribute it and/or modify
++ *     it under the terms of the GNU General Public License as published by
++ *     the Free Software Foundation, either version 3 of the License, or
++ *     (at your option) any later version.
++ *
++ *     This program is distributed in the hope that it will be useful,
++ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *     GNU General Public License for more details.
++ *
++ *     You should have received a copy of the GNU General Public License
++ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++#include <dlfcn.h>
++#include <unistd.h>
++
++#include "performancehint.h"
++#include "log.h"
++
++namespace libretrodroid {
++
++PerformanceHint::PerformanceHint(int64_t targetDurationNanos)
++    : threadId(gettid()), targetDurationNanos(targetDurationNanos) {
++
++    // libandroid.so is already linked by this library, so the handle can live as long as the process.
++    static void* library = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
++    if (library == nullptr) return;
++
++    auto getManager = (GetManager) dlsym(library, "APerformanceHint_getManager");
++    auto createSession = (CreateSession) dlsym(library, "APerformanceHint_createSession");
++    reportActualWorkDuration =
++        (ReportActualWorkDuration) dlsym(library, "APerformanceHint_reportActualWorkDuration");
++    updateTargetWorkDuration =
++        (UpdateTargetWorkDuration) dlsym(library, "APerformanceHint_updateTargetWorkDuration");
++    closeSession = (CloseSession) dlsym(library, "APerformanceHint_closeSession");
++
++    if (!getManager || !createSession || !reportActualWorkDuration || !updateTargetWorkDuration || !closeSession) {
++        LOGI("Performance hints are not available in this Android version");
++        return;
++    }
++
++    void* manager = getManager();
++    if (manager == nullptr) return;
++
++    int32_t threadIds[] = { threadId };
++    session = createSession(manager, threadIds, 1, targetDurationNanos);
++    LOGI("Performance hint session created: %d", session != nullptr);
++}
++
++PerformanceHint::~PerformanceHint() {
++    if (session != nullptr) {
++        closeSession(session);
++    }
++}
++
++bool PerformanceHint::belongsToCurrentThread() const {
++    return threadId == gettid();
++}
++
++void PerformanceHint::updateTarget(int64_t newTargetDurationNanos) {
++    if (session == nullptr || newTargetDurationNanos == targetDurationNanos) return;
++    targetDurationNanos = newTargetDurationNanos;
++    updateTargetWorkDuration(session, newTargetDurationNanos);
++}
++
++void PerformanceHint::reportActualDuration(int64_t actualDurationNanos) {
++    if (session == nullptr || actualDurationNanos <= 0) return;
++    reportActualWorkDuration(session, actualDurationNanos);
++}
++
++} //namespace libretrodroid
+diff --git a/libretrodroid/src/main/cpp/performancehint.h b/libretrodroid/src/main/cpp/performancehint.h
+new file mode 100644
+index 0000000..841795e
+--- /dev/null
++++ b/libretrodroid/src/main/cpp/performancehint.h
+@@ -0,0 +1,60 @@
++/*
++ *     Copyright (C) 2019  Filippo Scognamiglio
++ *
++ *     This program is free software: you can redistribute it and/or modify
++ *     it under the terms of the GNU General Public License as published by
++ *     the Free Software Foundation, either version 3 of the License, or
++ *     (at your option) any later version.
++ *
++ *     This program is distributed in the hope that it will be useful,
++ *     but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *     GNU General Public License for more details.
++ *
++ *     You should have received a copy of the GNU General Public License
++ *     along with this program.  If not, see <https://www.gnu.org/licenses/>.
++ */
++
++#ifndef LIBRETRODROID_PERFORMANCEHINT_H
++#define LIBRETRODROID_PERFORMANCEHINT_H
++
++#include <cstdint>
++#include <sys/types.h>
++
++namespace libretrodroid {
++
++/**
++ * Android Dynamic Performance Framework session for the thread which creates it.
++ * Symbols are resolved at runtime (API 33+). When unavailable every call is a no-op.
++ */
++class PerformanceHint {
++public:
++    explicit PerformanceHint(int64_t targetDurationNanos);
++    ~PerformanceHint();
++
++    PerformanceHint(PerformanceHint const&) = delete;
++    void operator=(PerformanceHint const&) = delete;
++
++    bool belongsToCurrentThread() const;
++    void updateTarget(int64_t targetDurationNanos);
++    void reportActualDuration(int64_t actualDurationNanos);
++
++private:
++    typedef void* (*GetManager)();
++    typedef void* (*CreateSession)(void* manager, const int32_t* threadIds, size_t size, int64_t targetNanos);
++    typedef int (*ReportActualWorkDuration)(void* session, int64_t actualNanos);
++    typedef int (*UpdateTargetWorkDuration)(void* session, int64_t targetNanos);
++    typedef void (*CloseSession)(void* session);
++
++    pid_t threadId;
++    int64_t targetDurationNanos;
++    void* session = nullptr;
++
++    ReportActualWorkDuration reportActualWorkDuration = nullptr;
++    UpdateTargetWorkDuration updateTargetWorkDuration = nullptr;
++    CloseSession closeSession = nullptr;
++};
++
++} //namespace libretrodroid
++
++#endif //LIBRETRODROID_PERFORMANCEHINT_H
 diff --git a/libretrodroid/src/main/cpp/shadermanager.cpp b/libretrodroid/src/main/cpp/shadermanager.cpp
 index b853a6a..ffa8e8d 100644
 --- a/libretrodroid/src/main/cpp/shadermanager.cpp
@@ -558,7 +1294,7 @@ index 4407e8b..f00a2f6 100644
      static const std::string cutUpscaleVertex;
      static const std::string cutUpscaleFragment;
 diff --git a/libretrodroid/src/main/cpp/video.cpp b/libretrodroid/src/main/cpp/video.cpp
-index a75dbaf..8831627 100644
+index a75dbaf..a900da2 100644
 --- a/libretrodroid/src/main/cpp/video.cpp
 +++ b/libretrodroid/src/main/cpp/video.cpp
 @@ -16,6 +16,7 @@
@@ -569,7 +1305,16 @@ index a75dbaf..8831627 100644
  #include <EGL/egl.h>
  #include <cstdlib>
  #include <string>
-@@ -141,6 +142,21 @@ void Video::renderFrame() {
+@@ -137,10 +138,30 @@ void Video::updateProgram() {
+     renderer->setShaders(shaders);
+ }
+ 
++void Video::repeatFrame() {
++    isDirty = true;
++    renderFrame();
++}
++
+ void Video::renderFrame() {
      if (skipDuplicateFrames && !isDirty) return;
      isDirty = false;
  
@@ -591,7 +1336,7 @@ index a75dbaf..8831627 100644
      glDisable(GL_DEPTH_TEST);
  
      glBindFramebuffer(GL_FRAMEBUFFER, 0);
-@@ -290,6 +306,7 @@ void Video::updateShaderType(ShaderManager::Config shaderConfig) {
+@@ -290,6 +311,7 @@ void Video::updateShaderType(ShaderManager::Config shaderConfig) {
  }
  
  void Video::initializeRenderer(RenderingOptions renderingOptions) {
@@ -600,10 +1345,20 @@ index a75dbaf..8831627 100644
  
      if (renderingOptions.hardwareAccelerated) {
 diff --git a/libretrodroid/src/main/cpp/video.h b/libretrodroid/src/main/cpp/video.h
-index 05bd6b6..40ff49d 100644
+index 05bd6b6..21db666 100644
 --- a/libretrodroid/src/main/cpp/video.h
 +++ b/libretrodroid/src/main/cpp/video.h
-@@ -95,6 +95,7 @@ private:
+@@ -77,6 +77,9 @@ public:
+ 
+     void renderFrame();
+ 
++    // Draws the last frame again, without waiting for a new one.
++    void repeatFrame();
++
+     void onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch);
+ 
+     uintptr_t getCurrentFramebuffer() {
+@@ -95,6 +98,7 @@ private:
      float getTextureHeight();
  
      void initializeRenderer(RenderingOptions renderingOptions);
@@ -612,10 +1367,141 @@ index 05bd6b6..40ff49d 100644
  private:
      ShaderManager::Config requestedShaderConfig = ShaderManager::Config {
 diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt b/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt
-index 7eb8602..372a8da 100644
+index 7eb8602..09d4986 100644
 --- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt
 +++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt
-@@ -413,6 +413,9 @@ class GLRetroView(
+@@ -71,8 +71,28 @@ class GLRetroView(
+         LibretroDroid.setViewportAlignment(value.value)
+     }
+ 
++    /** Frame rate declared by the core, or 0 before the game is loaded. */
++    val contentFps: Float
++        get() = LibretroDroid.getContentFps()
++
++    /** Aspect ratio of the picture, as declared by the core. Meaningful once the game is loaded. */
++    val contentAspect: Float
++        get() = LibretroDroid.getContentAspect()
++
++    /** Result of restoring [GLRetroViewData.saveRAMState]. Null if there was nothing to restore. */
++    @Volatile
++    var sramRestored: Boolean? = null
++        private set
++
+     private val openGLESVersion: Int
+ 
++    @Volatile
++    private var requestedScreenRefreshRate: Float? = null
++    private var requestedRefreshesPerFrame = 1
++
++    // Only accessed from the GL thread.
++    private var isFirstFrameNotified = false
++
+     private var isGameLoaded = false
+     private var isEmulationReady = false
+     private var isAborted = false
+@@ -108,7 +128,9 @@ class GLRetroView(
+             data.enableMicrophone,
+             data.skipDuplicateFrames,
+             data.immersiveMode,
+-            getDeviceLanguage()
++            getDeviceLanguage(),
++            data.audioBufferFrames,
++            data.performanceHint
+         )
+         LibretroDroid.setRumbleEnabled(data.rumbleEventsEnabled)
+         LibretroDroid.setViewportAlignment(data.viewportAlignment.value)
+@@ -126,6 +148,23 @@ class GLRetroView(
+         return (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.refreshRate
+     }
+ 
++    /**
++     * Call it when the refresh rate of the screen changes. It can be called at any time.
++     * With [refreshesPerFrame] above 1, each frame is emulated once and drawn that many times.
++     */
++    fun setScreenRefreshRate(hz: Float, refreshesPerFrame: Int = 1) {
++        requestedScreenRefreshRate = hz
++        requestedRefreshesPerFrame = refreshesPerFrame
++        queueEvent {
++            // Before loading the game, the value is applied by initializeCore.
++            if (isGameLoaded) applyScreenRefreshRate()
++        }
++    }
++
++    private fun applyScreenRefreshRate() {
++        requestedScreenRefreshRate?.let { LibretroDroid.setScreenRefreshRate(it, requestedRefreshesPerFrame) }
++    }
++
+     fun sendKeyEvent(action: Int, keyCode: Int, port: Int = 0) {
+         queueEvent { LibretroDroid.onKeyEvent(port, action, keyCode) }
+     }
+@@ -319,7 +358,17 @@ class GLRetroView(
+         override fun onDrawFrame(gl: GL10) = catchExceptions {
+             if (isEmulationReady) {
+                 LibretroDroid.step(this@GLRetroView)
+-                lifecycle?.coroutineScope?.launch {
++                notifyFrameRendered()
++            }
++        }
++
++        // Launching a coroutine wakes up the main thread, so avoid it when nobody is listening.
++        private fun notifyFrameRendered() {
++            if (isFirstFrameNotified && retroGLEventsSubject.subscriptionCount.value == 0) return
++
++            lifecycle?.coroutineScope?.let { scope ->
++                isFirstFrameNotified = true
++                scope.launch {
+                     retroGLEventsSubject.emit(GLRetroEvents.FrameRendered)
+                 }
+             }
+@@ -334,6 +383,8 @@ class GLRetroView(
+         override fun onSurfaceCreated(gl: GL10, config: EGLConfig) = catchExceptions {
+             Thread.currentThread().priority = Thread.MAX_PRIORITY
+             initializeCore()
++            // SurfaceCreated takes the replay slot, so the next frame has to be notified again.
++            isFirstFrameNotified = false
+             lifecycle?.coroutineScope?.launch {
+                 retroGLEventsSubject.emit(GLRetroEvents.SurfaceCreated)
+             }
+@@ -343,13 +394,19 @@ class GLRetroView(
+     // These functions are called from the GL thread.
+     private fun initializeCore() = catchExceptions {
+         if (isGameLoaded) return@catchExceptions
++        applyScreenRefreshRate()
+         when {
+             data.gameFilePath != null -> loadGameFromPath(data.gameFilePath!!)
+             data.gameFileBytes != null -> loadGameFromBytes(data.gameFileBytes!!)
+             data.gameVirtualFiles.isNotEmpty() -> loadGameFromVirtualFiles(data.gameVirtualFiles)
+         }
+         data.saveRAMState?.let {
+-            LibretroDroid.unserializeSRAM(data.saveRAMState)
++            sramRestored = try {
++                LibretroDroid.unserializeSRAM(it)
++            } catch (e: Exception) {
++                Log.e(TAG_LOG, "Error restoring SRAM", e)
++                false
++            }
+             data.saveRAMState = null
+         }
+         LibretroDroid.onSurfaceCreated()
+@@ -397,14 +454,14 @@ class GLRetroView(
+         }
+ 
+         val latch = CountDownLatch(1)
+-        var result: T? = null
++        var result: Result<T>? = null
+         queueEvent {
+-            result = block()
++            result = runCatching(block)
+             latch.countDown()
+         }
+ 
+         latch.awaitUninterruptibly()
+-        return result!!
++        return result!!.getOrThrow()
+     }
+ 
+     private fun buildShader(config: ShaderConfig): GLRetroShader {
+@@ -413,6 +470,9 @@ class GLRetroView(
              is ShaderConfig.CRT -> GLRetroShader(LibretroDroid.SHADER_CRT)
              is ShaderConfig.LCD -> GLRetroShader(LibretroDroid.SHADER_LCD)
              is ShaderConfig.Sharp -> GLRetroShader(LibretroDroid.SHADER_SHARP)
@@ -625,8 +1511,25 @@ index 7eb8602..372a8da 100644
              is ShaderConfig.CUT -> GLRetroShader(
                  LibretroDroid.SHADER_UPSCALE_CUT,
                  buildParams(
+diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroViewData.kt b/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroViewData.kt
+index 6f70037..09f1b49 100644
+--- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroViewData.kt
++++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroViewData.kt
+@@ -35,6 +35,12 @@ class GLRetroViewData(context: Context) {
+     var skipDuplicateFrames: Boolean = false
+     var enableMicrophone: Boolean = false
+     var immersiveMode: ImmersiveMode? = null
++
++    /** Size of the audio buffer in video frames. 0 uses the default one. It never goes below 32 ms. */
++    var audioBufferFrames: Float = 0f
++
++    /** Reports the emulation thread workload to the system (ADPF). No effect where it's not supported. */
++    var performanceHint: Boolean = false
+ }
+ 
+ enum class ViewportAlignment(val value: Int) {
 diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java b/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java
-index 50eafa1..f355fdd 100644
+index 50eafa1..78d1b2c 100644
 --- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java
 +++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java
 @@ -37,6 +37,9 @@ public class LibretroDroid {
@@ -639,6 +1542,32 @@ index 50eafa1..f355fdd 100644
  
      public static final String SHADER_UPSCALE_CUT_PARAM_USE_DYNAMIC_BLEND = "USE_DYNAMIC_BLEND";
      public static final String SHADER_UPSCALE_CUT_PARAM_BLEND_MIN_CONTRAST_EDGE = "BLEND_MIN_CONTRAST_EDGE";
+@@ -91,7 +94,9 @@ public class LibretroDroid {
+         boolean enableMicrophone,
+         boolean skipDuplicateFrames,
+         ImmersiveMode immersiveMode,
+-        String language
++        String language,
++        float audioBufferFrames,
++        boolean performanceHint
+     );
+ 
+     public static native void loadGameFromPath(String gameFilePath);
+@@ -111,6 +116,14 @@ public class LibretroDroid {
+ 
+     public static native void setRumbleEnabled(boolean enabled);
+     public static native void setFrameSpeed(int speed);
++
++    /** Frame rate declared by the core, or 0 when there is no game loaded. */
++    public static native float getContentFps();
++
++    /** Aspect ratio of the picture, as declared by the core. */
++    public static native float getContentAspect();
++    public static native void setScreenRefreshRate(float refreshRate, int refreshesPerFrame);
++
+     public static native void setAudioEnabled(boolean enabled);
+     public static native void setShaderConfig(GLRetroShader shader);
+     public static native void setViewport(float x, float y, float width, float height);
 diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt b/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt
 index 5bf4514..1311777 100644
 --- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt

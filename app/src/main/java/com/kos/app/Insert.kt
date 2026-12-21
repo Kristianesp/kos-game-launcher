@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,13 +53,13 @@ private const val SPIN_UP = 900f
  * Caída a la ranura: coge impulso hacia arriba, baja deprisa, encuentra el tope de los contactos
  * (avanza despacio) y encaja de golpe, con el chasquido.
  */
-private val Plunge = keyframes<Float> {
-    durationMillis = 360
+private fun plunge() = keyframes<Float> {
+    durationMillis = motion(360)
     0f at 0
-    -0.04f at 70 using FastOutSlowInEasing
-    0.42f at 160 using LinearEasing
-    0.62f at 290 using LinearEasing
-    1f at 360
+    -0.04f at motion(70) using FastOutSlowInEasing
+    0.42f at motion(160) using LinearEasing
+    0.62f at motion(290) using LinearEasing
+    1f at motion(360)
 }
 
 /** Desde que empieza a caer hasta que encaja: ahí suena el chasquido (el roce va antes). */
@@ -81,10 +82,11 @@ internal const val IRIS_MILLIS = 300L
  */
 @Composable
 internal fun Iris(launch: Boolean, wait: Long = 0L) {
+    if (Fx.motion == Amount.Off) return
     val iris = remember { Animatable(1f) }
     LaunchedEffect(launch) {
         if (!launch) {
-            if (iris.value < 1f) iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            if (iris.value < 1f) iris.animateTo(1f, tween(motion(420), easing = FastOutSlowInEasing))
             return@LaunchedEffect
         }
         if (Curtain.up) {
@@ -94,18 +96,20 @@ internal fun Iris(launch: Boolean, wait: Long = 0L) {
             return@LaunchedEffect
         }
         delay(wait)
-        iris.animateTo(0f, tween(IRIS_MILLIS.toInt(), easing = LinearOutSlowInEasing))
+        iris.animateTo(0f, tween(motion(IRIS_MILLIS).toInt(), easing = LinearOutSlowInEasing))
     }
-    Canvas(Modifier.fillMaxSize()) {
-        val open = iris.value
-        if (open >= 1f) return@Canvas
-        val hole = Path().apply {
-            fillType = PathFillType.EvenOdd
-            addRect(Rect(0f, 0f, size.width, size.height))
-            addOval(Rect(Offset(size.width / 2, size.height / 2), hypot(size.width, size.height) / 2 * open))
-        }
-        drawPath(hole, Color.Black)
+    Canvas(Modifier.fillMaxSize()) { iris(iris.value) }
+}
+
+/** Todo en negro menos un círculo en el centro: con [open] a 1 se ve la pantalla entera y a 0, nada. */
+private fun DrawScope.iris(open: Float) {
+    if (open >= 1f) return
+    val hole = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(0f, 0f, size.width, size.height))
+        addOval(Rect(Offset(size.width / 2, size.height / 2), hypot(size.width, size.height) / 2 * open))
     }
+    drawPath(hole, Color.Black)
 }
 
 /**
@@ -114,9 +118,18 @@ internal fun Iris(launch: Boolean, wait: Long = 0L) {
  * en círculo y así queda hasta que se vuelve del juego, cuando se abre igual.
  * Los tiempos suman lo que dice [launchMillis]. En el telón ([Curtain]), [seated] avisa de que ya ha entrado
  * y la pantalla no se cierra: debajo está el juego.
+ * Sin transiciones no hay entrada ni círculo: solo el sonido del cartucho.
  */
 @Composable
 internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launch: Boolean, tilted: Boolean, under: Boolean = false, seated: (() -> Unit)? = null) {
+    if (Fx.motion == Amount.Off) {
+        val inside = remember { booleanArrayOf(false) }
+        LaunchedEffect(launch) {
+            if (launch) CartSounds.play(CartSounds.Kind.Insert) else if (inside[0]) CartSounds.play(CartSounds.Kind.Eject)
+            inside[0] = launch
+        }
+        return
+    }
     val veil = remember { Animatable(0f) }
     val move = remember { Animatable(0f) }
     val turn = remember { Animatable(0f) }
@@ -126,16 +139,18 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
     val pitch = remember { Animatable(0f) }
     val here = remember { arrayOf(Offset.Zero) }
     val from = remember(launch) { spot.at?.takeIf { launch && it.isAttached }?.boundsInRoot() }
-    // En la tele ([Lite]), el tamaño al que el cartucho ya está pintado en la lista, para reutilizarlo.
-    val listed = remember(launch) { spot.drawn?.takeIf { Lite && from != null } }
+    // Con poca memoria ([LowMemory]), el tamaño al que el cartucho ya está pintado en la lista, para reutilizarlo.
+    val listed = remember(launch) { spot.drawn?.takeIf { LowMemory && from != null } }
     val disc = spins(def)
+    // Con la cara plana no da la vuelta: por detrás no hay nada.
+    val solid = Fx.depth != Amount.Off
     LaunchedEffect(launch) {
         if (!launch) {
             // Se vuelve del juego: el cartucho sale de la ranura. Con el telón echado solo se está cambiando de juego.
             if (Curtain.up) return@LaunchedEffect
             if (iris.value < 1f) {
                 CartSounds.play(CartSounds.Kind.Eject)
-                iris.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                iris.animateTo(1f, tween(motion(420), easing = FastOutSlowInEasing))
             }
             return@LaunchedEffect
         }
@@ -145,19 +160,20 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
             return@LaunchedEffect
         }
         val quick = seated != null || Curtain.up
-        veil.snapTo(0f); move.snapTo(0f); turn.snapTo(if (tilted && !disc) spot.yaw else 0f); pitch.snapTo(if (tilted) spot.pitch else 0f); slot.snapTo(0f); drop.snapTo(0f); iris.snapTo(1f)
+        veil.snapTo(0f); move.snapTo(0f); turn.snapTo(if (tilted && !disc && solid) spot.yaw else 0f); pitch.snapTo(if (tilted && solid) spot.pitch else 0f); slot.snapTo(0f); drop.snapTo(0f); iris.snapTo(1f)
         coroutineScope {
-            launch { veil.animateTo(1f, tween(220)) }
-            move.animateTo(1f, tween(if (quick) QUICK_MOVE else 280, easing = FastOutSlowInEasing))
+            launch { veil.animateTo(1f, tween(motion(220))) }
+            move.animateTo(1f, tween(motion(if (quick) QUICK_MOVE else 280), easing = FastOutSlowInEasing))
         }
         coroutineScope {
-            launch { delay(if (quick) (if (disc) 300L else 60L) else if (disc) 800L else 200L); slot.animateTo(1f, tween(280, easing = LinearOutSlowInEasing)) }
+            launch { delay(motion(if (quick) (if (disc) 300L else 60L) else if (disc) 800L else 200L)); slot.animateTo(1f, tween(motion(280), easing = LinearOutSlowInEasing)) }
             // Se pone derecho mientras da la vuelta, para entrar recto en la ranura.
-            launch { pitch.animateTo(0f, tween(if (quick) 360 else 520, easing = FastOutSlowInEasing)) }
+            launch { pitch.animateTo(0f, tween(motion(if (quick) 360 else 520), easing = FastOutSlowInEasing)) }
             if (!disc) {
-                turn.animateTo(360f, tween(if (quick) QUICK_TURN else 640, easing = FastOutSlowInEasing))
-                launch { delay(SEAT_SOUND_MILLIS); CartSounds.play(CartSounds.Kind.Insert) }
-                drop.animateTo(1f, Plunge)
+                val lap = motion(if (quick) QUICK_TURN else 640)
+                if (solid) turn.animateTo(360f, tween(lap, easing = FastOutSlowInEasing)) else delay(lap.toLong())
+                launch { delay(motion(SEAT_SOUND_MILLIS)); CartSounds.play(CartSounds.Kind.Insert) }
+                drop.animateTo(1f, plunge())
                 return@coroutineScope
             }
             val spin = launch {
@@ -165,17 +181,17 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
                 var last = withFrameNanos { it }
                 while (true) {
                     val now = withFrameNanos { it }
-                    speed = min(speed + (if (quick) SPIN_UP * 2 else SPIN_UP) * (now - last) / 1e9f, SPIN_MAX)
+                    speed = min(speed + (if (quick || Fx.motion == Amount.Some) SPIN_UP * 2 else SPIN_UP) * (now - last) / 1e9f, SPIN_MAX)
                     turn.snapTo((turn.value + speed * (now - last) / 1e9f) % 360f)
                     last = now
                 }
             }
-            delay(if (quick) QUICK_SPIN else 1300L)
-            launch { delay(SEAT_SOUND_MILLIS); CartSounds.play(CartSounds.Kind.Insert) }
-            drop.animateTo(1f, Plunge)
+            delay(motion(if (quick) QUICK_SPIN else 1300L))
+            launch { delay(motion(SEAT_SOUND_MILLIS)); CartSounds.play(CartSounds.Kind.Insert) }
+            drop.animateTo(1f, plunge())
             spin.cancel()
         }
-        if (seated != null) seated() else iris.animateTo(0f, tween(300, easing = LinearOutSlowInEasing))
+        if (seated != null) seated() else iris.animateTo(0f, tween(motion(300), easing = LinearOutSlowInEasing))
     }
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { here[0] = it.positionInRoot() }) {
         val wide = constraints.maxWidth.toFloat()
@@ -217,29 +233,20 @@ internal fun Insert(def: SystemDef, game: Game, accent: Color, spot: Spot, launc
                     },
                 ) {
                     if (listed != null) {
-                        // En la tele, el cartucho al tamaño de la lista (sus imágenes ya pintadas) y agrandado por la capa:
+                        // Con poca memoria, el cartucho al tamaño de la lista (sus imágenes ya pintadas) y agrandado por la capa:
                         // pintar otro juego de imágenes mayores, justo cuando arranca el juego, era memoria y tiempo de más.
                         val up = side / with(density) { listed.toPx() }
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Box(Modifier.requiredSize(listed).graphicsLayer { scaleX = up; scaleY = up }) {
-                                Solid(def, game, accent, listed, imageLoader(LocalContext.current), null, thick = !disc, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
+                                Solid(def, game, accent, listed, imageLoader(LocalContext.current), null, thick = !disc && solid, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
                             }
                         }
                     } else {
-                        Solid(def, game, accent, with(density) { side.toDp() }, imageLoader(LocalContext.current), null, thick = !disc, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
+                        Solid(def, game, accent, with(density) { side.toDp() }, imageLoader(LocalContext.current), null, thick = !disc && solid, roll = { if (disc) turn.value else 0f }, pitch = { pitch.value }) { if (disc) 0f else turn.value }
                     }
                 }
             }
         }
-        Canvas(Modifier.fillMaxSize()) {
-            val open = iris.value
-            if (open >= 1f) return@Canvas
-            val hole = Path().apply {
-                fillType = PathFillType.EvenOdd
-                addRect(Rect(0f, 0f, wide, tall))
-                addOval(Rect(Offset(wide / 2, tall / 2), hypot(wide, tall) / 2 * open))
-            }
-            drawPath(hole, Color.Black)
-        }
+        Canvas(Modifier.fillMaxSize()) { iris(iris.value) }
     }
 }

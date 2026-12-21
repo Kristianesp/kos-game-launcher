@@ -7,6 +7,7 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.Display
 import android.view.KeyEvent
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,9 @@ object Dual {
 
     /** Hay otra pantalla encendida donde dibujar. */
     var available by mutableStateOf(false)
+
+    /** Lado, en píxeles, del hueco de la consola en el escaparate: a ese tamaño se dejan leídas las cajas. 0 si aún no se ha visto. */
+    var artSide = 0
 
     /** 0: sin usar; 1: escaparate en la otra pantalla; 2: lista en la otra pantalla. */
     var mode by mutableStateOf(1)
@@ -267,6 +272,8 @@ class SecondActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = Dual.main?.key(event) ?: super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean = Dual.main?.touch(event) == true || super.dispatchTouchEvent(event)
 }
 
 /**
@@ -316,7 +323,7 @@ fun Rested(display: Int, content: @Composable () -> Unit) {
     val reader = remember {
         val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { it.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0 }
+            .any { it.capabilities and AccessibilityServiceInfo.CAPABILITY_CAN_RETRIEVE_WINDOW_CONTENT != 0 }.also { Reader.on = it }
     }
     Box(Modifier.fillMaxSize().background(Color.Black).then(if (reader) Modifier else Modifier.clearAndSetSemantics { })) {
         if (dark < 1f) content()
@@ -335,7 +342,7 @@ private fun Progress(worker: ScrapeWorker?) {
     val x = ((turn * 37 + 20) % 100) / 100f
     val y = ((turn * 61 + 45) % 100) / 100f
     Box(Modifier.fillMaxSize().padding(40.dp), contentAlignment = androidx.compose.ui.BiasAlignment(x * 2 - 1, y * 2 - 1)) {
-        androidx.compose.foundation.text.BasicText(S.SCRAPE_RUNNING.s(worker.done, worker.total), style = text(12, color = Color(0xFF4A4A4A)))
+        androidx.compose.foundation.text.BasicText(S.SCRAPE_RUNNING.s(worker.done, worker.total), style = text(TextSize.Small, color = Color(0xFF4A4A4A)))
     }
 }
 
@@ -354,22 +361,30 @@ data class Clip(val file: java.io.File, val quiet: Boolean)
 /** Reproductores que esperan a los demás para empezar a la vez (las dos mitades de un vídeo de DS). */
 private val waiting = ArrayList<android.media.MediaPlayer>()
 
-/** En la tele ([Lite]), el vídeo de vista previa que ya se ha visto entero: no se repite y vuelve la carátula. */
+/** Sin bucle ([FxSet.videos]), el vídeo de vista previa que ya se ha visto entero: no se repite y vuelve la carátula. */
 private var playedOut by mutableStateOf<java.io.File?>(null)
+
+/** Vídeos puestos ahora mismo: marcan el ritmo de los fotogramas, y [FrameWatch] no debe tomarlo por lentitud. */
+internal val videosOn = java.util.concurrent.atomic.AtomicInteger()
 
 /**
  * Vídeo del juego en bucle dentro de su hueco. Es invisible hasta que pinta su primer fotograma y
  * entonces se funde sobre lo que haya debajo: no se ve el hueco vacío mientras carga.
  * Con [together] > 1 espera a que estén listos tantos reproductores para arrancar sincronizados.
- * Con [once] (en la tele, salvo en el visor) se ve una vez y avisa a [clipOf] para que vuelva la carátula.
+ * Con [once] (según el nivel visual, salvo en el visor) se ve una vez y avisa a [clipOf] para que vuelva la carátula.
  */
 @Composable
-internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, together: Int = 1, once: Boolean = Lite, onShown: () -> Unit = {}) {
+internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, together: Int = 1, once: Boolean = Fx.videos != Amount.Full, onShown: () -> Unit = {}) {
+    DisposableEffect(Unit) {
+        videosOn.incrementAndGet()
+        onDispose { videosOn.decrementAndGet() }
+    }
     var aspect by remember(file) { mutableStateOf(4f / 3f) }
     var visible by remember(file) { mutableStateOf(false) }
     val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(450), label = "video")
     // Al prepararse puede haber cambiado desde que se creó, y en marcha se aplica al momento.
     val mute by rememberUpdatedState(quiet)
+    val single by rememberUpdatedState(once)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
         val sw = constraints.maxWidth.toFloat()
         val sh = constraints.maxHeight.toFloat()
@@ -401,7 +416,7 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
                                 player.setDataSource(file.path)
                                 player.isLooping = !once
                                 // Una vez visto vuelve la carátula: en bucle tenía la tele pintando sin parar.
-                                if (once) player.setOnCompletionListener { playedOut = file }
+                                player.setOnCompletionListener { if (single) playedOut = file }
                                 if (mute) player.setVolume(0f, 0f)
                                 player.setOnPreparedListener {
                                     if (it.videoWidth > 0 && it.videoHeight > 0) aspect = it.videoWidth.toFloat() / it.videoHeight
@@ -436,7 +451,7 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
             update = {
                 it.alpha = alpha
                 val volume = if (quiet) 0f else 1f
-                (it.tag as? android.media.MediaPlayer)?.let { player -> runCatching { player.setVolume(volume, volume) } }
+                (it.tag as? android.media.MediaPlayer)?.let { player -> runCatching { player.setVolume(volume, volume); player.isLooping = !once } }
             },
             onRelease = {
                 (it.tag as? android.media.MediaPlayer)?.let { player ->
@@ -456,9 +471,10 @@ internal fun Video(file: java.io.File, quiet: Boolean, fit: Fit = Fit.Inside, to
 @Composable
 internal fun clipOf(ui: UiState, game: Game, on: Boolean): Clip? {
     // Con la ficha (X) abierta encima, el vídeo de detrás se para.
-    val video = game.video.takeIf { on && Dual.videos && ui.viewer == null && ui.details == null }
-    var ready by remember(game) { mutableStateOf(false) }
-    LaunchedEffect(game, video, Dual.videoDelay) {
+    val video = game.video.takeIf { on && Dual.videos && !ui.resting && ui.viewer == null && ui.details == null }
+    // Por su archivo: si le llega una carátula mientras se ve, el vídeo sigue.
+    var ready by remember(game.file) { mutableStateOf(false) }
+    LaunchedEffect(game.file, video, Dual.videoDelay) {
         ready = false
         if (video != null) {
             // Al volver a elegirlo se puede ver otra vez.
@@ -508,7 +524,7 @@ fun Stage(ui: UiState) {
         val scale = min(constraints.maxHeight / 540f, constraints.maxWidth / 620f)
         val wide = constraints.maxWidth / scale
         val spot = remember { Spot().also { Curtain.stage = it } }
-        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale), LocalSpot provides spot) {
+        CompositionLocalProvider(LocalDensity provides Density(scale, LocalDensity.current.fontScale), LocalSpot provides spot, LocalLogos provides { ui.arts[artKey(CardStyle.Logo, it)] }) {
             val launch = ui.launching || Dual.playing != null
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = if (ui.screen == Screen.Games) 14.dp else 22.dp),
@@ -523,7 +539,7 @@ fun Stage(ui: UiState) {
                         val side = min(maxWidth.value, maxHeight.value / if (Dual.stageMedia) mediaHeight(home, recent) else 1f).coerceAtMost(390f).dp
                         Cover(recent, accent, side, media = home.takeIf { Dual.stageMedia }, chosen = true, tilt = true, box = home.takeIf { Dual.stageCovers.boxed }, look = Dual.stageCovers)
                     }
-                    BasicText(recent.title, style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    BasicText(recent.title, style = text(TextSize.Title, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     return@Column
                 }
                 if (ui.screen != Screen.Games) {
@@ -537,19 +553,20 @@ fun Stage(ui: UiState) {
                         // Imagen quieta: aura ceñida que levita, con pop y brillo al cambiar (se para sola unos segundos tras la última pulsación).
                         val id = system.def.id
                         val halo = vfxFocus(true, accent, floatDp = 6f, glowScale = 0.55f, key = id).then(vfxShine(true, key = id))
-                        SystemArt(box ?: ui.arts.getValue(artKey(style, system.def)), system.def, if (box != null) CardStyle.Real else style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp).then(halo))
+                        SystemArt(box ?: ui.arts.getValue(artKey(style, system.def)), system.def, if (box != null) CardStyle.Real else style, Modifier.weight(1f).size(min(wide - 56f, 400f).dp).onSizeChanged { Dual.artSide = minOf(it.width, it.height) }.then(halo))
                         Spacer(Modifier.height(10.dp))
                     }
                     BasicText(system.def.name, style = text(if (style != null) 28 else 40, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(8.dp))
-                    BasicText(countOf(ui, system), style = text(18, color = Muted, align = TextAlign.Center))
+                    Spacer(Modifier.height(Space.S2))
+                    BasicText(countOf(ui, system), style = text(TextSize.Head, color = Muted, align = TextAlign.Center))
                     return@Column
                 }
                 val games = ui.games(system)
                 val index = ui.indexOf(system)
-                val game = games[index]
+                // Un filtro puede dejar la lista sin juegos: el escaparate se queda con el fondo.
+                val game = games.getOrNull(index) ?: return@Column
                 GamesHeader(system.def.name.uppercase(), "${index + 1} / ${games.size}", "", accent)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.S2))
                 // Al pasar juegos deprisa el cartucho espera a que la selección pare: montarlo, con su etiqueta
                 // y su vaivén, en cada paso hacía ir a tirones la lista de la otra pantalla. Al abrir no espera.
                 var settled by remember(system.def.id) { mutableStateOf(game) }
@@ -563,7 +580,7 @@ fun Stage(ui: UiState) {
                     val small = min(390f, wide - 56f)
                     val side = when (Dual.stageSize) { 0 -> small; 1 -> (small + big) / 2; else -> big }.dp
                     // Sin aura de fondo (teñía toda la pantalla): solo un brillo al cambiar de cartucho, sin transformar (Insert lee su posición).
-                    Box(Modifier.wrapContentSize(unbounded = true).then(vfxShine(!launch, key = shown))) {
+                    Box(Modifier.wrapContentSize(unbounded = true).then(vfxShine(!launch, key = shown.file))) {
                         // El escaparate tiene su propio ajuste: cartucho o disco, caja en 3D o carátula plana.
                         Cover(
                             shown, accent, side, media = home.takeIf { Dual.stageMedia }, launch = launch, video = clipOf(ui, shown, !launch),
@@ -571,10 +588,10 @@ fun Stage(ui: UiState) {
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Space.S2))
                 BasicText(
                     favTitle(game.title, ui.isFavorite(system, game)),
-                    style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = text(TextSize.Title, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (ui.screen == Screen.Games) {

@@ -45,7 +45,7 @@ object NoIntroDat {
      * Fuera de la tele no se suelta ninguna hasta [release], como siempre (releer podría volver a bajarla).
      */
     private val loaded = object : LinkedHashMap<String, Dat>(4, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Dat>?) = Lite && size > MAX_LOADED
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Dat>?) = LowMemory && size > MAX_LOADED
     }
     private const val MAX_LOADED = 2
 

@@ -91,11 +91,6 @@ fun framesFor(def: SystemDef): List<Frame> = when {
 private fun ours(file: File) = !file.exists() || file.useLines { it.firstOrNull() == MARK }
 
 /**
- * Escribe en RetroArch la configuración de imagen para la carpeta de juegos [folder]. Usa los
- * archivos «por carpeta de contenido», que mandan sobre los del núcleo sin modificarlos.
- * Devuelve un aviso si no ha podido aplicarla.
- */
-/**
  * Atajos que RetroArch atiende por sí mismo con el mando de Android (los números son códigos de
  * tecla): SELECT + R1 guarda el estado, SELECT + L1 lo carga y SELECT + X abre el menú rápido de
  * RetroArch. SELECT + START abre el menú de K'Os; si ese menú no está activado ([nativeExit]),
@@ -202,12 +197,28 @@ fun prepareLive(context: Context, def: SystemDef, filter: Filter, frame: Frame, 
 }.getOrDefault(false)
 
 /**
+ * Respuesta y ritmo de RetroArch. [performance] (el modo rendimiento) manda sobre [quick] («Botones más rápidos», solo donde
+ * se puede): reparte el trabajo y deja más margen de sonido, a cambio de algo de retardo. Sin ninguno no se escribe nada.
+ */
+internal fun paceLines(quick: Boolean, performance: Boolean): List<String> = when {
+    performance -> listOf(
+        "video_threaded = \"true\"", "audio_latency = \"96\"", "rewind_enable = \"false\"", "video_frame_delay = \"0\"",
+        "run_ahead_enabled = \"false\"", "preemptive_frames_enable = \"false\"",
+    )
+    quick -> listOf("preemptive_frames_enable = \"true\"", "run_ahead_enabled = \"false\"", "run_ahead_frames = \"1\"")
+    else -> emptyList()
+}
+
+/**
+ * Escribe en RetroArch la configuración de imagen para la carpeta de juegos [folder]. Usa los
+ * archivos «por carpeta de contenido», que mandan sobre los del núcleo sin modificarlos.
+ * Devuelve un aviso si no ha podido aplicarla.
  * [resume]: al abrir, RetroArch carga el estado automático que haya, el de la última vez o el que K'Os dejó
- * al reiniciar el juego. [keep]: lo guarda al cerrarse. [quick]: responde antes a los botones ([canPreempt]).
+ * al reiniciar el juego. [keep]: lo guarda al cerrarse. [quick]: responde antes a los botones ([canPreempt]). [performance]: el modo rendimiento ([paceLines]).
  */
 fun applyLook(
     context: Context, def: SystemDef, filter: Filter, frame: Frame, folder: String,
-    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false, keep: Boolean = false, quick: Boolean = false,
+    oled: Boolean = false, nativeExit: Boolean = false, resume: Boolean = false, keep: Boolean = false, quick: Boolean = false, performance: Boolean = false,
 ): String? {
     val config = File(RETROARCH, "config/${folderOf(def) ?: return null}")
     val override = File(config, "$folder.cfg")
@@ -233,11 +244,7 @@ fun applyLook(
             // Con cada estado, la foto del momento: es la que enseñan los recientes.
             lines += "savestate_thumbnail_enable = \"true\""
         }
-        if (quick && canPreempt(def)) {
-            lines += "preemptive_frames_enable = \"true\""
-            lines += "run_ahead_enabled = \"false\""
-            lines += "run_ahead_frames = \"1\""
-        }
+        lines += paceLines(quick && canPreempt(def), performance)
         lines += "video_shader_dir = \"${LIVE.path}\""
         var overlay = File(ASSETS, "touch.cfg")
         var opacity = "0.000000"

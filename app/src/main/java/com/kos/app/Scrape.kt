@@ -81,13 +81,30 @@ object ScrapePaths {
 
     /**
      * Carpetas de un sistema, pedidas a Android solo la primera vez que hacen falta: en una pasada se
-     * comparten para todos sus juegos, en vez de llamar a getExternalFilesDir(s) por cada uno.
+     * comparten para todos sus juegos, en vez de llamar a getExternalFilesDir(s) por cada uno. Con [listing], la de una
+     * pasada, cada carpeta se lista una sola vez y ya no se pregunta al disco archivo por archivo.
      */
-    class Dirs(private val context: Context, private val systemId: String, roots: Lazy<List<File>> = lazy { storageRoots(context) }) {
+    class Dirs(private val context: Context, private val systemId: String, roots: Lazy<List<File>> = lazy { storageRoots(context) }, private val listing: Listing? = null) {
         val es by lazy { roots.value.map { File(it, "ES-DE/downloaded_media/$systemId") } }
         val labels by lazy { CartLabels.labelsDir(context, systemId) }
         val logos by lazy { CartLabels.logosDir(context, systemId) }
         val covers by lazy { scrapedCoversDir(context, systemId) }
+
+        /** La imagen o el vídeo [base] de la carpeta [dir], con cualquiera de las extensiones [exts]. */
+        fun find(dir: File, base: String, exts: Set<String>): File? =
+            exts.firstNotNullOfOrNull { ext -> if (listing != null) listing.find(dir, "$base.$ext") else File(dir, "$base.$ext").takeIf { it.isFile } }
+    }
+
+    /** Lo que hay en cada carpeta, listada la primera vez que se pregunta por ella. Como en la memoria de Android, da igual mayúsculas que minúsculas. */
+    class Listing(private val list: (File) -> Array<String>? = File::list) {
+        private val seen = HashMap<File, HashMap<String, String>>()
+
+        fun find(dir: File, name: String): File? = names(dir)[name.lowercase()]?.let { File(dir, it) }
+
+        /** Apunta un archivo recién bajado, si su carpeta ya estaba listada. */
+        fun add(file: File) { file.parentFile?.let { seen[it] }?.put(file.name.lowercase(), file.name) }
+
+        private fun names(dir: File) = seen.getOrPut(dir) { HashMap<String, String>().also { map -> list(dir)?.forEach { map[it.lowercase()] = it } } }
     }
 
     /** Archivo que ya hay de ese recurso para el juego, en cualquier sitio donde K'Os lo leería. */
@@ -99,7 +116,7 @@ object ScrapePaths {
             MediaKind.Cover -> cached.es.map { File(it, "covers") } + cached.covers + File(game.file.parentFile, ".media")
             else -> cached.es.map { File(it, kind.folder!!) }
         }
-        return dirs.firstNotNullOfOrNull { dir -> exts.firstNotNullOfOrNull { ext -> File(dir, "$base.$ext").takeIf { it.isFile } } }
+        return dirs.firstNotNullOfOrNull { dir -> cached.find(dir, base, exts) }
     }
 }
 
@@ -123,6 +140,42 @@ object ScrapePins {
     }
 }
 
+/** El paso al que se pulsa, para no estorbar a quien navega. Los instantes, en ms. [start]: desde cuándo cuenta la calma. */
+internal class Pace(start: Long) {
+    @Volatile private var last = start
+    @Volatile private var gap = Long.MAX_VALUE
+
+    fun press(now: Long) {
+        gap = now - last
+        last = now
+    }
+
+    /** Lo que falta para dar por hecho que se ha dejado de pulsar; 0 si ya. */
+    fun left(now: Long): Long = (last + QUIET_MS - now).coerceAtLeast(0)
+
+    /** Se está pasando de una cosa a otra deprisa, o se acaba de parar. */
+    fun fast(now: Long): Boolean = gap < FAST_MS && now - last < CALM_MS
+
+    companion object {
+        const val QUIET_MS = 5000L
+        const val FAST_MS = 350L
+        const val CALM_MS = 1000L
+    }
+}
+
+/**
+ * Juegos por buscar, sin repetir y sin apps: los de la lista [near] del sistema [system], desde el elegido ([at]) hacia
+ * fuera, y luego los de [rest].
+ */
+internal fun scrapeOrder(system: SystemDef?, near: List<Game>, at: Int, rest: List<GameSystem>): List<Pair<SystemDef, Game>> {
+    val order = LinkedHashMap<String, Pair<SystemDef, Game>>()
+    if (system != null) for (i in near.indices.sortedBy { kotlin.math.abs(it - at) }) near[i].let { game ->
+        (game.home ?: system).let { def -> order.putIfAbsent(CartLabels.key(def.id, game), def to game) }
+    }
+    for (found in rest) for (game in found.games) order.putIfAbsent(CartLabels.key(found.def.id, game), found.def to game)
+    return order.values.filter { it.second.app == null }
+}
+
 /**
  * Baja los recursos que faltan de cada juego. En automático, con K'Os delante, wifi y sin un juego
  * abierto, empezando por el sistema que se ve; con el botón, el sistema o todos, con cualquier red. Se
@@ -132,6 +185,23 @@ object ScrapePins {
 class ScrapeWorker(private val context: Context) {
     private var job: Job? = null
     private var lastRun = 0L
+
+    /** Una búsqueda y por dónde va, con lo que ya ha encontrado. */
+    private class Run(val order: List<Pair<SystemDef, Game>>, val manual: Boolean, @Volatile var found: Int, @Volatile var library: Boolean) {
+        @Volatile var at = 0
+    }
+
+    private var run: Run? = null
+
+    /** Lo que quedaba de una búsqueda parada con [pause], para seguirla con [start]. */
+    class Rest(val order: List<Pair<SystemDef, Game>>, val manual: Boolean, val found: Int, val library: Boolean)
+
+    /** Para la búsqueda y devuelve lo que falta; null si no había ninguna. */
+    fun pause(): Rest? {
+        val now = run?.takeIf { running } ?: return null
+        stop()
+        return Rest(now.order.drop(now.at), now.manual, now.found, now.library)
+    }
 
     /** Progreso para los ajustes: juegos mirados y total; 0 de 0 sin búsqueda en marcha. */
     var done by mutableStateOf(0)
@@ -150,31 +220,34 @@ class ScrapeWorker(private val context: Context) {
     /**
      * Busca en [order], en ese orden. [manual]: pedido con el botón (cualquier red, sin respetar los
      * fallos recientes ni el modo). [finished] se llama en el hilo de la interfaz con cuántos recursos
-     * nuevos hay y si alguno es de los que lee la biblioteca (carátulas, cajas, soportes, vídeos).
+     * nuevos hay y si alguno es de los que lee la biblioteca (carátulas, cajas, soportes, vídeos). Sin [manual], antes de
+     * cada juego se espera a [hold]. [rest]: la búsqueda que se sigue, que ya traía cosas encontradas. Devuelve si ha empezado.
      */
-    fun start(scope: CoroutineScope, order: List<Pair<SystemDef, Game>>, manual: Boolean, finished: (Int, Boolean) -> Unit) {
-        if (running && !manual) return
+    fun start(scope: CoroutineScope, order: List<Pair<SystemDef, Game>>, manual: Boolean, finished: (Int, Boolean) -> Unit, rest: Rest? = null, hold: suspend () -> Unit = {}): Boolean {
+        if (running && !manual) return false
         val account = screenScraperAccount(context)
         val network = if (manual) anyNetwork(context) else freeNetwork(context)
         val todo = if (network) order else order.filter { it.first.id == "pico8" }
-        if (todo.isEmpty()) return
+        if (todo.isEmpty()) return false
         lastRun = SystemClock.elapsedRealtime()
         val previous = job
         previous?.cancel()
+        val run = Run(todo, manual, rest?.found ?: 0, rest?.library ?: false).also { run = it }
         job = scope.launch(Dispatchers.IO) {
             previous?.join()
             val misses = Misses(context)
             var ssStopped = false
             var offline = 0
-            var found = 0
-            var library = false
             withContext(Dispatchers.Main) { done = 0; total = todo.size }
             // Raíces y carpetas, una vez por pasada (y por sistema) en lugar de una por juego.
             val roots = lazy { storageRoots(context) }
             val dirs = HashMap<String, ScrapePaths.Dirs>()
+            val listing = ScrapePaths.Listing()
             try {
                 for ((i, pair) in todo.withIndex()) {
                     val (def, game) = pair
+                    run.at = i
+                    if (!manual) hold()
                     ensureActive()
                     if (i % 10 == 0) withContext(Dispatchers.Main) { done = i }
                     // Lo que no se encuentra se apunta sobre la marcha: si Android cierra K'Os, no se vuelve a pedir.
@@ -184,8 +257,10 @@ class ScrapeWorker(private val context: Context) {
                     val useSs = account != null && !ssStopped && screenScraperCovers(def)
                     // En la tele, si el sistema no puede dar nada, ni se mira el disco: es la misma condición que
                     // `possible`, pero con los tipos elegidos en vez de los que faltan (que exigen mirarlo).
-                    if (Lite && def.id != "pico8" && !useSs && !(MediaKind.Logo in ScrapeSettings.kinds && hasTitleSlot(def) && NoIntroDat.covers(def.id) && libretroName(def.id) != null)) continue
-                    val wanted = wanted(def, game, key, dirs.getOrPut(def.id) { ScrapePaths.Dirs(context, def.id, roots) })
+                    if (LowMemory && def.id != "pico8" && !useSs && !(MediaKind.Logo in ScrapeSettings.kinds && hasTitleSlot(def) && NoIntroDat.covers(def.id) && libretroName(def.id) != null)) continue
+                    // Si ya se buscó sin suerte todo lo que le podría faltar, no hace falta mirar qué tiene.
+                    if (!manual && candidates(def, key).let { it.isNotEmpty() && misses.skip(key, game.file, useSs, it) }) continue
+                    val wanted = wanted(def, game, key, dirs.getOrPut(def.id) { ScrapePaths.Dirs(context, def.id, roots, listing) })
                     if (wanted.isEmpty()) continue
                     // Sin cuenta solo hay logos de libretro (con la lista No-Intro) y la etiqueta de PICO-8.
                     val possible = def.id == "pico8" || useSs || MediaKind.Logo in wanted && hasTitleSlot(def) && NoIntroDat.covers(def.id) && libretroName(def.id) != null
@@ -201,8 +276,9 @@ class ScrapeWorker(private val context: Context) {
                         Outcome()
                     }
                     if (result.stop) ssStopped = true
-                    found += result.files.size
-                    if (result.files.keys.any { it in LIBRARY_KINDS }) library = true
+                    result.files.values.forEach(listing::add)
+                    run.found += result.files.size
+                    if (result.files.keys.any { it in LIBRARY_KINDS }) run.library = true
                     publish(key, result)
                     if (result.offline) { offline++; continue }
                     offline = 0
@@ -213,29 +289,33 @@ class ScrapeWorker(private val context: Context) {
                 NoIntroDat.release()
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { done = 0; total = 0 }
             }
-            withContext(Dispatchers.Main) { finished(found, library) }
+            withContext(Dispatchers.Main) { finished(run.found, run.library) }
         }
+        return true
     }
 
     /** No tiene etiqueta (o logo), o la que enseña es prestada de otra región. */
     private fun needs(key: String, logo: Boolean): Boolean =
         key !in (if (logo) CartLabels.logos else CartLabels.images) || CartLabels.lent(key, logo) in CartLabels.borrowed
 
+    /** Recursos activados que le pueden faltar al juego, sin mirar el disco. */
+    private fun candidates(def: SystemDef, key: String): Set<MediaKind> = ScrapeSettings.kinds.filterTo(mutableSetOf()) { kind ->
+        when (kind) {
+            // De las recreativas, la «etiqueta» y el «soporte» son fotos del mueble: no se bajan.
+            MediaKind.Label -> def.id !in MEDIA_IS_CABINET && needs(key, logo = false)
+            MediaKind.Physical -> def.id !in MEDIA_IS_CABINET
+            // El logo solo hace falta en los cartuchos con franja de título.
+            MediaKind.Logo -> hasTitleSlot(def) && needs(key, logo = true)
+            else -> true
+        }
+    }
+
     /** Recursos activados que le faltan al juego; las etiquetas y logos ya en disco se registran sin pedir nada. */
     private suspend fun wanted(def: SystemDef, game: Game, key: String, dirs: ScrapePaths.Dirs): Set<MediaKind> {
         val base = game.file.nameWithoutExtension
-        if (needs(key, logo = false)) onDisk(dirs.labels, base)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it; CartLabels.borrowed -= key } }
-        if (needs(key, logo = true)) onDisk(dirs.logos, base)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) } }
-        return ScrapeSettings.kinds.filter { kind ->
-            // De las recreativas, la «etiqueta» y el «soporte» son fotos del mueble: no se bajan.
-            if (def.id in MEDIA_IS_CABINET && (kind == MediaKind.Label || kind == MediaKind.Physical)) return@filter false
-            when (kind) {
-                MediaKind.Label -> needs(key, logo = false)
-                // El logo solo hace falta en los cartuchos con franja de título.
-                MediaKind.Logo -> hasTitleSlot(def) && needs(key, logo = true) && ScrapePaths.existing(context, def, game, kind, dirs) == null
-                else -> ScrapePaths.existing(context, def, game, kind, dirs) == null
-            }
-        }.toSet()
+        if (needs(key, logo = false)) dirs.find(dirs.labels, base, IMAGES)?.let { withContext(Dispatchers.Main) { CartLabels.images[key] = it; CartLabels.borrowed -= key } }
+        if (needs(key, logo = true)) dirs.find(dirs.logos, base, IMAGES)?.let { withContext(Dispatchers.Main) { CartLabels.logos[key] = it; CartLabels.borrowed -= CartLabels.lent(key, true) } }
+        return candidates(def, key).filterTo(mutableSetOf()) { it == MediaKind.Label || ScrapePaths.existing(context, def, game, it, dirs) == null }
     }
 
     private suspend fun publish(key: String, result: Outcome) {
@@ -351,9 +431,6 @@ class ScrapeWorker(private val context: Context) {
             bitmap.recycle()
         }
     }
-
-    private fun onDisk(dir: File, base: String): File? =
-        IMAGES.firstNotNullOfOrNull { ext -> File(dir, "$base.$ext").takeIf { it.isFile } }
 
     /** Juegos ya buscados sin suerte, para no volver a gastar red en ellos hasta pasado un tiempo. */
     private class Misses(context: Context) {

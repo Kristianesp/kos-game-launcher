@@ -106,7 +106,7 @@ dependencies {
     implementation("io.coil-kt:coil-svg:2.7.0")
     // Motor libretro dentro de K'Os (GLRetroView): LibretroDroid 0.14.0 con el parche de engine/ (contexto GLES y
     // filtros CRT), compilado a AAR solo para ARM. JitPack no está entre los repositorios: va el AAR tal cual.
-    implementation(files("libs/LibretroDroid-0.14.0-kos1.aar"))
+    implementation(files("libs/LibretroDroid-0.14.0-kos2.aar"))
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.5.1")
     // QR del panel web: solo el codificador (Apache-2.0), sin la parte de cámara.
     implementation("com.google.zxing:core:3.5.3")

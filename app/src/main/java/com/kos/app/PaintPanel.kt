@@ -70,28 +70,33 @@ internal fun PaintPanel(ui: UiState, accent: Color) {
     val two = paint.mode == PaintMode.Two
     val tone = paint.tones[ui.paintPoint]
     val shape = RoundedCornerShape(22.dp)
+    @Composable
+    fun touch(row: Int, name: () -> String) = Modifier.adjustable(ui.paintRow == row, name, pick = { ui.paintRow = row }) {
+        ui.press(if (it > 0) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+    }
+    fun side(point: Int) = if (two) (if (point == 0) S.SIDE_TOP else S.SIDE_BOTTOM).s else CORNERS[point].s
     Box(Modifier.fillMaxSize().then(backdrop(ui.face))) {
         // Marca sobre la pantalla qué color se está cambiando.
         if (paint.mode != PaintMode.Solid) for (point in paint.mode.points) {
             val on = point == ui.paintPoint
             val spot = if (!two) SPOTS[point] else if (point == 0) Alignment.TopCenter else Alignment.BottomCenter
             Box(
-                Modifier.align(spot).padding(horizontal = 18.dp, vertical = if (two) 12.dp else 18.dp).size(if (on) 30.dp else 18.dp).clip(CircleShape)
+                Modifier.align(spot).safe(18.dp, if (two) 12.dp else 18.dp).padding(horizontal = 18.dp, vertical = if (two) 12.dp else 18.dp).size(if (on) 30.dp else 18.dp).clip(CircleShape)
                     .background(Color(paint.tones[point].argb)).border(if (on) 3.dp else 2.dp, Paper.copy(alpha = if (on) 1f else 0.5f), CircleShape),
             )
         }
         Column(Modifier.align(Alignment.Center).width(452.dp).clip(shape).background(lerp(Panel, accent, wash(0.10f, accent) * 0.5f).copy(alpha = 0.94f)).border(1.dp, Paper.copy(alpha = 0.14f), shape).padding(16.dp)) {
             BasicText(S.BACK_CUSTOM.s.uppercase(), modifier = Modifier.padding(start = 12.dp, bottom = 8.dp), style = text(12, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1)
-            Line(ui.paintRow == 0, accent) {
+            Line(ui.paintRow == 0, accent, touch(0) { paint.mode.label }) {
                 for (mode in PaintMode.entries) Chip(mode.label, mode == paint.mode, Modifier.weight(1f))
             }
-            if (paint.mode != PaintMode.Solid) Line(ui.paintRow == 1, accent) {
-                for (point in paint.mode.points) Chip(if (two) (if (point == 0) S.SIDE_TOP else S.SIDE_BOTTOM).s else CORNERS[point].s, point == ui.paintPoint, Modifier.weight(1f), Color(paint.tones[point].argb))
+            if (paint.mode != PaintMode.Solid) Line(ui.paintRow == 1, accent, touch(1) { side(ui.paintPoint) }) {
+                for (point in paint.mode.points) Chip(side(point), point == ui.paintPoint, Modifier.weight(1f), Color(paint.tones[point].argb))
             }
             // Cada barra enseña lo que saldría al moverla, con los otros dos valores de ahora.
-            Bar(S.PAINT_HUE, ui.paintRow == 2, accent, tone.hue / 359f, (0..6).map { Tone((it * 60).mod(360), tone.strength.coerceAtLeast(50), tone.light.coerceAtLeast(50)) })
-            Bar(S.PAINT_STRENGTH, ui.paintRow == 3, accent, tone.strength / 100f, (0..4).map { tone.copy(strength = it * 25) })
-            Bar(S.PAINT_LIGHT, ui.paintRow == 4, accent, tone.light / 100f, listOf(tone.copy(light = 0), tone.copy(light = 100)))
+            Bar(S.PAINT_HUE, ui.paintRow == 2, accent, touch(2) { "${S.PAINT_HUE.s}, ${tone.hue}" }, tone.hue / 359f, (0..6).map { Tone((it * 60).mod(360), tone.strength.coerceAtLeast(50), tone.light.coerceAtLeast(50)) })
+            Bar(S.PAINT_STRENGTH, ui.paintRow == 3, accent, touch(3) { "${S.PAINT_STRENGTH.s}, ${tone.strength}" }, tone.strength / 100f, (0..4).map { tone.copy(strength = it * 25) })
+            Bar(S.PAINT_LIGHT, ui.paintRow == 4, accent, touch(4) { "${S.PAINT_LIGHT.s}, ${tone.light}" }, tone.light / 100f, listOf(tone.copy(light = 0), tone.copy(light = 100)))
             // En OLED el fondo no se pinta: sin decirlo, parecería que el editor no hace nada.
             if (skin.pure) BasicText(S.PAINT_OLED.s, modifier = Modifier.padding(start = 12.dp, top = 8.dp), style = text(12, color = Muted))
             Spacer(Modifier.height(12.dp))
@@ -101,8 +106,8 @@ internal fun PaintPanel(ui: UiState, accent: Color) {
 }
 
 @Composable
-private fun Line(selected: Boolean, accent: Color, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) = Row(
-    Modifier.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(12.dp), indicator = false).height(48.dp).padding(horizontal = 8.dp),
+private fun Line(selected: Boolean, accent: Color, touch: Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) = Row(
+    touch.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(12.dp), indicator = false).height(48.dp).padding(horizontal = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = content,
 )
 
@@ -122,7 +127,7 @@ private fun Chip(label: String, on: Boolean, modifier: Modifier, dot: Color? = n
 }
 
 @Composable
-private fun Bar(name: S, selected: Boolean, accent: Color, at: Float, stops: List<Tone>) = Line(selected, accent) {
+private fun Bar(name: S, selected: Boolean, accent: Color, touch: Modifier, at: Float, stops: List<Tone>) = Line(selected, accent, touch) {
     val round = RoundedCornerShape(9.dp)
     BasicText(name.s, modifier = Modifier.width(96.dp).padding(start = 6.dp), style = text(15, FontWeight.Bold, if (selected) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
     BoxWithConstraints(Modifier.weight(1f).height(26.dp), contentAlignment = Alignment.CenterStart) {

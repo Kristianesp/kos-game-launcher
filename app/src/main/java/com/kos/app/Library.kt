@@ -251,8 +251,9 @@ fun scanLibrary(context: Context): List<GameSystem> {
     // Cada carpeta roms se lista una sola vez para todos los sistemas; solo se mira en disco si es carpeta
     // la entrada que se llama como uno, y no las demás (en ES-DE hay más de cien).
     val romEntries = romDirs.map { it.listFiles().orEmpty() }
-    // Solo en la tele: los títulos de un gamelist.xml que no ha cambiado no se vuelven a analizar.
-    val gamelists = if (Lite) gamelistCache(context) else null
+    // Los títulos de un gamelist.xml que no ha cambiado no se vuelven a analizar.
+    val gamelists = gamelistCache(context)
+    val read = HashSet<String>()
 
     return SYSTEMS.mapNotNull { def ->
         val folders = romEntries.flatMap { entries ->
@@ -275,8 +276,8 @@ fun scanLibrary(context: Context): List<GameSystem> {
             if (def.id !in MEDIA_IS_CABINET) File(es, "downloaded_media/${def.id}/physicalmedia").listFiles()?.forEach { media[it.nameWithoutExtension] = it }
             File(es, "downloaded_media/${def.id}/videos").listFiles()?.forEach { videos[it.nameWithoutExtension] = it }
             val gamelist = File(es, "gamelists/${def.id}/gamelist.xml")
-            // Los títulos del archivo, aplicados en el mismo orden que si se leyera aquí: mismo resultado.
-            if (gamelists != null) names.putAll(gamelists.names(gamelist)) else readGamelist(gamelist, names)
+            read += gamelist.path
+            names.putAll(gamelists.names(gamelist))
         }
 
         val switch = def.id in SWITCH_SYSTEMS
@@ -305,14 +306,18 @@ fun scanLibrary(context: Context): List<GameSystem> {
         }.sortedBy { it.title.lowercase() }
 
         if (games.isEmpty()) null else GameSystem(def, games)
-    }.also { gamelists?.save(File(context.cacheDir, GAMELIST_CACHE_FILE)) }
+    }.also {
+        // Lo de una tarjeta o un sistema que ya no están se olvida.
+        gamelists.keepOnly(read)
+        gamelists.save(File(context.cacheDir, GAMELIST_CACHE_FILE))
+    }
 }
 
-/** Caché de títulos de los gamelist.xml, cargada del disco la primera vez que se busca en la tele. */
+/** Caché de títulos de los gamelist.xml, cargada del disco la primera vez que se busca. */
 private var gamelistCacheLoaded: GamelistCache? = null
 
 private fun gamelistCache(context: Context): GamelistCache = synchronized(GamelistCache::class) {
-    gamelistCacheLoaded ?: GamelistCache(::readGamelist).also {
+    gamelistCacheLoaded ?: GamelistCache(parse = ::readGamelist).also {
         it.load(File(context.cacheDir, GAMELIST_CACHE_FILE))
         gamelistCacheLoaded = it
     }

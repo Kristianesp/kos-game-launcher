@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -38,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -82,8 +82,8 @@ internal fun RecentScreen(ui: UiState) {
     val game = ui.recentGame ?: return
     val def = game.home ?: return
     val accent = colorOf(def)
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.BottomCenter) {
+    Column(Modifier.fillMaxSize().safe(Dp.Infinity, Margin.Bar, Margin.Hints), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(Margin.Header), contentAlignment = Alignment.BottomCenter) {
             GamesHeader(S.SORT_RECENT.s.uppercase(), "${ui.recentIndex + 1} / ${ui.recent.size}", def.short, accent)
         }
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -92,15 +92,20 @@ internal fun RecentScreen(ui: UiState) {
             Box(Modifier.size(still).onGloballyPositioned { snapSpot = it.boundsInWindow() })
             Carousel(count = ui.recent.size, selected = ui.recentIndex, vertical = false, spacing = 400.dp, modifier = Modifier.fillMaxSize()) { index ->
                 val shown = ui.recent.getOrNull(index) ?: return@Carousel
-                RecentCard(shown, ui.snaps[shown.file.path], index == ui.recentIndex)
+                Box(
+                    Modifier.touchable(
+                        index == ui.recentIndex, name = { shown.home?.let { "${shown.title}, ${it.name}" } ?: shown.title },
+                        pick = { if (ui.listFree) ui.recentIndex = index },
+                    ) { if (ui.listFree) ui.press(android.view.KeyEvent.KEYCODE_BUTTON_A) },
+                ) { RecentCard(shown, ui.snaps[shown.file.path], index == ui.recentIndex) }
             }
         }
         BasicText(
-            favTitle(game.title, "${def.id}/${game.file.name}" in ui.favorites), modifier = Modifier.padding(horizontal = 40.dp),
-            style = text(24, FontWeight.Bold, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            favTitle(game.title, "${def.id}/${game.file.name}" in ui.favorites), modifier = Modifier.safe(40.dp).padding(horizontal = 40.dp),
+            style = text(TextSize.Title, FontWeight.Bold, align = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(26.dp))
-        Hints(S.HINTS_RECENT.s, visible = ui.legend, accent = accent)
+        Hints(S.HINTS_RECENT.s, Modifier.safe(Margin.Side), ui.legend, accent)
     }
 }
 
@@ -109,7 +114,7 @@ private fun RecentCard(game: Game, snap: Snap?, chosen: Boolean) {
     val accent = game.home?.let { colorOf(it) } ?: Muted
     val shape = RoundedCornerShape(14.dp)
     Box(
-        Modifier.size(cardSize(snap?.aspect ?: (4f / 3f))).shadow(if (chosen) 18.dp else 6.dp, shape).clip(shape)
+        Modifier.size(cardSize(snap?.aspect ?: (4f / 3f))).shade(chosen, if (chosen) 18.dp else 6.dp, shape).clip(shape)
             .background(lerp(Panel, accent, wash(0.18f, accent)))
             .border(if (chosen) 3.dp else 1.dp, if (chosen) lerp(accent, Color.White, 0.25f) else Paper.copy(alpha = 0.12f), shape),
         contentAlignment = Alignment.Center,
@@ -121,11 +126,11 @@ private fun RecentCard(game: Game, snap: Snap?, chosen: Boolean) {
                 model = snapRequest(snap), contentDescription = game.title, imageLoader = loader, modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None,
             )
-            game.cover != null -> AsyncImage(
+            game.cover != null && !imageMissing(game.cover) -> AsyncImage(
                 model = game.cover, contentDescription = game.title, imageLoader = loader, modifier = Modifier.fillMaxSize().padding(18.dp),
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Fit, onError = { imageFailed(game.cover) },
             )
-            else -> BasicText(game.title, modifier = Modifier.padding(24.dp), style = text(22, FontWeight.Bold, align = TextAlign.Center))
+            else -> MissingFace(game.home, game, accent, CARD_HEIGHT, Modifier.fillMaxSize())
         }
     }
 }
@@ -139,7 +144,7 @@ internal fun SnapZoom(snap: Snap, area: android.graphics.PointF?, done: () -> Un
     val grow = remember { Animatable(0f) }
     val from = remember { snapSpot }
     LaunchedEffect(Unit) {
-        grow.animateTo(1f, tween(ZOOM_MILLIS, easing = FastOutSlowInEasing))
+        grow.animateTo(1f, tween(motion(ZOOM_MILLIS), easing = FastOutSlowInEasing))
         done()
     }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = (grow.value * 4f).coerceAtMost(1f))) }, contentAlignment = Alignment.Center) {

@@ -17,7 +17,9 @@ instalado ya se pueda jugar.
 - **Pantalla de inicio.** K'Os aparece en la de la tele con su propio icono y su banner, y funciona en teles de 32 y de 64 bits.
 - **Más núcleos dentro.** Además de mGBA y FCEUmm, lleva Gambatte, PCSX-ReARMed y Beetle PCE Fast, así que los juegos de Game Boy, Game Boy Color, Game Boy Advance, NES, PlayStation y PC Engine funcionan sin ningún otro emulador: consulta [núcleos integrados](emulators.md#núcleos-integrados).
 - **Núcleos opcionales.** Super Nintendo, Mega Drive, Master System, Game Gear, Neo Geo y las recreativas (también CPS) pueden usar [núcleos que descargas](emulators.md#núcleos-opcionales). Los demás sistemas siguen necesitando su emulador, como en una consola.
-- **Más ligero en la tele.** K'Os detecta que está en una tele y pinta el fondo y los efectos de una forma más barata: sin aura ni animación de respiración, con menos sombras y sin desenfoque. Además guarda menos imágenes en memoria y las libera mientras hay un juego abierto.
+- **Más ligero en la tele.** El [nivel visual](appearance.md#efectos) automático elige Equilibrado o Rápido según la memoria de la tele. Además guarda menos imágenes en memoria y las libera mientras hay un juego abierto.
+- **Modo rendimiento encendido.** En Automático, al abrir un juego hace [lo mismo que en una consola](playing.md#modo-rendimiento) y además cierra las apps de fondo que no estés usando.
+- **Textos y márgenes de tele.** Los textos de K'Os no bajan de 14 puntos y quedan fuera del 5 % que algunas teles recortan por cada lado; las tarjetas sí llegan a los bordes. El menú de los núcleos integrados lleva sus propias medidas.
 - **Vídeos de los juegos apagados.** Vienen desactivados (**Ajustes › Juegos**). Si los activas, cada uno se reproduce una vez y después vuelve la carátula.
 
 El motor integrado (mGBA y FCEUmm), su menú en el juego, los juegos comprimidos, los núcleos opcionales y el panel
@@ -45,6 +47,7 @@ Con el mando de la tele basta para manejar K'Os, y mientras lo usas la leyenda d
 | **OK** | Como **A** | **A** |
 | **OK** mantenido | Como **Y**: las opciones de un sistema o, en la lista de juegos, la vista siguiente | **A** mantenido |
 | **ATRÁS** | Como **B**; en la lista de sistemas, lo que haga Android | Abre el menú en el juego |
+| **↓** en la lista de juegos (**→** en la vista en columna) | La ficha del juego, con **Más**; en un sistema de apps, **Más** directamente | Cruceta |
 | **MENÚ** | Los ajustes, como **START** | **START** |
 | **Reproducir/Pausa** | — | **START** |
 

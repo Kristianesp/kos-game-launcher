@@ -63,18 +63,18 @@ consulta [placas recreativas](library.md#placas-recreativas).
 ## Cuándo busca
 
 Una búsqueda recorre tus juegos y descarga lo que le falta a cada uno. Puede empezar sola o con un botón: las dos
-primeras filas de la tabla son los valores de **Ajustes › Scraper › Buscar**, y los dos botones están en la misma
+primeras filas de la tabla son los valores de **Ajustes › Scraper › Descargar**, y los dos botones están en la misma
 sección.
 
 | Ajuste | Qué hace |
 | --- | --- |
 | Al abrir, con wifi | Es el valor por defecto. K'Os busca por su cuenta al abrirlo y al volver a él, únicamente con redes sin límite de datos y nunca con datos móviles. |
 | Solo con el botón | No se busca nada hasta que lo pidas. |
-| **Buscar ahora** | Busca en el sistema que estás viendo, con cualquier red, incluidos los datos móviles. |
-| **Buscar en todos** | Busca en todos los sistemas, con cualquier red, incluidos los datos móviles. |
+| **Descargar carátulas** | Busca en el sistema que estás viendo, con cualquier red, incluidos los datos móviles. |
+| **Descargar todas** | Busca en todos los sistemas, con cualquier red, incluidos los datos móviles. |
 
 La búsqueda empieza por el sistema que estás viendo, desde el juego elegido hacia fuera; la automática y
-**Buscar en todos** siguen después con los demás sistemas. Mientras tanto, los dos botones muestran por dónde va.
+**Descargar todas** siguen después con los demás sistemas. Mientras tanto, los dos botones muestran por dónde va.
 
 Solo funciona con K'Os delante: se para al abrir un juego y no deja nada en marcha. Al volver a K'Os no empieza otra
 búsqueda automática hasta que pasen 30 minutos.
@@ -105,7 +105,8 @@ región va primero y las demás siguen en el mismo orden.
 ## Pantalla en negro al descargar
 
 Una búsqueda puede durar mucho, así que K'Os puede dejar las pantallas en negro mientras tanto, para cuidar una
-OLED, sin que la consola se duerma. La espera se elige en **Ajustes › Scraper › Pantalla en negro › Al descargar**:
+OLED, sin que la consola se duerma. La espera se elige en **Ajustes › Aspecto › Pantalla en negro ›
+Al descargar** (con dos pantallas, en **Ajustes › Dos pantallas**):
 Nunca, a los 10, 20 o 30 segundos, o a los 1, 2 o 5 minutos. Por defecto son 20 segundos.
 
 Si no tocas nada en ese tiempo, las pantallas se atenúan y después pasan a negro (apagadas, en una OLED), con solo
@@ -146,6 +147,6 @@ justo al lado.
 
 Estos límites evitan que una búsqueda pida a ScreenScraper más de lo necesario.
 
-- **Juegos que no aparecen.** Durante dos semanas, la búsqueda automática no vuelve a preguntar por un juego que no pudo completar, salvo que cambie el archivo, añadas una cuenta o actives más tipos de contenido. **Buscar ahora**, **Buscar en todos** y mantener pulsado **X** vuelven a preguntar al momento.
+- **Juegos que no aparecen.** Durante dos semanas, la búsqueda automática no vuelve a preguntar por un juego que no pudo completar, salvo que cambie el archivo, añadas una cuenta o actives más tipos de contenido. **Descargar carátulas**, **Descargar todas** y mantener pulsado **X** vuelven a preguntar al momento.
 - **De una en una.** Las consultas a ScreenScraper se hacen una detrás de otra, nunca varias a la vez.
 - **Cuota.** Cuando ScreenScraper indica que se ha alcanzado la cuota, o rechaza la cuenta, K'Os deja de consultarlo en lo que queda de búsqueda.

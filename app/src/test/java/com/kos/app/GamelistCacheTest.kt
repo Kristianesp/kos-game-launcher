@@ -64,6 +64,29 @@ class GamelistCacheTest {
         assertEquals(2, reads)
     }
 
+    @Test fun `se olvida lo que ya no se busca`() {
+        write("a.gb=Alfa", 1_000_000)
+        cache.names(file)
+        cache.keepOnly(setOf(file.path))
+        cache.names(file)
+        assertEquals(1, reads)
+        cache.keepOnly(emptySet())
+        cache.names(file)
+        assertEquals(2, reads)
+    }
+
+    @Test fun `lo que no cabe se lee cada vez`() {
+        var parsed = 0
+        val small = GamelistCache(max = 2) { f, out -> parsed++; f.readLines().forEach { out[it] = it }; true }
+        write("a\nb", 1_000_000)
+        val big = File(dir, "otro.xml").apply { writeText("c") }
+        small.names(file)
+        assertEquals(mapOf("c" to "c"), small.names(big))
+        small.names(big)
+        small.names(file)
+        assertEquals(3, parsed)
+    }
+
     @Test fun `se guarda en disco y se recupera sin releer`() {
         write("a.gb=Alfa: ñ", 1_000_000)
         cache.names(file)

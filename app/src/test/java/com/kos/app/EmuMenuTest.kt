@@ -176,7 +176,20 @@ class EmuMenuTest {
     fun `the saved filter keeps its meaning, old ones keep their place and the new CRT ones go last`() {
         val old = listOf(EmuFilter.None, EmuFilter.Crt, EmuFilter.Lcd, EmuFilter.Sharp, EmuFilter.Smooth, EmuFilter.Lines)
         assertEquals(old, EmuFilter.entries.take(old.size))
-        assertEquals(listOf(EmuFilter.ZFast, EmuFilter.CrtPi, EmuFilter.Easymode), EmuFilter.entries.drop(old.size))
-        assertEquals(listOf("zFast CRT", "CRT-Pi", "CRT EasyMode"), EmuFilter.entries.drop(old.size).map { it.label })
+        assertEquals(listOf(EmuFilter.ZFast, EmuFilter.CrtPi, EmuFilter.Easymode, EmuFilter.Grid, EmuFilter.Tube), EmuFilter.entries.drop(old.size))
+        assertEquals(listOf("zFast CRT", "CRT-Pi", "CRT EasyMode"), EmuFilter.entries.drop(old.size).take(3).map { it.label })
+    }
+
+    @Test
+    fun `the grid darkens between cells, evenly on any screen`() {
+        for (length in listOf(480, 720, 1080, 1240, 2160)) for (cells in listOf(144, 160, 240)) {
+            val marks = (0 until length).map { gridAlpha(it, length, cells, 110) }
+            assertTrue(marks.all { it in 0..110 })
+            // La misma luz en una punta que en la otra: sin bandas.
+            val means = marks.chunked(length / 4).filter { it.size == length / 4 }.map { it.average() }
+            assertEquals(means.min(), means.max(), 2.0)
+        }
+        // Más nítida, más estrecha: oscurece menos en conjunto.
+        assertTrue((0 until 1080).sumOf { gridAlpha(it, 1080, 160, 110, sharp = 3) } < (0 until 1080).sumOf { gridAlpha(it, 1080, 160, 110) })
     }
 }

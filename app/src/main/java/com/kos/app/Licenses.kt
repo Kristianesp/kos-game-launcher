@@ -116,7 +116,7 @@ internal fun LicensesScreen(state: LazyListState, accent: Color) {
     }
     val shape = RoundedCornerShape(24.dp)
     val back = Panel
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)).safe(24.dp, 18.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 18.dp).widthIn(max = 760.dp).fillMaxWidth().clip(shape).background(back)
                 .background(Brush.verticalGradient(listOf(lerp(back, accent, wash(0.16f, accent)), back)))

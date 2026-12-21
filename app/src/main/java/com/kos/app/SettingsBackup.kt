@@ -66,7 +66,7 @@ fun backupRules(
     // Interruptores: aspecto, sonido y vídeo de la interfaz, y qué busca el scraper.
     for (key in listOf(
         "oled", "legend", "show_clock", "show_battery", "pad_nintendo", "quick_keys", "keep_game", "reflections", "vfx",
-        "cart_sounds", "card_back", "video_sound", "videos", "scrape_auto", "boxes3d",
+        "cart_sounds", "card_back", "video_sound", "videos", "scrape_auto", "boxes3d", "fx_custom", "fx_blur", "fx_reflections",
     )) put(key, FLAG)
     // Posiciones de listas de opciones (el lector ya se las apaña con las que no existen): del 0 en adelante.
     for (key in listOf("view", "sort", "cards", "systems_layout", "covers", "theme", "eq", "stage_covers", "scrape_region")) put(key, whole(0, 63))
@@ -79,6 +79,10 @@ fun backupRules(
     put("backdrop", shaped(32, NAME))
     put("accent", shaped(32, NAME))
     put("font", shaped(32, NAME))
+    // Nivel visual y retoques de cada efecto: nombres de FxLevel y Amount.
+    for (key in listOf("fx_level", "fx_backdrop", "fx_glow", "fx_depth", "fx_shadows", "fx_motion")) put(key, shaped(16, NAME))
+    // Modo rendimiento: nombre de PerfMode.
+    put(PERF_KEY, shaped(16, NAME))
     put("backdrop_custom", shaped(120, PAINT))
     put("eq_manual", shaped(80, GAINS))
     // Sistemas ocultos: solo identificadores, sin rutas.
@@ -102,10 +106,12 @@ val BACKUP_RULES: Map<String, PrefRule> by lazy { backupRules() }
  */
 val EXCLUDED_KEYS: Map<String, String> = mapOf(
     "system" to "última consola abierta: estado de sesión de ese aparato",
+    "hidden_games" to "juegos ocultos: pertenecen a la biblioteca de ese aparato",
     "played" to "historial de partidas jugadas: es uso, no ajuste",
     "kept_state" to "ruta absoluta de un guardado y su fecha: solo vale en ese aparato",
     "in_game_on" to "estado del permiso de accesibilidad del aparato",
     "in_game_asked" to "ya se preguntó por el permiso de accesibilidad en ese aparato",
+    "fx_auto_cap" to "tope del nivel visual automático: lo que se ha medido en ese aparato",
     "dual" to "modo de doble pantalla: depende de las pantallas del aparato",
     "favorites" to "favoritos: pertenecen a la biblioteca de ese aparato y pisarían los del destino",
     "shelves" to "estantes: llevan juegos y apps de ese aparato y pisarían los del destino",
@@ -242,9 +248,15 @@ fun readBackup(text: String, rules: Map<String, PrefRule> = BACKUP_RULES): Backu
     }
 }
 
-/** Escribe los [values] ya revisados en las preferencias, de una vez. Las claves que no vienen no se tocan. Devuelve si quedó guardado. */
+/** Ajustes de efectos que sobran al importar una copia de antes de los niveles: sin ellos, al abrir se pasan «vfx» y «reflections» a los de ahora. */
+fun staleFx(values: Map<String, Any>): Set<String> =
+    if ("fx_level" in values || "vfx" !in values && "reflections" !in values) emptySet()
+    else setOf("fx_level", "fx_custom", "fx_backdrop", "fx_glow", "fx_depth", "fx_shadows", "fx_motion", "fx_blur", "fx_reflections")
+
+/** Escribe los [values] ya revisados en las preferencias, de una vez. Las claves que no vienen no se tocan, salvo [staleFx]. Devuelve si quedó guardado. */
 fun applyBackup(prefs: SharedPreferences, values: Map<String, Any>): Boolean {
     val edit = prefs.edit()
+    for (key in staleFx(values)) edit.remove(key)
     for ((key, value) in values) when (value) {
         is Boolean -> edit.putBoolean(key, value)
         is Int -> edit.putInt(key, value)

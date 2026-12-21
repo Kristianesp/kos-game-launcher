@@ -57,7 +57,7 @@ internal fun panelLayout(width: Float, height: Float): PanelLayout {
 internal fun WebPanelScreen(panel: WebPanel, accent: Color) {
     val shape = RoundedCornerShape(24.dp)
     val back = Panel
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)).safe(12.dp, 12.dp), contentAlignment = Alignment.Center) {
         val layout = panelLayout(maxWidth.value, maxHeight.value)
         val beside = layout.beside
         Column(
@@ -123,7 +123,7 @@ private fun LocalNote() = BasicText(S.WEB_LOCAL_ONLY.s, style = text(12, color =
 private fun ApkAsk(offer: ApkOffer, accent: Color) {
     val shape = RoundedCornerShape(22.dp)
     val back = Panel
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)).safe(24.dp, 24.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(24.dp).widthIn(max = 560.dp).clip(shape).background(back).border(1.dp, Paper.copy(alpha = 0.10f), shape)
                 .padding(horizontal = 28.dp, vertical = 24.dp),

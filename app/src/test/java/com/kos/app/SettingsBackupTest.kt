@@ -41,10 +41,11 @@ class SettingsBackupTest {
             "cart_sounds", "scrape_auto", "scrape_region", "scrape_Cover", "card_back", "theme", "eq", "eq_manual", "lang", "backdrop",
             "backdrop_custom", "accent", "model_gbc", "crop_gba", "upright_gba", "filter_gba", "frame_gba", "stage_size",
             "stage_covers", "list_size", "games_size", "video_sound", "saver_delay", "videos", "video_delay", "boxes3d", "font",
+            "fx_level", "fx_custom", "fx_backdrop", "fx_glow", "fx_depth", "fx_shadows", "fx_motion", "fx_blur", "fx_reflections", PERF_KEY,
         )
         for (key in written) assertNotNull("$key debería viajar", ruleFor(key, rules))
         val kept = listOf(
-            "system", "played", "kept_state", "in_game_on", "in_game_asked", "favorites", "shelves", "dual", "shell_gba/zelda.gba",
+            "system", "played", "kept_state", "in_game_on", "in_game_asked", "favorites", "hidden_games", "shelves", "dual", "fx_auto_cap", "shell_gba/zelda.gba",
             "emu_gba", "emu_app_gba", "label_gba", "spoken_mgba", "game_screen_gba",
         )
         for (key in kept) {
@@ -210,6 +211,20 @@ class SettingsBackupTest {
         assertEquals(BackupProblem.Value, why(checkBackup(BACKUP_VERSION, mapOf("big" to 5), rules)))
         assertEquals(BackupProblem.Value, why(checkBackup(BACKUP_VERSION, mapOf("ratio" to Float.NaN), rules)))
         assertTrue(checkBackup(BACKUP_VERSION, mapOf("big" to 5L, "ratio" to 1f), rules) is BackupCheck.Ok)
+    }
+
+    @Test
+    fun `visual levels travel and old switches still count`() {
+        for (level in FxLevel.entries) assertTrue(checkBackup(BACKUP_VERSION, mapOf("fx_level" to level.name)) is BackupCheck.Ok)
+        val now = overridesOf(fxOf(FxLevel.Balanced, FxLevel.Max, emptyMap())) + mapOf("fx_level" to "Balanced", "fx_custom" to true)
+        assertEquals(now, ok(checkBackup(BACKUP_VERSION, exportable(now))).values)
+        // Una copia de antes de los niveles: se quitan los de aquí y, al abrir, se pasan los suyos.
+        val old = ok(checkBackup(BACKUP_VERSION, mapOf("vfx" to false, "reflections" to true))).values
+        assertTrue("fx_level" in staleFx(old))
+        assertEquals(Amount.Off, fxOf(FxLevel.Auto, FxLevel.Max, migrateFx(now - staleFx(old) + old)).glow)
+        // Una nueva lleva los dos: mandan los niveles. Y una sin efectos no toca nada.
+        assertTrue(staleFx(now + old).isEmpty())
+        assertTrue(staleFx(mapOf("theme" to 1)).isEmpty())
     }
 
     @Test

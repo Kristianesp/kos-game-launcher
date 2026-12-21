@@ -158,9 +158,6 @@ private const val MIRROR_BANDS = 14
 /** En el carrusel en perspectiva, lo que está girada cada carátula: la caja gira sus propias caras. */
 internal val LocalFlowAngle = compositionLocalOf<(() -> Float)?> { null }
 
-/** Reflejo en el suelo de las carátulas y cajas del carrusel en perspectiva: se puede quitar en consolas justas de potencia. */
-internal var Reflections by mutableStateOf(true)
-
 private val ALWAYS: (Float) -> Boolean = { true }
 private val FRONT: (Float) -> Boolean = { it >= 0f }
 private val BEHIND: (Float) -> Boolean = { it < 0f }
@@ -221,7 +218,7 @@ private fun BoxScope.CartonEdges(
                 drawRect(Brush.horizontalGradient(listOf(near, far), this.size.width - band, this.size.width), Offset(this.size.width - band, 0f), Size(band, this.size.height))
                 // El lomo también se refleja en el suelo, por el lado que se ve: sin él, al reflejo le faltaba el canto.
                 val side = turned.value
-                if (flowing && Reflections && side != 0) {
+                if (flowing && Fx.reflections && side != 0) {
                     val wide = depth / CARTON_EDGE
                     drawRect(
                         Brush.verticalGradient(listOf(near.copy(alpha = 0.38f), near.copy(alpha = 0f)), this.size.height, this.size.height + mirror),
@@ -263,14 +260,19 @@ private fun BoxScope.CartonMirror(painter: AsyncImagePainter, turn: () -> Float,
 /**
  * La carátula del juego como su caja de cartón, con grosor: el lomo y los cantos son rebanadas de
  * cartón liso tras la cara, desplazadas según el giro.
- * Sale recta y quieta; la elegida ([tilt]) se deja girar con el dedo.
+ * Sale recta y quieta; la elegida ([tilt]) se deja girar con el dedo. Con el efecto 3D apagado es solo la cara.
  * En el carrusel en perspectiva ([flow]) se apoya en el suelo, con su reflejo, y gira lo que él diga.
  */
 @Composable
 internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, tilt: Boolean, flow: (() -> Float)? = null) {
     val carton = CARTONS.getValue(def.id)
     val cover = game.cover ?: return
-    val painter = rememberAsyncImagePainter(model = cover, imageLoader = imageLoader(LocalContext.current))
+    val painter = rememberAsyncImagePainter(
+        model = gameImage(cover, game), imageLoader = imageLoader(LocalContext.current),
+        onState = {
+            if (it is AsyncImagePainter.State.Success) keepSeen(game, it) else if (it is AsyncImagePainter.State.Error) imageFailed(cover)
+        },
+    )
     // El canto toma el color principal de la carátula: se calcula una vez por imagen, fuera del hilo de dibujo.
     // Ya calculado, no hace falta ni la corrutina: al pasar juegos se crea una caja por paso.
     val edge = remember(cover) { mutableStateOf(EDGES[cover.path] ?: PLAIN_EDGE) }
@@ -280,7 +282,8 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
     val hand = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     // Al dejar de ser la elegida vuelve a su sitio; solo hay algo que deshacer si la han girado con el dedo.
-    DisposableEffect(tilt, game) { onDispose { if (hand.value != 0f || hand.isRunning) scope.launch { hand.snapTo(0f) } } }
+    val solid = Fx.depth != Amount.Off
+    DisposableEffect(tilt, game.file, solid) { onDispose { if (hand.value != 0f || hand.isRunning) scope.launch { hand.snapTo(0f) } } }
     val settle: () -> Unit = {
         scope.launch {
             hand.animateTo((hand.value / 360f).roundToInt() * 360f, spring(dampingRatio = 0.62f, stiffness = 140f))
@@ -301,7 +304,7 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
     val side = if (flowing) size * (if (wide) WIDE_FLOW else 1f) else size * (if (wide) 0.94f else 0.86f)
     val w = if (aspect >= 1f) side else side * aspect
     val h = if (aspect >= 1f) side / aspect else side
-    val depth = with(LocalDensity.current) { side.toPx() } * carton.deep
+    val depth = if (solid) with(LocalDensity.current) { side.toPx() } * carton.deep else 0f
     val pitch = if (flowing) 0f else CARTON_PITCH
     val turn = remember(flow, hand) { { (flow?.invoke() ?: 0f) + hand.value } }
     // Hacia qué lado enseña el lomo: solo cambia al cruzar de frente, así que leerlo al dibujar no repinta en cada fotograma.
@@ -309,8 +312,8 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
     val mirror = with(LocalDensity.current) { size.toPx() } * 0.3f
     Box(
         // En perspectiva baja un poco: con el reflejo debajo quedaba pegada arriba.
-        Modifier.offset(y = if (flowing) size * 0.12f else 0.dp).size(if (w > size) w else size, if (flowing) size * 1.3f else size).pointerInput(tilt) {
-            if (!tilt) return@pointerInput
+        Modifier.offset(y = if (flowing) size * 0.12f else 0.dp).size(if (w > size) w else size, if (flowing) size * 1.3f else size).pointerInput(tilt, solid) {
+            if (!tilt || !solid) return@pointerInput
             detectHorizontalDragGestures(onDragEnd = settle, onDragCancel = settle) { change, by ->
                 change.consume()
                 scope.launch { hand.snapTo(hand.value + by / this@pointerInput.size.width * 240f) }
@@ -318,7 +321,7 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
         },
     ) {
         // De frente no se ve el grosor: las rebanadas solo existen mientras está girada.
-        if (flowing || tilt) {
+        if (solid && (flowing || tilt)) {
             CartonEdges(turn, turned, edge, flowing, pitch, depth, size, w, h, mirror)
             // El dorso: cartón liso con el recuadro del texto. Solo se llega a ver girando la caja con el dedo.
             if (tilt) Box(
@@ -349,8 +352,8 @@ internal fun CartonCover(def: SystemDef, game: Game, size: Dp, video: Clip?, til
             },
             contentAlignment = Alignment.Center,
         ) {
-            Swap(video, if (w < h) w else h) { Image(painter, game.title, contentScale = ContentScale.FillBounds, modifier = Modifier.requiredSize(w, h)) }
+            Swap(video, if (w < h) w else h, dim = true) { veil -> Image(painter, game.title, contentScale = ContentScale.FillBounds, modifier = Modifier.requiredSize(w, h).then(veil)) }
         }
-        if (flowing && Reflections) CartonMirror(painter, turn, depth, size, w, h)
+        if (flowing && Fx.reflections) CartonMirror(painter, turn, depth, size, w, h)
     }
 }

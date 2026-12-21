@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,9 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import android.view.KeyEvent
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /** Secciones de los ajustes generales (START): la columna de la izquierda. L1 y R1 también pasan de una a otra. */
 enum class Section(val title: S) {
@@ -97,6 +101,32 @@ const val FONT_ROW = 96
 /** «Licencias», la última de los ajustes generales: abre la lista de licencias ([LicensesScreen]). */
 const val LICENSES_ROW = 95
 
+/** Efectos, en los ajustes generales: el nivel, el interruptor para retocarlos y, con él, cada uno. */
+const val FX_ROW = 100
+const val FX_CUSTOM_ROW = 101
+const val FX_BLUR_ROW = 107
+const val FX_REFLECTIONS_ROW = 108
+
+/** «Modo rendimiento», en Emulación ([PerfMode]). */
+const val PERF_ROW = 109
+
+/** «Juegos ocultos», en Sistemas: los devuelve a las listas. */
+const val HIDDEN_GAMES_ROW = 110
+
+/** En las opciones de un sistema, lo que sus botones hacen desde la pantalla de sistemas y la leyenda no dice: buscar, los últimos juegos y volver a leer. */
+const val FIND_ROW = 111
+const val RECENT_ROW = 112
+const val RESCAN_ROW = 113
+
+/** Los efectos que van por cantidades: dónde se guarda cada uno y cómo está. */
+val FX_AMOUNTS: Map<Int, Pair<String, (FxSet) -> Amount>> = mapOf(
+    102 to ("fx_backdrop" to FxSet::backdrop), 103 to ("fx_glow" to FxSet::glow), 104 to ("fx_depth" to FxSet::depth),
+    105 to ("fx_shadows" to FxSet::shadows), 106 to ("fx_motion" to FxSet::motion),
+)
+
+/** Las cantidades en el orden en que se enseñan. */
+val FX_CHOICES = listOf(Amount.Full, Amount.Some, Amount.Off)
+
 /** La consola cuyo modelo cambia la opción [id]: la del sistema abierto (68) o la de su fila en los generales. */
 fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
     if (id == 68) def else MODELS.keys.elementAtOrNull(id - MODEL_ROWS)?.let { key -> ui.library.firstOrNull { it.def.id == key && key !in ui.hidden }?.def }
@@ -109,25 +139,29 @@ fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (se
     // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
     Section.Look -> listOf(
         group(null, 23, 65, 67.takeIf { backdropPick == Backdrop.Custom }, 66, FONT_ROW), group(S.GROUP_BAR, 61, 62),
-        group(S.GROUP_EFFECTS, 30, 21), group(S.GROUP_BUTTONS, 7, 59),
+        group(S.GROUP_EFFECTS, FX_ROW, FX_CUSTOM_ROW, *(if (fxCustom) FX_AMOUNTS.keys + FX_BLUR_ROW + FX_REFLECTIONS_ROW else emptySet()).toTypedArray()),
+        group(S.GROUP_BUTTONS, 7, 59),
+        // Con dos pantallas va en su sección.
+        group(S.SAVER, *(if (Dual.available) emptyArray() else arrayOf(52, 53))),
     )
     Section.Systems -> listOf(
-        group(S.GROUP_LIST, 48, 49, 57, 58),
-        // El recuadro solo existe en los dibujos sueltos (mando, consola, realista).
-        group(S.SYSTEM_CARDS, 2, 24.takeIf { ui.cards.dark }),
+        group(S.GROUP_LIST, 48, 49),
+        group(S.SYSTEM_CARDS, 2),
         // El modelo solo cambia la imagen realista: sin ese estilo no hay nada que elegir.
         group(S.MODEL, *MODELS.keys.indices.map { (MODEL_ROWS + it).takeIf { id -> ui.cards == CardStyle.Real && modelDef(ui, null, id) != null } }.toTypedArray()),
-        group(S.GROUP_CREATE, 27, 28), group(null, 64),
+        group(S.GROUP_CREATE, 27, 28), group(null, 64, HIDDEN_GAMES_ROW),
+        // El recuadro solo existe en los dibujos sueltos (mando, consola, realista).
+        group(S.GROUP_ADVANCED, 57, 58, 24.takeIf { ui.cards.dark }),
     )
     Section.Games -> listOf(group(S.GROUP_LIST, 56, 3, 50, 6), group(S.GROUP_SOUND, 15, 51.takeIf { Dual.videos }, 33))
-    Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4), group(S.GROUP_PLAY, 54, 55))
+    // El color de los marcos, solo si algún sistema los usa.
+    Section.Play -> listOf(group(S.GROUP_IN_GAME, 10, 4.takeIf { ui.frames.values.any { it == Frame.Bezel } }), group(S.GROUP_PLAY, 54, 55), group(null, PERF_ROW))
     // Cada modo tiene lo suyo: el tamaño de la lista o el escaparate.
-    Section.Dual -> listOf(group(null, 13, 32.takeIf { Dual.mode == 2 }), group(S.GROUP_STAGE, 31.takeIf { Dual.mode == 1 }, 26.takeIf { Dual.mode == 1 }))
+    Section.Dual -> listOf(group(null, 13, 32.takeIf { Dual.mode == 2 }), group(S.GROUP_STAGE, 31.takeIf { Dual.mode == 1 }, 26.takeIf { Dual.mode == 1 }), group(S.SAVER, 52, 53))
     Section.Scraper -> listOf(
         group(S.GROUP_SEARCH, 34, 35, 36),
         SettingsGroup(S.GROUP_KINDS, MediaKind.entries.map { 37 + it.ordinal }.chunked(3)),
         SettingsGroup(null, listOf(listOf(46, 47))),
-        group(S.SAVER, 52, 53),
     )
     Section.App -> listOf(group(null, 5, 9, WEB_ROW, LICENSES_ROW))
 }.filter { it.lines.isNotEmpty() }
@@ -141,6 +175,7 @@ fun systemGroups(def: SystemDef, ui: UiState): List<SettingsGroup> = listOf(
     group(S.SYSTEM_CARDS, 68.takeIf { def.id in MODELS && ui.cards == CardStyle.Real }),
     // Ocultar: solo los sistemas encontrados; las colecciones se borran desde su cuadro.
     group(null, 63.takeIf { !def.own }),
+    group(S.MORE, FIND_ROW, RECENT_ROW, RESCAN_ROW),
     group(null, GENERAL_ROW),
 ).filter { it.lines.isNotEmpty() }
 
@@ -156,6 +191,13 @@ class Setting(val name: String, val help: String, val options: List<String> = em
     val list: Boolean get() = options.size > 3
 }
 
+private fun levelName(level: FxLevel): String = when (level) {
+    FxLevel.Auto -> S.AUTOMATIC
+    FxLevel.Max -> S.FX_MAX
+    FxLevel.Balanced -> S.FX_BALANCED
+    FxLevel.Fast -> S.FX_FAST
+}.s
+
 /** Nombre, ayuda y valores de la opción [id]. El orden de los valores es el mismo en que los recorre MainActivity. */
 fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Setting {
     // Sin ningún sistema (biblioteca vacía) las opciones de uno no tienen de quién ser: salen vacías.
@@ -165,6 +207,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
     fun flip(name: S, help: S, on: Boolean) = Setting(name.s, help.s, on = on)
     fun act(name: S, help: S, value: String) = Setting(name.s, help.s, value = value)
     fun size(name: S, help: S, at: Int) = pick(name, help, listOf(S.STAGE_SMALL.s, S.STAGE_MEDIUM.s, S.STAGE_LARGE.s), at)
+    fun amount(name: S, help: S) = pick(name, help, listOf(S.FX_FULL.s, S.FX_SOFT.s, S.FX_NONE.s), FX_CHOICES.indexOf(FX_AMOUNTS.getValue(id).second(Fx)))
     fun look(name: S, help: S, now: Covers) = Covers.choices(now).let { all -> pick(name, help, all.map { it.label.s }, all.indexOf(now)) }
     val worker = (context as? MainActivity)?.scrapeWorker
     val running = worker?.takeIf { it.total > 0 }?.let { S.SCRAPE_RUNNING.s(it.done, it.total) }
@@ -191,7 +234,11 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         GENERAL_ROW -> act(S.KOS_SETTINGS, S.HELP_KOS_SETTINGS, S.KOS_SETTINGS_GO.s)
         WEB_ROW -> act(S.WEB_PANEL, S.HELP_WEB_PANEL, S.WEB_PANEL_GO.s)
         LICENSES_ROW -> act(S.LICENSES, S.HELP_LICENSES, S.LICENSES_GO.s)
-        64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else S.HIDDEN_COUNT.s(n)) }
+        64 -> ui.library.count { it.def.id in ui.hidden }.let { n -> act(S.HIDDEN_SYSTEMS, S.HELP_HIDDEN_SYSTEMS, if (n == 0) S.HIDDEN_NONE.s else "$n") }
+        HIDDEN_GAMES_ROW -> ui.hiddenGames.size.let { n -> act(S.HIDDEN_GAMES, S.HELP_HIDDEN_GAMES, if (n == 0) S.HIDDEN_NONE.s else "$n") }
+        FIND_ROW -> act(S.SEARCH_GAME, S.HELP_FIND_GAME, "")
+        RECENT_ROW -> act(S.RECENT_GO, S.HELP_RECENT_GO, "")
+        RESCAN_ROW -> act(S.RESCAN, S.HELP_RESCAN, "")
         59 -> pick(S.PAD_LETTERS, S.HELP_PAD_LETTERS, listOf("Xbox", "Nintendo"), if (Pad.nintendo) 1 else 0)
         8 -> if (def == null) none else pick(
             S.EMULATOR, S.HELP_EMULATOR,
@@ -222,7 +269,6 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
             listOf(S.VIDEOS_OFF.s) + VIDEO_DELAYS.map { if (it == 0) S.VIDEOS_NOW.s else S.VIDEOS_AFTER.s(it) },
             if (Dual.videos) VIDEO_DELAYS.indexOf(Dual.videoDelay) + 1 else 0,
         )
-        21 -> flip(S.REFLECTION, S.HELP_REFLECTION, Reflections)
         23 -> pick(S.THEME, S.HELP_THEME, Theme.entries.map { it.label }, skin.ordinal)
         24 -> flip(S.CARD_BACK, S.HELP_CARD_BACK, ui.cardBack)
         25 -> if (def == null) none else pick(S.SYSTEM_LABEL, S.HELP_SYSTEM_LABEL, ui.labelChoices.map { labelFolderName(it) }, ui.labelChoices.indexOf(Labels.chosen[def.id]))
@@ -231,7 +277,15 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         28 -> act(S.SHELF_NEW_APPS, S.HELP_SHELF_NEW_APPS, S.CREATE.s)
         29 -> if (def == null) none else act(S.EMU_APP, S.HELP_EMU_APP, (def.active as? Launch.User)?.label ?: Emulators.extra[def.id]?.label ?: S.SHELF_EDIT_GO.s)
         60 -> if (system == null) none else act(S.EMU_TEST, S.HELP_EMU_TEST, ui.games(system).getOrNull(ui.indexOf(system))?.title ?: "—")
-        30 -> flip(S.VISUAL_EFFECTS, S.HELP_VISUAL_EFFECTS, VisualEffects)
+        FX_ROW -> pick(S.FX_LEVEL, S.HELP_FX_LEVEL, listOf("${S.AUTOMATIC.s} (${levelName(fxAuto)})") + FxLevel.entries.drop(1).map { levelName(it) }, fxLevel.ordinal)
+        FX_CUSTOM_ROW -> flip(S.FX_CUSTOM, S.HELP_FX_CUSTOM, fxCustom)
+        102 -> amount(S.BACKDROP, S.HELP_FX_BACKDROP)
+        103 -> amount(S.FX_GLOW, S.HELP_FX_GLOW)
+        104 -> amount(S.FX_DEPTH, S.HELP_FX_DEPTH)
+        105 -> amount(S.FX_SHADOWS, S.HELP_FX_SHADOWS)
+        106 -> amount(S.FX_MOTION, S.HELP_FX_MOTION)
+        FX_BLUR_ROW -> flip(S.FX_BLUR, S.HELP_FX_BLUR, Fx.blur)
+        FX_REFLECTIONS_ROW -> flip(S.REFLECTION, S.HELP_REFLECTION, Fx.reflections)
         31 -> look(S.STAGE_COVERS, S.HELP_STAGE_COVERS, Dual.stageCovers)
         32 -> size(S.LIST_SIZE, S.HELP_LIST_SIZE, Dual.listSize)
         33 -> flip(S.CART_SOUNDS, S.HELP_CART_SOUNDS, CartSounds.enabled)
@@ -251,9 +305,10 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         50 -> size(S.SIZE, S.HELP_GAMES_SIZE, Dual.gamesSize)
         54 -> flip(S.KEEP_GAME, S.HELP_KEEP_GAME, ui.keepGame)
         55 -> flip(S.QUICK_KEYS, S.HELP_QUICK_KEYS, ui.quickKeys)
+        PERF_ROW -> pick(S.PERF_MODE, S.HELP_PERF_MODE, listOf("${S.AUTOMATIC.s} (${(if (isTelevision(context)) S.PERF_ON else S.PERF_OFF).s})", S.PERF_ON.s, S.PERF_OFF.s), ui.perfMode.ordinal)
         58 -> pick(S.COUNT_PLACE, S.HELP_COUNT_PLACE, listOf(S.POS_UP.s, S.POS_DOWN.s, S.POS_CARD.s), ui.countPlace)
         57 -> pick(S.LOGO_HEIGHT, S.HELP_LOGO_HEIGHT, listOf(S.POS_UP.s, S.IMAGE_DEFAULT.s, S.POS_DOWN.s), ui.logoHeight)
-        56 -> viewChoices(ui.covers).let { all -> pick(S.GAMES_VIEW, S.HELP_GAMES_VIEW, all.map { it.label.s }, all.indexOf(ui.view)) }
+        56 -> pick(S.GAMES_VIEW, S.HELP_GAMES_VIEW, ViewMode.entries.map { it.label.s }, ui.view.ordinal)
         else -> MediaKind.entries[id - 37].let { kind ->
             flip(kind.label, if (kind == MediaKind.Video) S.HELP_SCRAPE_VIDEO else S.HELP_SCRAPE_KIND, kind in ScrapeSettings.kinds)
         }
@@ -272,7 +327,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
     val current = settingOf(context, ui, system, ui.settingsRow)
     val rail = ui.settingsGeneral && ui.settingsRail
     Box(Modifier.fillMaxSize().background(panel).background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel))))
-    BoxWithConstraints(Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().padding(horizontal = 24.dp).padding(top = 22.dp)) {
+    BoxWithConstraints(Modifier.align(Alignment.TopCenter).safe(Margin.Side, 22.dp, Margin.Hints).fillMaxHeight().widthIn(max = 920.dp).fillMaxWidth().padding(horizontal = Margin.Side).padding(top = 22.dp)) {
         val side = (maxWidth * 0.27f).coerceIn(150.dp, 220.dp)
         val gap = if (maxWidth > 700.dp) 24.dp else 14.dp
         val width = maxWidth - side - gap
@@ -280,7 +335,7 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
             Row(Modifier.weight(1f)) {
                 Column(Modifier.width(side).fillMaxHeight(), horizontalAlignment = if (ui.settingsGeneral) Alignment.Start else Alignment.CenterHorizontally) {
                     if (ui.settingsGeneral || system == null) {
-                        Rail(ui.settingsSection, rail, panel, accent)
+                        Rail(ui, rail, panel, accent)
                         // En el hueco que queda bajo las secciones, lo que cambia la opción elegida.
                         if (system != null && !rail) BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
                             if (minOf(maxWidth, maxHeight) >= 56.dp) Sample(ui, system, accent, maxWidth, maxHeight)
@@ -292,37 +347,39 @@ internal fun BoxScope.Settings(ui: UiState, system: GameSystem?, accent: Color) 
             }
             // Para qué sirve la opción elegida.
             Box(Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-                if (!rail) BasicText(current.help, style = text(13, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!rail) BasicText(current.help, style = text(TextSize.Body, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val base = S.HINTS_SETTINGS.s.split("     ")
             Hints(
                 (if (ui.settingsPick >= 0) listOf(base[0], S.HINT_ACCEPT.s, base[2])
                 else if (rail) S.HINTS_RAIL.s.split("     ")
                 else if (ui.settingsGeneral) S.HINTS_OPTIONS.s(if (current.list && !stepsInPlace(ui, ui.settingsRow)) S.HINT_ALL.s else S.HINT_ACCEPT.s).split("     ")
-                else base.dropLast(1) + listOfNotNull(S.HINT_ALL.s.takeIf { current.list }, "L1 / R1  " + S.HINT_OTHER_SYSTEM.s, base[2])).joinToString("     "),
+                else (if (current.list) base.subList(1, 2) else base.dropLast(1)) + listOfNotNull(S.HINT_ALL.s.takeIf { current.list }, "L1 / R1  " + S.HINT_OTHER_SYSTEM.s, base[2])).joinToString("     "),
                 accent = accent,
             )
         }
     }
-    if (ui.settingsPick >= 0) Choices(current, ui.settingsPick, accent)
+    if (ui.settingsPick >= 0) Choices(ui, current, ui.settingsPick, accent)
 }
 
 /** Las secciones, con su icono de color. Con el mando en las opciones, la suya queda marcada sin encender. */
 @Composable
-private fun Rail(chosen: Section, focused: Boolean, panel: Color, accent: Color) {
-    BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 8.dp), style = text(24, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Spacer(Modifier.height(8.dp))
+private fun Rail(ui: UiState, focused: Boolean, panel: Color, accent: Color) {
+    BasicText(S.SETTINGS.s, modifier = Modifier.padding(start = 8.dp), style = text(TextSize.Title, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.height(Space.S2))
     // Apretadas, para dejar debajo sitio a la muestra de lo que se cambia.
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (section in Section.shown()) {
-            val on = section == chosen
+            val on = section == ui.settingsSection
             Row(
-                Modifier.fillMaxWidth().selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 5.dp),
+                Modifier.fillMaxWidth()
+                    .touchable(on && focused, Role.Tab, { section.title.s }, pick = { if (ui.settingsFree) ui.openSection(section) }) { if (ui.settingsFree) ui.press(KeyEvent.KEYCODE_BUTTON_A) }
+                    .selectedRow(on && focused, panel, accent, RoundedCornerShape(14.dp), radius = 14.dp, indicator = false, idle = if (on) Paper.copy(alpha = 0.10f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconTile(section.icon, 26.dp)
-                Spacer(Modifier.width(12.dp))
-                BasicText(section.title.s, style = text(15, FontWeight.Bold, if (on) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(Space.S3))
+                BasicText(section.title.s, style = text(TextSize.Row, FontWeight.Bold, if (on) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -360,7 +417,9 @@ private val Section.icon: Icon get() = when (this) {
 
 /** Icono de cada opción, por su número en [settingOf]. */
 private fun iconOf(id: Int): Icon = when (id) {
-    23 -> Icon(G.Look, PURPLE); 30 -> Icon(G.Sparkle, ORANGE); 21 -> Icon(G.Reflect, BLUE); 7 -> Icon(G.Legend, GREY)
+    FX_ROW -> Icon(G.Sparkle, ORANGE); FX_CUSTOM_ROW -> Icon(G.Sliders, PURPLE); 102 -> Icon(G.Image, ORANGE); 103 -> Icon(G.Bolt, YELLOW); 104 -> Icon(G.Games, RED)
+    105 -> Icon(G.Card, INDIGO); 106 -> Icon(G.Play, GREEN); FX_BLUR_ROW -> Icon(G.Filter, TEAL); FX_REFLECTIONS_ROW -> Icon(G.Reflect, BLUE)
+    23 -> Icon(G.Look, PURPLE); 7 -> Icon(G.Legend, GREY)
     52, 35 -> Icon(G.Clock, INDIGO); 53 -> Icon(G.Power, RED)
     48 -> Icon(G.Layout, BLUE); 49, 50, 32, 26 -> Icon(G.Size, TEAL); 2 -> Icon(G.Card, ORANGE); 24, 4 -> Icon(G.Frame, GREY)
     27 -> Icon(G.Plus, GREEN); 28, 29 -> Icon(G.Apps, GREEN); 60 -> Icon(G.Play, GREEN)
@@ -373,6 +432,8 @@ private fun iconOf(id: Int): Icon = when (id) {
     WEB_ROW -> Icon(G.Globe, TEAL)
     LICENSES_ROW -> Icon(G.Label, GREY)
     CORE_ROW -> Icon(G.Download, GREEN)
+    PERF_ROW -> Icon(G.Power, ORANGE)
+    HIDDEN_GAMES_ROW, FIND_ROW -> Icon(G.Games, GREY); RECENT_ROW -> Icon(G.Clock, BLUE); RESCAN_ROW -> Icon(G.Update, GREEN)
     9 -> Icon(G.Update, GREEN); 57 -> Icon(G.Update, INDIGO); 58 -> Icon(G.Layout, PINK); 59 -> Icon(G.Pad, TEAL); 10 -> Icon(G.Pad, PURPLE); 8 -> Icon(G.Chip, BLUE)
     0 -> Icon(G.Filter, PURPLE); 1 -> Icon(G.Frame, ORANGE); 25 -> Icon(G.Label, PINK); 11 -> Icon(G.Crop, ORANGE); 12 -> Icon(G.Turn, TEAL)
     68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> Icon(G.Card, PINK)
@@ -450,31 +511,51 @@ private fun Preview(ui: UiState, system: GameSystem, accent: Color, side: Dp) {
     val def = system.def
     val logo = ui.arts[artKey(CardStyle.Logo, def)]
     Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
-        if (logo != null) SystemLogo(logo, def.name, side.value / 350f)
+        if (logo != null) SystemLogo(logo, def.name, side.value / 350f, owner = def.id)
         else BasicText(def.name, style = text(20, FontWeight.Bold, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     Spacer(Modifier.height(18.dp))
     val game = ui.games(system).getOrNull(ui.indexOf(system)) ?: return
     // Enseña lo que cambia la opción elegida: la consola con su modelo, la pantalla con el encuadre o, si no, el cartucho.
-    val console = ui.arts[artKey(CardStyle.Real, def)].takeIf { ui.settingsRow == 68 }
+    val model = ui.settingsRow == 68
+    val console = ui.arts[artKey(CardStyle.Real, def)].takeIf { model }
     val context = LocalContext.current
     val frame = (ui.frames[def.id] ?: Frame.Original).takeIf { ui.settingsRow == 1 }
     val shown = frame?.let { fraction(context, def, it) }
     val whole = fraction(context, def, Frame.Original)
     Box(Modifier.size(side), contentAlignment = Alignment.Center) {
         when {
-            console != null -> SystemArt(console, def, CardStyle.Real, Modifier.size(side - 10.dp))
+            // Sin imagen aún, nada: el cartucho no es lo que se está cambiando.
+            model -> {
+                WarmModels(def, side - 10.dp)
+                if (console != null) SystemArt(console, def, CardStyle.Real, Modifier.size(side - 10.dp))
+            }
             frame != null && shown != null && whole != null -> ScreenPreview(game, screenAspect(context, def), shown, whole, frame == Frame.Bezel, accent, side - 10.dp)
             else -> key(def.id) { Cover(game, accent, side - 10.dp, media = def, tilt = true) }
         }
     }
     Spacer(Modifier.height(14.dp))
-    val caption = if (console != null) MODELS[def.id]?.getOrNull(modelPick[def.id] ?: 0)?.label ?: def.name else game.title
-    BasicText(caption, style = text(13, color = Muted, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val caption = if (model) MODELS[def.id]?.getOrNull(modelPick[def.id] ?: 0)?.label ?: def.name else game.title
+    BasicText(caption, style = text(TextSize.Body, color = Muted, align = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-/** Opciones que cambian la pantalla de sistemas entera: tema, fondo, acento, reloj, batería, leyenda y letras, y la disposición, el tamaño, el logo, la cuenta y el fondo de las tarjetas. */
-private val SCREEN_ROWS = setOf(23, 65, 66, 61, 62, 7, 59, 48, 49, 57, 58, 24)
+/** Con la opción del modelo de [def] elegida, baja y lee en segundo plano las imágenes de todos los suyos: cambiar de uno a otro es al momento. */
+@Composable
+private fun WarmModels(def: SystemDef, side: Dp) {
+    val context = LocalContext.current
+    val px = with(LocalDensity.current) { side.roundToPx() }
+    LaunchedEffect(def.id, px) {
+        // Pasando por las filas deprisa no se baja nada.
+        delay(SETTLE_MILLIS)
+        for (pick in MODELS[def.id].orEmpty().indices) {
+            downloadArt(context, def, CardStyle.Real, pick)?.let { warmArt(context, it, px) }
+            if (Dual.available) downloadBox(context, def, pick)?.let { if (Dual.artSide > 0) warmArt(context, it, Dual.artSide) }
+        }
+    }
+}
+
+/** Opciones que cambian la pantalla de sistemas entera: los efectos, tema, fondo, acento, reloj, batería, leyenda y letras, y la disposición, el tamaño, el logo, la cuenta y el fondo de las tarjetas. */
+private val SCREEN_ROWS = setOf(23, 65, 66, 61, 62, 7, 59, 48, 49, 57, 58, 24, FX_ROW, FX_CUSTOM_ROW, FX_BLUR_ROW, FX_REFLECTIONS_ROW) + FX_AMOUNTS.keys
 
 /**
  * Opciones de los ajustes generales con muestra al lado. Aceptar pasa a su valor siguiente aunque tengan muchos,
@@ -492,8 +573,11 @@ private fun Sample(ui: UiState, system: GameSystem, accent: Color, wide: Dp, tal
     when {
         // Lo que cambia la pantalla de sistemas entera se ve en ella, en pequeño.
         row in SCREEN_ROWS -> SystemsMiniature(ui, wide, tall)
-        row == 2 -> ui.arts[artKey(ui.cards, system.def)]?.let { SystemArt(it, system.def, ui.cards, Modifier.size(size)) }
-        row >= MODEL_ROWS -> modelDef(ui, system.def, row)?.let { def -> ui.arts[artKey(CardStyle.Real, def)]?.let { SystemArt(it, def, CardStyle.Real, Modifier.size(size)) } }
+        row == 2 -> faceOf(ui, system.def) { _, _ -> size }.let { face -> if (face.art != null) SystemArt(face.art, system.def, face.style, Modifier.size(size)) }
+        row >= MODEL_ROWS -> modelDef(ui, system.def, row)?.let { def ->
+            WarmModels(def, size)
+            ui.arts[artKey(CardStyle.Real, def)]?.let { SystemArt(it, def, CardStyle.Real, Modifier.size(size)) }
+        }
         row == 3 -> ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
             val def = game.home ?: system.def
             key(ui.covers) { Cover(game, accent, size, media = def.takeIf { ui.covers == Covers.Media }, tilt = ui.covers == Covers.Media, box = def.takeIf { ui.covers.boxed }, look = ui.covers) }
@@ -511,7 +595,7 @@ private fun ScreenPreview(game: Game, aspect: Float, shown: android.graphics.Poi
     val h = side / aspect
     val x by animateFloatAsState(shown.x / whole.x, tween(220), label = "frameX")
     val y by animateFloatAsState(shown.y / whole.y, tween(220), label = "frameY")
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(Radius.Key)
     Box(
         Modifier.size(w, h).clip(shape).background(if (bezel) lerp(Color.Black, accent, 0.35f) else Color.Black).border(2.dp, Paper.copy(alpha = 0.35f), shape),
         contentAlignment = Alignment.Center,
@@ -532,18 +616,21 @@ private fun ScreenPreview(game: Game, aspect: Float, shown: android.graphics.Poi
 private fun Groups(ui: UiState, system: GameSystem?, groups: List<SettingsGroup>, width: Dp, accent: Color) {
     val context = LocalContext.current
     val scroll = rememberScrollState()
+    // Lo que se pide ver de la elegida: la fila y, debajo, el hueco de la flecha de [MoreBelow], que si no la taparía.
+    val clear = with(LocalDensity.current) { Rect(0f, 0f, 1f, 82.dp.toPx()) }
     val top = groups.firstOrNull()?.lines?.firstOrNull()?.contains(ui.settingsRow) == true
     LaunchedEffect(top, ui.settingsSection, system?.def?.id) { if (top) scroll.scrollTo(0) }
-    Column(Modifier.width(width).fillMaxHeight().verticalScroll(scroll, enabled = false)) {
+    Box(Modifier.width(width).fillMaxHeight()) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = false)) {
         groups.forEachIndexed { at, group ->
             if (at > 0) Spacer(Modifier.height(10.dp))
             if (group.title != null) BasicText(
                 group.title.s.uppercase(), modifier = Modifier.padding(start = 14.dp, bottom = 6.dp, top = if (at > 0) 2.dp else 0.dp),
-                style = text(11, FontWeight.Bold, Muted).copy(letterSpacing = 2.sp), maxLines = 1,
+                style = text(TextSize.Small, FontWeight.Bold, Muted).copy(letterSpacing = 2.sp), maxLines = 1,
             )
             val tiles = group.lines.any { it.size > 1 }
             Column(
-                if (tiles) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Paper.copy(alpha = 0.05f)).padding(4.dp),
+                if (tiles) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.Group)).background(Paper.copy(alpha = 0.05f)).padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(if (tiles) 6.dp else 0.dp),
             ) {
                 group.lines.forEachIndexed { n, line ->
@@ -552,9 +639,14 @@ private fun Groups(ui: UiState, system: GameSystem?, groups: List<SettingsGroup>
                     for (id in line) key(id) {
                         val selected = id == ui.settingsRow && !(ui.settingsGeneral && ui.settingsRail)
                         val view = remember { BringIntoViewRequester() }
-                        LaunchedEffect(selected, system?.def?.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView() }
+                        LaunchedEffect(selected, system?.def?.id, ui.settingsSection, groups.sumOf { it.lines.size }) { if (selected && !top) view.bringIntoView(clear) }
                         val setting = settingOf(context, ui, system, id)
-                        Box(Modifier.weight(1f).bringIntoViewRequester(view)) {
+                        val name = { listOf(setting.name, setting.options.getOrNull(setting.at) ?: setting.value).filter { it.isNotEmpty() }.joinToString(", ") + if (setting.on == true) ", ✓" else "" }
+                        val touch = Modifier.touchable(
+                            selected, if (setting.on != null) Role.Switch else Role.Button, name,
+                            pick = { if (ui.settingsFree) { if (id != ui.settingsRow) CoreStore.disarm(); ui.settingsRail = false; ui.settingsRow = id } },
+                        ) { if (ui.settingsFree) ui.press(KeyEvent.KEYCODE_BUTTON_A) }
+                        Box(Modifier.weight(1f).bringIntoViewRequester(view).then(touch)) {
                             if (tiles) Tile(setting, selected, accent) else Option(id, setting, selected, width - 8.dp, accent, arrows = !ui.settingsGeneral)
                         }
                     }
@@ -562,6 +654,8 @@ private fun Groups(ui: UiState, system: GameSystem?, groups: List<SettingsGroup>
                 }
             }
         }
+    }
+    if (scroll.canScrollForward) MoreBelow()
     }
 }
 
@@ -573,19 +667,19 @@ private fun Option(id: Int, setting: Setting, selected: Boolean, width: Dp, acce
     // Se miran los anchos una vez por texto y tipografía: hasta tres valores, si caben junto al nombre.
     val segments = remember(setting.name, setting.options, width, density, fontPick) {
         setting.options.size in 2..3 && with(density) {
-            val name = measurer.measure(setting.name, text(16, FontWeight.Bold)).size.width.toDp()
-            val all = setting.options.fold(0.dp) { sum, option -> sum + measurer.measure(option, text(13, FontWeight.Bold)).size.width.toDp() + 20.dp }
+            val name = measurer.measure(setting.name, text(TextSize.Row, FontWeight.Bold)).size.width.toDp()
+            val all = setting.options.fold(0.dp) { sum, option -> sum + measurer.measure(option, text(TextSize.Body, FontWeight.Bold)).size.width.toDp() + 20.dp }
             name + all + 28.dp + 16.dp + 6.dp + 38.dp <= width
         }
     }
     Row(
-        Modifier.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(12.dp)).height(46.dp).padding(start = 10.dp, end = 14.dp),
+        Modifier.fillMaxWidth().selectedRow(selected, Panel, accent, RoundedCornerShape(Radius.Row)).height(46.dp).padding(start = 10.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconTile(iconOf(id), 26.dp)
-        Spacer(Modifier.width(12.dp))
-        BasicText(setting.name, style = text(16, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(Space.S3))
+        BasicText(setting.name, style = text(TextSize.Row, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(Space.S4))
         Spacer(Modifier.weight(0.001f))
         when {
             setting.on != null -> Switch(setting.on, accent)
@@ -595,8 +689,8 @@ private fun Option(id: Int, setting: Setting, selected: Boolean, width: Dp, acce
                     // En la fila elegida, el valor puesto va en negativo: es lo que se cambia.
                     val fill = if (!on) Color.Transparent else if (selected) Paper else Paper.copy(alpha = 0.16f)
                     BasicText(
-                        option, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(fill).padding(horizontal = 10.dp, vertical = 5.dp),
-                        style = text(13, FontWeight.Bold, if (!on) Muted else if (selected) Ink else Paper), maxLines = 1,
+                        option, modifier = Modifier.clip(RoundedCornerShape(Radius.Key)).background(fill).padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = text(TextSize.Body, FontWeight.Bold, if (!on) Muted else if (selected) Ink else Paper), maxLines = 1,
                     )
                 }
             }
@@ -606,7 +700,7 @@ private fun Option(id: Int, setting: Setting, selected: Boolean, width: Dp, acce
                     BasicText(
                         if (arrows && selected && setting.options.size > 1) "‹  $value  ›" else value,
                         modifier = Modifier.valuePulse(selected, value, TransformOrigin(1f, 0.5f)),
-                        style = text(15, color = if (selected) Paper else Muted, align = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = text(TextSize.Row, color = if (selected) Paper else Muted, align = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     // Por dónde va entre todos sus valores.
                     if (selected && setting.options.size > 1) Row(Modifier.padding(top = 4.dp, end = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -634,7 +728,7 @@ private fun Switch(on: Boolean, accent: Color) {
 /** Opción de las que van de lado: casilla con su marca, o botón. */
 @Composable
 private fun Tile(setting: Setting, selected: Boolean, accent: Color) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(Radius.Row)
     val on = setting.on
     val lit = lerp(accent, Color.White, 0.3f)
     Row(
@@ -656,11 +750,11 @@ private fun Tile(setting: Setting, selected: Boolean, accent: Color) {
                     )
                 } else drawRoundRect(Paper.copy(alpha = 0.35f), cornerRadius = round, style = Stroke(1.5.dp.toPx()))
             }
-            Spacer(Modifier.width(8.dp))
-            BasicText(setting.name, style = text(13, FontWeight.Bold, if (on || selected) Paper else Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(Space.S2))
+            BasicText(setting.name, style = text(TextSize.Body, FontWeight.Bold, if (on || selected) Paper else Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
         } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(setting.name, style = text(15, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            BasicText(setting.value, style = text(11, color = if (selected) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(setting.name, style = text(TextSize.Row, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(setting.value, style = text(TextSize.Small, color = if (selected) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -670,30 +764,32 @@ private const val CHOICES_VISIBLE = 8
 
 /** Todos los valores de una opción, para ir derecho al que se quiere. */
 @Composable
-private fun Choices(setting: Setting, at: Int, accent: Color) {
+private fun Choices(ui: UiState, setting: Setting, at: Int, accent: Color) {
     val panel = Panel
     val shape = RoundedCornerShape(20.dp)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).safe(20.dp, 20.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(lerp(panel, accent, wash(0.10f, accent)))
                 .border(1.dp, Paper.copy(alpha = 0.12f), shape).padding(14.dp),
         ) {
-            BasicText(setting.name.uppercase(), modifier = Modifier.padding(start = 12.dp, bottom = 10.dp, top = 2.dp), style = text(12, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1)
+            BasicText(setting.name.uppercase(), modifier = Modifier.padding(start = 12.dp, bottom = 10.dp, top = 2.dp), style = text(TextSize.Small, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1)
             val first = (at - CHOICES_VISIBLE / 2).coerceIn(0, (setting.options.size - CHOICES_VISIBLE).coerceAtLeast(0))
             setting.options.drop(first).take(CHOICES_VISIBLE).forEachIndexed { index, option ->
                 val selected = first + index == at
                 val chosen = first + index == setting.at
                 Row(
-                    Modifier.fillMaxWidth().selectedRow(selected, panel, accent, RoundedCornerShape(11.dp), indicator = false).height(42.dp).padding(horizontal = 12.dp),
+                    Modifier.fillMaxWidth()
+                        .touchable(selected, Role.RadioButton, { if (chosen) "$option, ✓" else option }, pick = { ui.settingsPick = first + index }) { ui.press(KeyEvent.KEYCODE_BUTTON_A) }
+                        .selectedRow(selected, panel, accent, RoundedCornerShape(Radius.Row), indicator = false).height(42.dp).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     setting.swatches.getOrNull(first + index)?.takeIf { it.isNotEmpty() }?.let { tones ->
-                        val dot = RoundedCornerShape(7.dp)
+                        val dot = RoundedCornerShape(Radius.Key)
                         Box(Modifier.size(width = 34.dp, height = 22.dp).clip(dot).background(Brush.verticalGradient(listOf(Color(tones.first()), Color(tones.last())))).border(1.dp, Color.White.copy(alpha = 0.35f), dot))
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(Space.S3))
                     }
-                    BasicText(option, modifier = Modifier.weight(1f), style = text(16, if (chosen) FontWeight.Bold else FontWeight.Normal, if (selected || chosen) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (chosen) BasicText("✓", style = text(16, FontWeight.Bold, lerp(accent, Color.White, 0.4f)))
+                    BasicText(option, modifier = Modifier.weight(1f), style = text(TextSize.Row, if (chosen) FontWeight.Bold else FontWeight.Normal, if (selected || chosen) Paper else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (chosen) BasicText("✓", style = text(TextSize.Row, FontWeight.Bold, lerp(accent, Color.White, 0.4f)))
                 }
             }
         }

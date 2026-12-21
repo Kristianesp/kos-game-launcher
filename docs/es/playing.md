@@ -56,8 +56,12 @@ Esto es lo que cambia respecto al menú de RetroArch:
 
 - **Cuatro ranuras de estado**, que se eligen con **← →**. **Cargar estado** aparece cuando alguna tiene algo.
 - **Disco** cambia de disco en los juegos que tienen más de uno.
-- **Filtro** ofrece nueve: Ninguno, CRT, LCD, Nítido, Suavizado, Líneas CRT, zFast CRT, CRT-Pi y CRT EasyMode.
+- **Filtro** ofrece once: Ninguno, CRT, LCD, Nítido, Suavizado, Líneas CRT, zFast CRT, CRT-Pi, CRT EasyMode, Rejilla
+  ligera y Tubo CRT. Los dos últimos son una imagen fija encima del juego que casi no gasta: la rejilla es de tubo, o de
+  píxeles LCD en Game Boy, Color y Advance; el tubo añade fósforo de colores, esquinas redondas y bordes en penumbra.
   K'Os recuerda el que elijas en cada sistema.
+- **Marco**, en los ajustes de pantalla, rodea el juego con una imagen tuya: un PNG con el hueco transparente en
+  `RetroArch/kos/marcos/`, con el id del sistema por nombre (`gba.png`, `gbc.png`). K'Os no trae ninguno.
 - **Opciones del núcleo** son los ajustes propios del núcleo, que se recuerdan para cada uno. Cuando hay muchas
   (PlayStation tiene unas sesenta) salen agrupadas por categorías, y en las listas basta con mantener la cruceta
   para seguir avanzando.
@@ -68,9 +72,8 @@ hace el mando a distancia durante la partida está en la [guía de Android TV](a
 La partida guardada del juego se escribe cada 30 segundos mientras juegas. Dónde quedan las partidas y los
 estados se explica en [partidas, estados y BIOS](emulators.md#partidas-estados-y-bios).
 
-> [!WARNING]
-> Con un núcleo integrado no hay «seguir donde lo dejaste». Al salir solo se conserva la partida guardada del
-> propio juego: si quieres volver al punto exacto, guarda un estado antes.
+Al salir también se guarda el punto exacto, y al volver a abrir el juego K'Os pregunta si quieres
+**Continuar donde lo dejaste** o **Empezar de cero**.
 
 ## Cómo activar el menú
 
@@ -145,6 +148,16 @@ La partida guardada del propio juego se vuelca a la memoria de la consola cada p
 desde el menú no se pierde nada. Los juegos abiertos desde K'Os no enseñan los avisos de RetroArch (guardado,
 cargado, configuración…).
 
+## Modo rendimiento
+
+**Ajustes › Emulación › Modo rendimiento** aparta todo lo demás al abrir un juego: K'Os para sus descargas y su música y
+suelta las imágenes que tenía en memoria. RetroArch reparte el trabajo y va más fluido, con algo más de retardo al pulsar
+los botones, aunque **Botones más rápidos** esté encendido. Los núcleos integrados pintan a 720 líneas con los
+filtros que más cuestan (sin ellos, a resolución completa) y quitan los extras que más cuestan, salvo los que hayas elegido tú.
+
+Son tres valores: Automático, que en una consola lo deja apagado y en una [tele](android-tv.md) lo enciende; Encendido y
+Apagado.
+
 ## Seguir donde lo dejaste
 
 Al salir de un juego de RetroArch se guarda el punto exacto en el que estabas, y al abrirlo otra vez continúas
@@ -206,7 +219,7 @@ CRT y LCD son dos shaders ligeros de una sola pasada, escritos para K'Os ([lo qu
 líneas del CRT se adaptan a la resolución de cada pantalla, así que salen parejas también en las pequeñas.
 
 En **Ajustes › Emulación › Marcos** eliges si los marcos se pintan Con color, que es lo predeterminado, o en Negro
-puro, que evita que se queden marcados en las pantallas OLED.
+puro, que evita que se queden marcados en las pantallas OLED. La opción solo sale si algún sistema usa un marco.
 
 K'Os guarda tu elección como configuración de RetroArch por carpeta de contenido, con versión para OpenGL y para
 Vulkan. Marca los archivos que escribe y nunca toca una configuración que hayas hecho tú.

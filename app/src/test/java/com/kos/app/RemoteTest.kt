@@ -50,6 +50,23 @@ class RemoteTest {
     }
 
     @Test
+    fun legendsNameFourActionsAtMost() {
+        val all = listOf(
+            S.HINTS_SYSTEMS, S.HINTS_SYSTEMS_TV, S.HINTS_SHELF, S.HINTS_SHELF_TV, S.HINTS_PLAYER, S.HINTS_PLAYER_TV, S.HINTS_GAMES, S.HINTS_GAMES_TV,
+            S.HINTS_APPS, S.HINTS_APPS_TV, S.HINTS_DETAILS, S.HINTS_MORE, S.HINTS_FILTER, S.HINTS_RECENT, S.HINTS_MUSIC, S.HINTS_MUSIC_MORE, S.HINTS_PICK_LIST,
+            S.HINTS_PICK_ONE, S.HINTS_PICK_NAME, S.HINTS_ACCOUNT, S.HINTS_OPTIONS, S.HINTS_SETTINGS,
+        )
+        try {
+            for (lang in Lang.entries) {
+                I18n.choice = lang
+                for (hints in all) assertTrue("${lang.name} ${hints.name}: ${hints.s}", hints.s.split("     ").size <= 4)
+            }
+        } finally {
+            I18n.choice = null
+        }
+    }
+
+    @Test
     fun remoteLegendSpeaksOfRemoteKeys() {
         val def = SYSTEMS.first { !it.own && it.id != MUSIC }
         assertEquals(S.HINTS_SYSTEMS, systemsHints(def, remote = false))
@@ -58,8 +75,10 @@ class RemoteTest {
         try {
             for (lang in Lang.entries) {
                 I18n.choice = lang
-                for (hints in listOf(S.HINTS_SYSTEMS_TV, S.HINTS_SHELF_TV, S.HINTS_PLAYER_TV)) {
+                for (hints in listOf(S.HINTS_SYSTEMS_TV, S.HINTS_SHELF_TV, S.HINTS_PLAYER_TV, S.HINTS_GAMES_TV, S.HINTS_APPS_TV)) {
                     val text = hints.s
+                    // Y al pasar por la leyenda se queda como está.
+                    assertEquals(text, remoteHints(text, S.HINT_KEY_BACK.s, S.HINT_KEY_MENU.s, S.HINT_KEY_HOLD.s))
                     assertFalse(text, Regex("\\b(START|SELECT|L1|R1)\\b|(^|\\s)[ABXY]  ").containsMatchIn(text))
                 }
             }

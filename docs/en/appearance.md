@@ -130,6 +130,8 @@ games.
 **Settings › Systems › Hidden systems** lists every system found. The marked ones stay hidden; unmark them to bring
 them back.
 
+You can also hide [a single game](library.md#hiding-a-game).
+
 ## Two screens
 
 On an AYN Thor and similar handhelds, one screen carries the list and the other the showcase, which shows the system
@@ -178,7 +180,8 @@ options are in **Settings › Look**.
 - **Clock** shows or hides the time.
 - **Battery** shows or hides the battery, along with Wi-Fi and Bluetooth. With both this and the clock hidden, K'Os
   stops listening to the system.
-- **Button legend** is the row of key caps at the bottom of each screen; it can be hidden.
+- **Button legend** is the row of key caps at the bottom of each screen; it can be hidden. It names four actions at
+  most: the rest are, with their buttons, in the options of the system (**Y**) and in **More**, inside a game's sheet.
 - **Button letters** makes the legend show the letters of your handheld: Xbox (A below, the default) or Nintendo
   (B below). Only the letters change (A↔B, X↔Y); every button does the same.
 
@@ -186,7 +189,17 @@ options are in **Settings › Look**.
 
 Effects give light and movement to what is selected and animate changes of screen.
 
-**Settings › Look › Glow & animations** controls what goes with the selection:
+**Settings › Look › Visual level** sets them all at once:
+
+| Level | What it shows |
+| --- | --- |
+| Automatic (the default) | Picks by the memory of the device and steps down if it cannot keep up |
+| Maximum | Every effect |
+| Balanced | The same ones, simpler, with no blur or reflection |
+| Fast | None: screens change at once |
+
+**Customise effects** lets you set the background, glow, depth, shadows, transitions, blur and reflection one by one.
+With all of them on:
 
 - In the carousel and the game list, the selected system or game gets an aura in the accent colour (its system's by
   default), bounces in, catches a sweep of light and floats gently for a few seconds after each button press. Then it
@@ -197,12 +210,9 @@ Effects give light and movement to what is selected and animate changes of scree
 - Backgrounds get studio lighting with each console's palette, and the [in-game menu](playing.md#in-game-menu) shares
   the same look.
 
-Turn it off for a static look. With the OLED theme the background stays pure black and only the selection glows.
+With the OLED theme the background stays pure black and only the selection glows.
 
-**Settings › Look › Floor reflection** shows or hides the mirror image under covers and boxes, spines included.
-Without it, scrolling is smoother on modest handhelds.
-
-There are also two full-screen animations:
+There are also two full-screen animations, except on the Fast level:
 
 - **At start-up**, an animation covers the screen while the library loads.
 - **When the console wakes**, the screen dissolves into tiles the same way, without the logo; with two screens, both do
@@ -210,25 +220,25 @@ There are also two full-screen animations:
 
 ## Getting around the settings
 
-The settings take the whole screen and work with the d-pad and **A**, without touching the screen. **START** opens the
+The settings take the whole screen and work with the d-pad and **A**. **START** opens the
 general ones; **Y** on a system opens those of that system.
 
 The general ones have their sections on the left:
 
 | Section | What is in it |
 | --- | --- |
-| **Look** | Theme, background, accent, typeface, status bar, effects, button legend and button letters |
-| **Systems** | Layout, size, logo position, game count, card style and background, console models, new collections and app systems, hidden systems |
+| **Look** | Theme, background, accent, typeface, status bar, effects, button legend and button letters; with a single screen, the black screen too |
+| **Systems** | Layout, size, card style, console models, new collections and app systems, hidden systems and games. Under Advanced, the logo position, game count and card background |
 | **Games** | View, image, size and order of the [game list](library.md#views-and-order), videos and cartridge sounds |
-| **Emulation** | [In-game menu](playing.md#turning-the-menu-on), Bezels, Resume where you left off and Faster buttons |
-| **Two screens** | Only on handhelds that have them: second screen, list size and showcase |
-| **Scraper** | ScreenScraper account, what to download, when to search and the black screen ([covers and ScreenScraper](scraper.md)) |
+| **Emulation** | [In-game menu](playing.md#turning-the-menu-on), Bezels, Resume where you left off, Faster buttons and [Performance mode](playing.md#performance-mode) |
+| **Two screens** | Only on handhelds that have them: second screen, list size, showcase and black screen |
+| **Scraper** | ScreenScraper account, what to download and when ([covers and ScreenScraper](scraper.md)) |
 | **K'Os** | Language, updates, [web panel](android-tv.md#web-panel) and licences |
 
 Those of a system show its logo and the cartridge of the selected game, and hold its
 [emulator](emulators.md#the-emulator-of-each-system), its [filter and framing](playing.md#filters-and-framing), the
-[picture on its cartridges](library.md#the-picture-on-the-label), its console model and **Hide this system**. The last
-row, **K'Os settings**, opens the general ones.
+[picture on its cartridges](library.md#the-picture-on-the-label), its console model and **Hide this system**. Under
+**More** are finding a game, the recent games and reading the library again. The last row, **K'Os settings**, opens the general ones.
 
 - In the general ones, **↑ ↓** pick a section and **→** or **A** enter its options; **←** or **B** go back to the
   sections, and **L1 / R1** jump from one to another.
@@ -239,8 +249,10 @@ list. In general options that show a sample it only moves to the next one, so th
 **Background** is the exception and still opens its list. The bottom line explains what the selected option does.
 
 Most options that would do nothing are hidden: the console model only appears with realistic cards; the card
-background, with Controller, Console or Realistic; video sound, with videos on; and, with two screens, only the options
+background, with Controller, Console or Realistic; bezels, if a system uses them; video sound, with videos on; and, with two screens, only the options
 of the chosen mode.
+
+You can also touch the screen: one tap picks a row, a system or a game, and another opens it.
 
 What you change shows in the settings themselves:
 
@@ -274,11 +286,11 @@ Every release is tested on these:
 
 On a Retroid Pocket Classic the menu runs at 60 fps and K'Os takes about 60 MB of memory. At rest it uses nothing.
 
-On a modest handheld you can turn these off one by one:
+On a modest handheld, the automatic visual level already drops what costs most. You can also change these by hand:
 
 | What | Where |
 | --- | --- |
-| Glow and animations | **Settings › Look › Glow & animations** |
-| Floor reflection | **Settings › Look › Floor reflection** |
+| Effects | **Settings › Look › Visual level**, set to Fast, or **Customise effects** |
+| What K'Os does in the background while you play | **Settings › Emulation › Performance mode** |
 | Game videos | **Settings › Games › Game videos**, set to Off |
 | Button legend | **Settings › Look › Button legend** |

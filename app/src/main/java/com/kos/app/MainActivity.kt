@@ -25,9 +25,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -56,10 +58,8 @@ fun storageAccess(context: Context): Boolean =
 
 enum class Screen { Systems, Games, Recent, Music }
 
-enum class ViewMode(val label: S) { Row(S.VIEW_ROW), Column(S.VIEW_COLUMN), Cube(S.VIEW_CUBE), Media(S.COVERS_MEDIA) }
-
-/** Vistas que se ofrecen: con el cartucho o disco ya elegido como imagen, la suya sería igual que la fila. */
-fun viewChoices(covers: Covers): List<ViewMode> = ViewMode.entries.filter { it != ViewMode.Media || covers != Covers.Media }
+/** Cómo se colocan los juegos. El cartucho o disco no es una vista, sino una imagen ([Covers.Media]); quien la tenía puesta pasa por [migrateView]. */
+enum class ViewMode(val label: S) { Row(S.VIEW_ROW), Column(S.VIEW_COLUMN), Cube(S.VIEW_CUBE) }
 
 /** Cómo se ven los sistemas: en carrusel o en cuadrícula de baldosas, como el menú de una consola. */
 enum class SystemsLayout { Carousel, Grid }
@@ -89,11 +89,15 @@ enum class Covers(val label: S, val folder: String? = null) {
     }
 }
 
+/** Orden de la lista de juegos. El ajuste guarda la posición: los nuevos van siempre al final. */
 enum class Sort(private val text: S) {
-    Name(S.SORT_NAME), Favorites(S.SORT_FAVORITES), Recent(S.SORT_RECENT);
+    Name(S.SORT_NAME), Favorites(S.SORT_FAVORITES), Recent(S.SORT_RECENT), Played(S.SORT_PLAYED);
 
     val label: String get() = text.s
 }
+
+/** Lo que se enseña en grande al saltar por la lista: la letra o la posición. Cada salto es uno nuevo, aunque diga lo mismo. */
+class Jump(val text: String)
 
 /** Estado de la interfaz. Lo modifica el mando y lo pinta Compose. */
 class UiState {
@@ -128,6 +132,31 @@ class UiState {
     var detailsDef by mutableStateOf<SystemDef?>(null)
     var detailsInfo by mutableStateOf<GameInfo?>(null)
     val detailsScroll = androidx.compose.foundation.ScrollState(0)
+
+    /** «Más» de la ficha (Y): su fila elegida, o null si está cerrado, y si ocultar el juego espera la confirmación. */
+    var more by mutableStateOf<More?>(null)
+    var hideArmed by mutableStateOf(false)
+
+    /** Panel de filtros de la lista: su fila elegida, o null si está cerrado. */
+    var filterRow by mutableStateOf<FilterRow?>(null)
+
+    /** Filtro de la lista de cada sistema, solo durante la sesión, y lo que se sabe de sus juegos por clave de juego, leído al abrir el panel. */
+    val listFilters = mutableStateMapOf<String, GameFilter>()
+    val facets = mutableStateMapOf<String, Facets>()
+
+    /** Letra o posición que se enseña al saltar por la lista. */
+    var jump by mutableStateOf<Jump?>(null)
+
+    /** Pulsa un botón del mando desde un toque en la pantalla, y abre una sección de los ajustes. Los pone MainActivity. */
+    var press: (Int) -> Unit = {}
+    var openSection: (Section) -> Unit = {}
+
+    /** La lista de sistemas o juegos está a la vista sin nada encima: solo entonces atiende al dedo. */
+    val listFree: Boolean get() = !intro && !launching && !settingsOpen && !cartOpen && !shelfOpen && picker == null && details == null && filterRow == null &&
+        viewer == null && web == null && licenses == null && askKeys == 0 && !askUpdate
+
+    /** Y las filas de los ajustes, solo sin otra pantalla encima. */
+    val settingsFree: Boolean get() = settingsPick < 0 && !paintOpen && picker == null && web == null && licenses == null && askKeys == 0 && !askUpdate
     val music = MusicPlayer()
     var message by mutableStateOf<String?>(null)
     val gameIndex = mutableStateMapOf<String, Int>()
@@ -142,9 +171,6 @@ class UiState {
     /** El recuadro tras el dibujo en las tarjetas de mandos y consolas. */
     var cardBack by mutableStateOf(true)
     var covers by mutableStateOf(Covers.Flat)
-
-    /** Carátulas que se ven: la vista de cartucho o disco (Y) pone el soporte sea cual sea el ajuste. */
-    val shown: Covers get() = if (view == ViewMode.Media) Covers.Media else covers
     var oled by mutableStateOf(false)
     var legend by mutableStateOf(true)
 
@@ -152,8 +178,15 @@ class UiState {
     var clock by mutableStateOf(true)
     var battery by mutableStateOf(true)
 
+    /** El modo rendimiento elegido, y si ahora mismo hay un juego abierto con él: los vídeos se quedan quietos. */
+    var perfMode by mutableStateOf(PerfMode.Auto)
+    var resting by mutableStateOf(false)
+
     /** Sistemas ocultos, por id: no salen en la lista ni en las colecciones; sus juegos siguen donde estaban. */
     var hidden by mutableStateOf<Set<String>>(emptySet())
+
+    /** Juegos ocultos desde su ficha, por clave de juego: no salen en ningún sitio; sus archivos siguen donde estaban. */
+    var hiddenGames by mutableStateOf<Set<String>>(emptySet())
     var settingsOpen by mutableStateOf(false)
     /** Editor del fondo personalizado, encima de los ajustes: fila y esquina elegidas. */
     var paintOpen by mutableStateOf(false)
@@ -213,9 +246,16 @@ class UiState {
     /** Cambia al terminar una descarga de logos, para que las tarjetas vuelvan a mirar el disco. */
     val arts = mutableStateMapOf<String, java.io.File>()
 
+    /** Claves de [arts] que se han buscado y no se encuentran, y cuántas búsquedas de arte hay en marcha. */
+    val artless = mutableStateMapOf<String, Boolean>()
+    var fetching by mutableStateOf(0)
+
     /** Favoritos y última vez jugado, por clave de juego. */
     var favorites by mutableStateOf<Set<String>>(emptySet())
     var played by mutableStateOf<Map<String, Long>>(emptyMap())
+
+    /** Tiempo jugado, en milisegundos, por clave de juego. */
+    var times by mutableStateOf<Map<String, Long>>(emptyMap())
 
     /** Guardar la partida al salir para seguir ahí al volver a abrir el juego, y adelantar la respuesta a los botones. */
     var keepGame by mutableStateOf(true)
@@ -234,7 +274,7 @@ class UiState {
     private val ordered = HashMap<String, List<Game>>()
 
     val current: GameSystem? get() = systems.getOrNull(systemIndex)
-    fun indexOf(system: GameSystem): Int = (gameIndex[system.def.id] ?: 0).coerceIn(0, system.games.lastIndex.coerceAtLeast(0))
+    fun indexOf(system: GameSystem): Int = (gameIndex[system.def.id] ?: 0).coerceIn(0, games(system).lastIndex.coerceAtLeast(0))
     fun key(system: GameSystem, game: Game): String = "${(game.home ?: system.def).id}/${game.file.name}"
 
     /** El sistema de verdad del juego: en una colección, el suyo; si no, [system]. */
@@ -255,16 +295,22 @@ class UiState {
         return if (photoOf(system.def, game) == null) system to game else null
     }
 
-    /** Juegos del sistema en el orden elegido. Se calcula una vez y se reutiliza hasta [reorder]. */
+    /** Filtro puesto en la lista del sistema, o null. */
+    fun filterOf(system: GameSystem): GameFilter? = listFilters[system.def.id]?.takeIf { it.active }
+
+    /** Juegos del sistema en el orden elegido y con su filtro. Se calcula una vez y se reutiliza hasta [reorder]. */
     fun games(system: GameSystem): List<Game> {
         revision
         // La clave de cada juego se forma una vez, no en cada comparación del orden.
         return ordered.getOrPut(system.def.id) {
+            val filter = filterOf(system)
+            val known = facets[system.def.id]?.of.orEmpty()
             when (sort) {
                 Sort.Name -> system.games
                 Sort.Favorites -> system.games.map { it to (key(system, it) in favorites) }.sortedByDescending { it.second }.map { it.first }
                 Sort.Recent -> system.games.map { it to (played[key(system, it)] ?: 0L) }.sortedByDescending { it.second }.map { it.first }
-            }
+                Sort.Played -> system.games.map { it to (times[key(system, it)] ?: 0L) }.sortedByDescending { it.second }.map { it.first }
+            }.let { all -> if (filter == null) all else all.filter { game -> key(system, game).let { filter.keeps(known[it], it in played) } } }
         }
     }
 
@@ -283,6 +329,10 @@ class MainActivity : ComponentActivity() {
     /** Hay una búsqueda de un juego concreto en marcha. */
     private var scraping = false
     internal val scrapeWorker by lazy { ScrapeWorker(applicationContext) }
+    private val playClock by lazy { PlayClock.of(this) }
+
+    /** Último juego que ha salido al azar, por su ruta: el siguiente es otro. */
+    private var lastRandom: String? = null
 
     /** Juego del que se está buscando el título a mano. */
     private var scrapeTarget: Pair<SystemDef, Game>? = null
@@ -294,7 +344,7 @@ class MainActivity : ComponentActivity() {
     private var selectArmed = false
 
     /** Lista de la búsqueda de juegos con sus títulos ya normalizados, para la biblioteca y los ocultos con que se hizo. */
-    private var searchFor: Pair<List<GameSystem>, Set<String>>? = null
+    private var searchFor: Triple<List<GameSystem>, Set<String>, Set<String>>? = null
     private var searchItems: Pair<List<PickItem>, List<String>> = emptyList<PickItem>() to emptyList()
 
     /** Núcleo y momento del último juego abierto en RetroArch, para avisar si se cierra al instante. */
@@ -361,10 +411,21 @@ class MainActivity : ComponentActivity() {
         ui.message = null
         // Si la carpeta elegida no contiene el juego, avisamos en vez de volver a abrir el selector.
         waiting?.let { (system, game) ->
-            when (val result = launchGame(this, system, game)) {
-                is LaunchResult.Failed -> ui.message = result.message
-                is LaunchResult.NeedsFolder -> ui.message = S.WRONG_FOLDER.s
-                LaunchResult.Started -> track(system, game)
+            lifecycleScope.launch {
+                // El resultado llega antes de que K'Os esté del todo de vuelta, y al volver se reanuda lo parado.
+                withResumed { }
+                clearTheWay(packageOf(applicationContext, system.active))
+                when (val result = launchGame(this@MainActivity, system, game)) {
+                    is LaunchResult.Failed -> ui.message = result.message
+                    is LaunchResult.NeedsFolder -> ui.message = S.WRONG_FOLDER.s
+                    LaunchResult.Started -> {
+                        track(system, game)
+                        markPlayed(system, game)
+                        if (ui.sort == Sort.Recent) ui.current?.let { reorder(it) {} }
+                        return@launch
+                    }
+                }
+                resumeWork()
             }
         }
     }
@@ -376,19 +437,26 @@ class MainActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
-        ui.view = ViewMode.entries.getOrElse(prefs.getInt("view", 0)) { ViewMode.Row }
+        Tv.on = tv
+        val (view, covers) = migrateView(prefs.getInt("view", 0), prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0))
+        ui.view = ViewMode.entries.getOrElse(view) { ViewMode.Row }
+        if (view != prefs.getInt("view", 0)) prefs.edit().putInt("view", view).putInt("covers", covers).apply()
         ui.sort = Sort.entries.getOrElse(prefs.getInt("sort", 0)) { Sort.Name }
         ui.cards = CardStyle.entries.getOrElse(prefs.getInt("cards", CardStyle.Logo.ordinal)) { CardStyle.Logo }
         ui.systemsLayout = SystemsLayout.entries.getOrElse(prefs.getInt("systems_layout", 0)) { SystemsLayout.Carousel }
         ui.systemsSize = prefs.getInt("systems_size", 2).coerceIn(0, 2)
         ui.logoHeight = prefs.getInt("logo_height", 1).coerceIn(0, 2)
         ui.countPlace = prefs.getInt("count_place", 0).coerceIn(0, 2)
-        ui.covers = Covers.entries.getOrElse(prefs.getInt("covers", if (prefs.getBoolean("boxes3d", false)) 1 else 0)) { Covers.Flat }
+        ui.covers = Covers.entries.getOrElse(covers) { Covers.Flat }
         ui.oled = prefs.getBoolean("oled", false)
         ui.legend = prefs.getBoolean("legend", true)
         ui.clock = prefs.getBoolean("show_clock", true)
         ui.battery = prefs.getBoolean("show_battery", true)
         ui.hidden = prefs.getStringSet("hidden_systems", emptySet())!!.toSet()
+        ui.hiddenGames = prefs.getStringSet("hidden_games", emptySet())!!.toSet()
+        ui.times = playClock.times
+        ui.press = { code -> for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) handleKey(KeyEvent(action, code)) }
+        ui.openSection = { section -> ui.settingsRail = true; ui.settingsSection = section; tuneSystem() }
         Pad.nintendo = prefs.getBoolean("pad_nintendo", false)
         // En una tele sin mando de juego conectado, la leyenda empieza hablando del mando a distancia. Hay teles con
         // dispositivos internos que dicen ser gamepad (el de búsqueda por voz de TCL): cuenta solo el que tiene
@@ -400,17 +468,21 @@ class MainActivity : ComponentActivity() {
         }
         ui.quickKeys = prefs.getBoolean("quick_keys", true)
         ui.keepGame = prefs.getBoolean("keep_game", true)
-        Reflections = prefs.getBoolean("reflections", true)
-        VisualEffects = prefs.getBoolean("vfx", true)
-        Lite = isTelevision(this)
+        ui.perfMode = PerfMode.entries.firstOrNull { it.name == prefs.getString(PERF_KEY, null) } ?: PerfMode.Auto
+        // Antes de que los efectos guarden lo suyo: sin nada guardado, está recién instalado.
+        val fresh = prefs.all.isEmpty()
+        loadFx(this, prefs, save = true)
+        // Sin transiciones no hay intro.
+        if (Fx.motion == Amount.Off) ui.intro = false
         CartSounds.enabled = prefs.getBoolean("cart_sounds", true)
         ScrapeSettings.load(prefs)
         ui.cardBack = prefs.getBoolean("card_back", true)
         // Recién instalado empieza en Pop; quien ya usaba K'Os sin elegir tema sigue en el oscuro de antes.
-        if (!prefs.contains("theme")) prefs.edit().putInt("theme", (if (prefs.all.isEmpty()) Theme.Pop else Theme.Dark).ordinal).apply()
+        if (!prefs.contains("theme")) prefs.edit().putInt("theme", (if (fresh) Theme.Pop else Theme.Dark).ordinal).apply()
         loadSkin(prefs)
         ui.version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
         onUpdateFailed = { cancelled -> ui.updating = false; ui.updateStatus = ""; if (!cancelled) ui.message = S.UPDATE_FAILED.s }
+        ui.music.onProblem = { ui.message = it }
         ui.music.preset = EqPreset.entries.getOrElse(prefs.getInt("eq", 0)) { EqPreset.Flat }
         prefs.getString("eq_manual", null)?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == EQ_BANDS.size }
             ?.forEachIndexed { band, gain -> ui.music.manual[band] = gain.coerceIn(-EQ_MAX, EQ_MAX) }
@@ -432,7 +504,6 @@ class MainActivity : ComponentActivity() {
         Dual.gamesSize = prefs.getInt("games_size", 2)
         Dual.videoSound = prefs.getBoolean("video_sound", true)
         Dual.saver = prefs.getInt("saver_delay", 20)
-        Dual.videos = prefs.getBoolean("videos", !Lite)  // en la tele, apagados de fábrica: ahorran GPU
         Dual.videoDelay = prefs.getInt("video_delay", 2)
         Dual.main = this
         Dual.watch(this)
@@ -457,6 +528,32 @@ class MainActivity : ComponentActivity() {
         if (asleep) ui.wake = android.os.SystemClock.uptimeMillis() + if (Dual.placed && Dual.second == null) WAKE_WAIT_MS else WAKE_MS
         asleep = false
         closeOthers()
+        watchFrames()
+    }
+
+    /** La medida de los fotogramas en marcha, y si en este arranque ya ha salido bien: no hace falta repetirla. */
+    private var watch: FrameWatch? = null
+    private var smooth = false
+
+    /**
+     * Con el nivel automático se comprueba que el aparato llega: si va a tirones baja un escalón, se apunta con la versión
+     * de K'Os y se vuelve a medir. Nunca sube solo.
+     */
+    private fun watchFrames() {
+        watch?.stop()
+        watch = null
+        if (smooth || fxLevel != FxLevel.Auto || lower(fxAuto) == null) return
+        @Suppress("DEPRECATION") val screen = windowManager.defaultDisplay
+        val worker = scrapeWorker
+        // Buscando juegos o imágenes, o con un vídeo puesto (que marca su propio ritmo), lo medido no dice nada.
+        watch = FrameWatch(window, { screen.refreshRate }, { ui.loading || reading.get() > 0 || worker.total > 0 || videosOn.get() > 0 }) { slow ->
+            val next = lower(fxAuto)
+            if (slow && next != null) {
+                prefs.edit().putString("fx_auto_cap", capText(next, BuildConfig.VERSION_NAME)).apply()
+                loadFx(this, prefs)
+            } else smooth = true
+            watchFrames()
+        }
     }
 
     /**
@@ -466,20 +563,66 @@ class MainActivity : ComponentActivity() {
      * y es él quien las cierra cuando hace falta su memoria.
      */
     private fun closeOthers() {
-        if (android.os.Build.VERSION.SDK_INT >= 34 || !isTelevision(this) || Session.inGame || Session.suspended) return
-        lifecycleScope.launch(Dispatchers.IO) {
+        if (!isTelevision(this) || Session.inGame || Session.suspended) return
+        closeApps(null)
+    }
+
+    /** Cierra las apps de fondo que se puedan ([appsToClose]) menos [opening], la que se va a abrir; null desde Android 14, que no deja. */
+    private fun closeApps(opening: String?): kotlinx.coroutines.Job? {
+        if (android.os.Build.VERSION.SDK_INT >= 34) return null
+        val ownSounds = (if (ui.music.playing) 1 else 0) + videosOn.get()
+        // Los emuladores que se dejaron detrás con su partida perderían lo que no hayan guardado.
+        Session.leave()
+        val games = Session.left + setOfNotNull(opening)
+        return lifecycleScope.launch(Dispatchers.IO) {
             val manager = getSystemService(android.app.ActivityManager::class.java)
-            for (pkg in backgroundApps(this@MainActivity)) runCatching { manager.killBackgroundProcesses(pkg) }
+            for (pkg in appsToClose(backgroundApps(applicationContext), inUse(applicationContext, games, ownSounds))) runCatching { manager.killBackgroundProcesses(pkg) }
         }
     }
 
-    /** En la tele ([Lite]), con K'Os tapado (un juego delante) o el sistema sin memoria, las imágenes se sueltan. */
+    /** Lo que el modo rendimiento paró al abrir el juego y hay que reanudar al volver. */
+    private class Paused(val scrape: ScrapeWorker.Rest?, val waiting: Boolean, val art: Boolean)
+    private var paused: Paused? = null
+
+    /**
+     * Con el modo rendimiento, lo último antes de abrir un juego en [pkg]: se para lo que K'Os esté haciendo, se sueltan las
+     * imágenes y, en la tele, se cierran las apps de fondo, sin esperar por ellas más de [CLEAR_MS].
+     */
+    private suspend fun clearTheWay(pkg: String?) {
+        if (!performanceMode(applicationContext, prefs)) return
+        // Cerrar las apps de otros es solo cosa de la tele: en una consola no se tocan, ni con el modo puesto a mano.
+        val closing = if (isTelevision(this)) closeApps(pkg) else null
+        if (paused == null) paused = Paused(scrapeWorker.pause() ?: restPending, nextScrape?.isActive == true, artJobs.isNotEmpty())
+        scrapeWorker.stop()
+        nextScrape?.cancel()
+        artJobs.toList().forEach { it.cancel() }
+        ui.viewer = null
+        ui.resting = true
+        ui.music.unload()
+        trimImages()
+        withTimeoutOrNull(CLEAR_MS) { closing?.join() }
+        if (ui.web?.installerOpen == false) closeWebPanel()
+    }
+
+    /** De vuelta del juego, o si no llegó a abrirse: sigue lo que paró [clearTheWay]. */
+    private fun resumeWork() {
+        ui.resting = false
+        val was = paused ?: return
+        paused = null
+        if (was.art) fetchArt()
+        if (was.scrape?.manual == true) startScrape(was.scrape.order, manual = true, was.scrape)
+        else if (was.scrape != null || was.waiting) scrapeSoon(was.scrape)
+    }
+
+    /** Las imágenes se sueltan cuando Android avisa de que falta memoria y, con K'Os tapado, si hay un juego delante ([dropsImages]). */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && Lite) trimImages()
+        if (dropsImages(level, Session.inGame, LowMemory)) trimImages()
     }
 
     override fun onStop() {
+        watch?.stop()
+        watch = null
         ui.music.interrupt()
         asleep = !getSystemService(android.os.PowerManager::class.java).isInteractive
         if (asleep) closeWebPanel()
@@ -626,7 +769,9 @@ class MainActivity : ComponentActivity() {
                 music.scanned = false
                 openMusic()
             }
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
+            // SELECT al soltarla vuelve, como B; mantenida enseña el resto de la leyenda.
+            KeyEvent.KEYCODE_BUTTON_SELECT -> if (repeat == 0) selectArmed = true else { selectArmed = false; Press.more = true }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
         }
     }
 
@@ -634,6 +779,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         installerWait?.cancel()
         ui.web?.installerOpen = false
+        pace.press(android.os.SystemClock.uptimeMillis())
         val access = checkAccess()
         displaysChanged()
         returned(displayId)
@@ -729,6 +875,19 @@ class MainActivity : ComponentActivity() {
         if (Dual.available && !dual && ui.systems.isNotEmpty()) fetchArt()
     }
 
+    /** Se ha vuelto del juego, o ha acabado: hasta aquí cuenta lo jugado, o hasta que RetroArch lo cerró, si lo apuntó. */
+    private fun endPlay() {
+        val open = playClock.open
+        val game = Session.game?.takeIf { Session.inGame && Session.system?.active is Launch.RetroArch }
+        lifecycleScope.launch {
+            val ended = game?.let { withContext(Dispatchers.IO) { closedAt(it) } }
+            // Mientras se miraba ya se ha abierto otro juego, que cerró la cuenta de este.
+            if (playClock.open != open || !playClock.stop(ended)) return@launch
+            ui.times = playClock.times
+            if (ui.sort == Sort.Played) ui.current?.let { reorder(it) {} }
+        }
+    }
+
     /** Una ventana de K'Os vuelve a verse en [display]; si allí estaba el juego, se ha salido de él. */
     fun returned(display: Int) {
         ui.launching = false
@@ -737,13 +896,18 @@ class MainActivity : ComponentActivity() {
         ui.gameKeys = gameKeysEnabled(this)
         if (Session.inGame && Dual.gameDisplay.let { it != null && it != display }) return
         Dual.playing = null
+        endPlay()
+        // El juego recién abierto deja ahora la lista de los que están sin jugar.
+        ui.current?.let { if (ui.filterOf(it)?.unplayed == true) reorder(it) {} }
         Session.launcherVisible = true
         if (Session.inGame && Session.closing == null && Session.system?.active is Launch.RetroArch) Session.suspended = true
+        Session.leave()
         Session.inGame = false
         // Con la foto que acaba de dejar el juego.
         if (ui.screen == Screen.Recent) loadRecent()
         if (!Session.resume) lifecycleScope.launch(Dispatchers.IO) { cleanKeptState(applicationContext) }
         closeGame()
+        resumeWork()
         launchedCore?.let { core ->
             if (android.os.SystemClock.elapsedRealtime() - launchedAt < QUICK_EXIT_MS) ui.message = S.CORE_HINT.s(core)
         }
@@ -760,6 +924,7 @@ class MainActivity : ComponentActivity() {
             installerWait = lifecycleScope.launch { delay(INSTALLER_MS); closeWebPanel() }
         } else closeWebPanel()
         scrapeWorker.stop()
+        nextScrape?.cancel()
         if (ui.paintOpen) savePaint()
         super.onPause()
     }
@@ -776,6 +941,7 @@ class MainActivity : ComponentActivity() {
         Session.closing = null
         Session.relaunch = false
         Session.suspended = false
+        Session.left -= pkg
         launchedCore = null
         ignoreKeysUntil = android.os.SystemClock.uptimeMillis() + 600
         lifecycleScope.launch {
@@ -805,9 +971,7 @@ class MainActivity : ComponentActivity() {
     private var viewArmed = false
 
     private fun nextView() {
-        ui.view = ViewMode.entries[(ui.view.ordinal + 1) % ViewMode.entries.size]
-        // Con el soporte ya puesto en Ajustes, la vista de cartucho sería igual que la fila: se salta.
-        if (ui.view == ViewMode.Media && ui.covers == Covers.Media) ui.view = ViewMode.Row
+        ui.view = step(ViewMode.entries, ui.view, 1)
         prefs.edit().putInt("view", ui.view.ordinal).apply()
     }
 
@@ -840,9 +1004,7 @@ class MainActivity : ComponentActivity() {
     /** Pasa a la imagen siguiente o anterior de las que hay para los juegos. */
     private fun turnImage(delta: Int) {
         ui.covers = step(Covers.choices(ui.covers), ui.covers, delta)
-        // La vista de cartucho (Y) taparía lo elegido aquí: al cambiarlo se vuelve a la fila, que lo enseña.
-        if (ui.view == ViewMode.Media) ui.view = ViewMode.Row
-        prefs.edit().putInt("covers", ui.covers.ordinal).putInt("view", ui.view.ordinal).apply()
+        prefs.edit().putInt("covers", ui.covers.ordinal).apply()
         lifecycleScope.launch { loadPictures(ui.library) }
     }
 
@@ -855,14 +1017,24 @@ class MainActivity : ComponentActivity() {
     /** Lo que se ve es la foto y aún se está mirando el disco: no se busca nada en internet con ella. */
     private var checking = false
 
+    /** Lecturas del disco en marcha (juegos, etiquetas y logos), también con la foto ya a la vista: la mira [FrameWatch] desde su hilo. */
+    private val reading = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Hace [work], que lee el disco, sin que cuente en la medida de los fotogramas. */
+    private fun launchRead(work: suspend () -> Unit) {
+        reading.incrementAndGet()
+        lifecycleScope.launch { work() }.invokeOnCompletion { reading.decrementAndGet() }
+    }
+
     /** De qué memorias y con qué permiso se hizo la foto: si cambia, no vale. Mira el disco. */
     private fun snapshotKey() = libraryKey(storageRoots(applicationContext), storageAccess(applicationContext))
 
     private fun rescan() {
+        forgetFailed()
         val first = cold
         cold = false
         ui.loading = true
-        lifecycleScope.launch {
+        launchRead {
             // En frío se enseña al momento la foto de la última búsqueda, y la de verdad sigue detrás.
             val cached = if (!first) null else withContext(Dispatchers.IO) { loadSnapshot(java.io.File(filesDir, SNAPSHOT_FILE), snapshotKey()) }
             if (cached != null) {
@@ -874,6 +1046,8 @@ class MainActivity : ComponentActivity() {
             val found = try { readLibrary() } finally { checking = false }
             if (cached == null) show(found) else if (found != cached) swap(found)
             scrapeWorker.stop()
+            // Con la biblioteca recién leída se busca de nuevo, no lo que quedaba con la de antes.
+            restPending = null
             val (labels, logos) = withContext(Dispatchers.IO) { CartLabels.read(applicationContext, found) }
             CartLabels.images.clear(); CartLabels.images.putAll(labels)
             CartLabels.logos.clear(); CartLabels.logos.putAll(logos)
@@ -882,57 +1056,80 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Enseña la biblioteca [found] con el sistema que se veía o, al arrancar, el guardado. */
-    private fun show(found: List<GameSystem>) {
+    private suspend fun show(found: List<GameSystem>) {
         ui.library = found
         found.forEach {
             ui.filters[it.def.id] = filterOf(it.def)
             ui.frames[it.def.id] = frameOf(it.def)
         }
         val keep = if (ui.systems.isEmpty()) prefs.getString("system", null) else ui.current?.def?.id
-        assemble(keep)
+        rebuild(keep)
         fetchArt()
         ui.loading = false
         refreshShelves(keep)
     }
 
     /** Cambia la foto por lo que hay de verdad en disco sin mover al usuario: el mismo sistema y, en cada uno, el mismo juego si sigue. */
-    private fun swap(found: List<GameSystem>) {
-        val chosen = ui.systems.filter { it.def.id in ui.gameIndex }
-            .mapNotNull { system -> ui.games(system).getOrNull(ui.indexOf(system))?.let { system.def.id to it.file.path } }
+    private suspend fun swap(found: List<GameSystem>) {
         ui.library = found
         found.forEach {
             ui.filters[it.def.id] = filterOf(it.def)
             ui.frames[it.def.id] = frameOf(it.def)
         }
-        assemble()
-        for ((id, path) in chosen) {
-            val system = ui.systems.firstOrNull { it.def.id == id } ?: continue
-            val at = ui.games(system).indexOfFirst { it.file.path == path }
-            if (at >= 0) ui.gameIndex[id] = at
-        }
+        rebuild(follow = true)
         fetchArt()
     }
 
     /**
      * Busca lo que falta (etiquetas, carátulas…), con K'Os delante: primero el sistema que se ve, desde
-     * el juego elegido hacia fuera, y luego los demás. Se para sola al terminar o al tapar K'Os.
+     * el juego elegido hacia fuera, y luego los demás. Empieza cuando se deja de pulsar; se para sola al terminar o al tapar K'Os.
      */
     private fun findLabels(force: Boolean) {
-        if (Session.inGame || ui.library.isEmpty() || checking || scraping || !scrapeWorker.due(force)) return
-        scrapeWorker.start(lifecycleScope, scrapeOrder(all = true), manual = false, finished = ::scraped)
+        scrapeForced = scrapeForced || force
+        if (nextScrape?.isActive != true && canScrape()) scrapeSoon()
     }
 
-    /** Juegos por buscar: el sistema que se ve, desde el elegido hacia fuera; con [all], después el resto. */
-    private fun scrapeOrder(all: Boolean): List<Pair<SystemDef, Game>> {
-        val order = LinkedHashMap<String, Pair<SystemDef, Game>>()
-        ui.current?.let { system ->
-            val games = ui.games(system)
-            val at = ui.indexOf(system)
-            val near = games.indices.sortedBy { kotlin.math.abs(it - at) }
-            for (i in near) games[i].let { game -> (game.home ?: system.def).let { def -> order.putIfAbsent(CartLabels.key(def.id, game), def to game) } }
+    /** La búsqueda que aún no ha empezado: espera la calma o se está ordenando. La más nueva sustituye a la anterior. */
+    private var nextScrape: kotlinx.coroutines.Job? = null
+
+    /** Lo que quedaba de una búsqueda parada, hasta que se sigue de verdad: la espera se puede interrumpir otra vez. */
+    private var restPending: ScrapeWorker.Rest? = null
+
+    /** Tras leer la biblioteca se busca aunque haga poco de la última vez. */
+    private var scrapeForced = false
+
+    /** A qué ritmo se pulsa: la búsqueda automática no compite con quien está navegando. */
+    private val pace = Pace(android.os.SystemClock.uptimeMillis())
+
+    private fun canScrape(): Boolean = !(Session.inGame || ui.library.isEmpty() || checking || scraping) && scrapeWorker.due(scrapeForced)
+
+    /** Busca solo en cuanto se deja de pulsar un rato: lo que quedaba ([rest] o [restPending]) o todo. */
+    private fun scrapeSoon(rest: ScrapeWorker.Rest? = null) {
+        if (rest != null) { restPending = rest; scrapeForced = true }
+        nextScrape?.cancel()
+        nextScrape = lifecycleScope.launch {
+            while (true) delay(pace.left(android.os.SystemClock.uptimeMillis()).takeIf { it > 0 } ?: break)
+            if (!canScrape()) return@launch
+            val left = restPending
+            val order = left?.order ?: orderOf(all = true)
+            if (!canScrape()) return@launch
+            val started = startScrape(order, manual = false, left)
+            // Si no ha podido empezar (sin wifi), lo que quedaba se vuelve a intentar otro rato.
+            scrapeForced = left != null && !started
+            if (started) restPending = null
         }
-        if (all) for (system in ui.library) for (game in system.games) order.putIfAbsent(CartLabels.key(system.def.id, game), system.def to game)
-        return order.values.filter { it.second.app == null }
+    }
+
+    private fun startScrape(order: List<Pair<SystemDef, Game>>, manual: Boolean, rest: ScrapeWorker.Rest? = null): Boolean =
+        scrapeWorker.start(lifecycleScope, order, manual, finished = ::scraped, rest) { while (pace.fast(android.os.SystemClock.uptimeMillis())) delay(200) }
+
+    /** Juegos por buscar: el sistema que se ve, desde el elegido hacia fuera; con [all], después el resto. */
+    private suspend fun orderOf(all: Boolean): List<Pair<SystemDef, Game>> {
+        val system = ui.current
+        val near = system?.let { ui.games(it) }.orEmpty()
+        val at = system?.let { ui.indexOf(it) } ?: 0
+        val rest = if (all) ui.library else emptyList()
+        return withContext(Dispatchers.Default) { scrapeOrder(system?.def, near, at, rest) }
     }
 
     /** Fin de una búsqueda: aviso y, si llegó algo que lee la biblioteca, se vuelve a leer sin perder el juego elegido. */
@@ -942,14 +1139,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun reloadLibrary() {
-        val system = ui.current ?: return
-        val selected = ui.games(system).getOrNull(ui.indexOf(system))?.let { ui.key(system, it) }
-        lifecycleScope.launch {
+        if (ui.current == null) return
+        launchRead {
             ui.library = readLibrary()
-            assemble()
-            ui.systems.firstOrNull { it.def.id == system.def.id }?.let { fresh ->
-                if (selected != null) ui.gameIndex[fresh.def.id] = ui.games(fresh).indexOfFirst { ui.key(fresh, it) == selected }.coerceAtLeast(0)
-            }
+            rebuild(follow = true)
         }
     }
 
@@ -960,6 +1153,7 @@ class MainActivity : ComponentActivity() {
         if (screenScraperAccount(applicationContext) == null) { ui.message = S.SCRAPE_NO_ACCOUNT.s; return }
         scraping = true
         scrapeWorker.stop()
+        nextScrape?.cancel()
         ui.message = S.SCRAPE_ONE.s(game.title)
         lifecycleScope.launch {
             val result = runCatching { scrapeWorker.one(def, game, null) }
@@ -1060,7 +1254,8 @@ class MainActivity : ComponentActivity() {
     private fun scrapeNow(all: Boolean) {
         if (scraping || ui.library.isEmpty()) return
         if (screenScraperAccount(applicationContext) == null) ui.message = S.SCRAPE_NO_ACCOUNT.s
-        scrapeWorker.start(lifecycleScope, scrapeOrder(all), manual = true, finished = ::scraped)
+        nextScrape?.cancel()
+        nextScrape = lifecycleScope.launch { startScrape(orderOf(all), manual = true) }
     }
 
     private fun askAccess() {
@@ -1079,6 +1274,22 @@ class MainActivity : ComponentActivity() {
     private var okDown = false
     private var okHeld = false
 
+    /** Tecla que ha saltado la intro, aún pulsada: ni sus repeticiones ni soltarla hacen nada. 0, ninguna. */
+    private var introKey = 0
+    private var introTouch = false
+
+    /** Un toque en cualquiera de las dos ventanas; true si se lo queda la intro, que con él se salta. */
+    fun touch(event: android.view.MotionEvent): Boolean {
+        pace.press(event.eventTime)
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            introTouch = ui.intro
+            ui.intro = false
+        }
+        return introTouch
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean = touch(event) || super.dispatchTouchEvent(event)
+
     /** Es una tele: la leyenda puede hablar del mando a distancia. */
     private val tv by lazy { isTelevision(this) }
 
@@ -1091,6 +1302,18 @@ class MainActivity : ComponentActivity() {
         val pad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
         // La leyenda sigue a lo último pulsado: el mando de juego o el de la tele. Volumen y demás no cuentan.
         if (tv && event.action == KeyEvent.ACTION_DOWN && (event.keyCode in HANDLED || remoteSettingsKey(event.keyCode, pad, tv))) Press.remote = !pad
+        if (event.action == KeyEvent.ACTION_DOWN) pace.press(event.eventTime)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) introKey = 0
+        // Volumen, encendido y demás teclas del aparato no saltan la intro.
+        if (ui.intro && event.action == KeyEvent.ACTION_DOWN && (!event.isSystem || event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_MENU)) {
+            ui.intro = false
+            introKey = event.keyCode
+            return true
+        }
+        if (introKey == event.keyCode) {
+            if (event.action == KeyEvent.ACTION_UP) introKey = 0
+            return true
+        }
         if (pad) return handleKey(event)
         if (remoteSettingsKey(event.keyCode, pad, tv)) return handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_START))
         when (event.keyCode) {
@@ -1138,19 +1361,21 @@ class MainActivity : ComponentActivity() {
         // Con dos pantallas, A abre el juego al soltarla: mantenida lo manda a la otra pantalla.
         if (event.action == KeyEvent.ACTION_UP && code in CONFIRM && armed) {
             armed = false
-            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { play(it, ui.games(it)[ui.indexOf(it)], other = false) }
+            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { system -> chosen(system)?.let { play(system, it, other = false) } }
             return true
         }
         if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_X && mediaArmed) {
             mediaArmed = false
-            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { openDetails(it, ui.games(it)[ui.indexOf(it)]) }
+            if (ui.screen == Screen.Games && !ui.settingsOpen && !ui.launching) ui.current?.let { system -> chosen(system)?.let { openDetails(system, it) } }
             return true
         }
+        if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_SELECT) Press.more = false
         if (event.action == KeyEvent.ACTION_UP && code == KeyEvent.KEYCODE_BUTTON_SELECT && selectArmed) {
             selectArmed = false
             if (!ui.settingsOpen && !ui.launching && ui.picker == null) when (ui.screen) {
                 Screen.Systems -> openRecent()
-                Screen.Games -> ui.current?.let { toggleFavorite(it) }
+                Screen.Music -> ui.screen = Screen.Systems
+                Screen.Games -> ui.current?.let { system -> chosen(system)?.let { toggleFavorite(system, it) } }
                 else -> Unit
             }
             return true
@@ -1219,9 +1444,9 @@ class MainActivity : ComponentActivity() {
             return true
         }
         // La ficha solo se ve en la lista de juegos: si la pantalla cambió debajo (p. ej. al recargar), se cierra.
-        if (ui.details != null && ui.screen != Screen.Games) ui.details = null
+        if (ui.screen != Screen.Games) { ui.details = null; ui.more = null; ui.filterRow = null }
         if (ui.details != null) {
-            onDetailsKey(code, repeat)
+            if (ui.more != null) onMoreKey(code, repeat) else onDetailsKey(code, repeat)
             return true
         }
         // Sin ningún sistema (biblioteca vacía) quedan volver a buscar (X) y los ajustes generales (START).
@@ -1232,6 +1457,10 @@ class MainActivity : ComponentActivity() {
             // OK también: con el mando de la tele, que no tiene X ni quizá MENÚ, es la única forma de llegar a ellos.
             // Solo el OK del mando o del teclado: la A del mando de juego sigue sin hacer nada aquí.
             else if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_START || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) openSettings(general = true)
+            return true
+        }
+        if (ui.filterRow != null) {
+            onFilterKey(system, code, repeat)
             return true
         }
         if (ui.shelfOpen) {
@@ -1268,6 +1497,7 @@ class MainActivity : ComponentActivity() {
         val vertical = ui.view == ViewMode.Column && ui.screen == Screen.Games
         val prev = if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT
         val next = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
+        val aside = if (vertical) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_DOWN
 
         when (ui.screen) {
             Screen.Music, Screen.Recent -> Unit
@@ -1300,20 +1530,22 @@ class MainActivity : ComponentActivity() {
                     turnImage(if (code == KeyEvent.KEYCODE_BUTTON_L2) -1 else 1)
                     ui.message = ui.covers.label.s
                 }
+                // Con el mando de la tele, que no tiene X, la flecha que la lista no usa abre la ficha.
+                aside -> if (repeat == 0 && Press.remote) chosen(system)?.let { if (it.app != null) openAppMore(it) else openDetails(system, it) }
                 in CONFIRM -> when {
-                    !Dual.available -> if (repeat == 0) play(system, ui.games(system)[ui.indexOf(system)], other = false)
+                    !Dual.available -> if (repeat == 0) chosen(system)?.let { play(system, it, other = false) }
                     repeat == 0 -> armed = true
                     armed -> {
                         armed = false
-                        play(system, ui.games(system)[ui.indexOf(system)], other = true)
+                        chosen(system)?.let { play(system, it, other = true) }
                     }
                 }
-                // X al soltarla abre la ficha; mantenida busca el juego en ScreenScraper.
+                // X al soltarla abre la ficha; mantenida busca el juego en ScreenScraper o, en una app, que no tiene ficha, abre «Más».
                 KeyEvent.KEYCODE_BUTTON_X -> when {
                     repeat == 0 -> mediaArmed = true
                     mediaArmed -> {
                         mediaArmed = false
-                        scrapeGame(system, ui.games(system)[ui.indexOf(system)])
+                        chosen(system)?.let { if (it.app != null) openAppMore(it) else scrapeGame(system, it) }
                     }
                 }
                 // Con cartucho que retocar, Y cambia la vista al soltarla: mantenida abre el cuadro del cartucho.
@@ -1330,11 +1562,18 @@ class MainActivity : ComponentActivity() {
                 // SELECT al soltarla marca el favorito; mantenida, la búsqueda de juegos.
                 KeyEvent.KEYCODE_BUTTON_SELECT -> holdSelect(repeat)
                 KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
-                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ui.screen = Screen.Systems
+                // Con un filtro puesto, Atrás lo quita primero; mantenida no sigue hasta los sistemas.
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> when {
+                    ui.filterOf(system) != null -> if (repeat == 0) setFilter(system, GameFilter())
+                    repeat == 0 -> ui.screen = Screen.Systems
+                }
             }
         }
         return true
     }
+
+    /** El juego elegido en la lista; null si no hay ninguno (un filtro que no deja pasar nada). */
+    private fun chosen(system: GameSystem): Game? = ui.games(system).getOrNull(ui.indexOf(system))
 
     /** Apunta el juego abierto, para el menú que se abre encima con SELECT + START. */
     private fun track(def: SystemDef, game: Game) {
@@ -1345,6 +1584,7 @@ class MainActivity : ComponentActivity() {
         Session.startedAt = System.currentTimeMillis()
         Session.turbo = false
         Dual.playing = Dual.gameDisplay
+        playClock.start("${def.id}/${game.file.name}")
     }
 
     /**
@@ -1371,8 +1611,8 @@ class MainActivity : ComponentActivity() {
         }, REPLACE_MS + 5000)
     }
 
-    private fun markPlayed(system: GameSystem, game: Game) {
-        ui.played = ui.played + (ui.key(system, game) to System.currentTimeMillis())
+    private fun markPlayed(def: SystemDef, game: Game) {
+        ui.played = ui.played + ("${(game.home ?: def).id}/${game.file.name}" to System.currentTimeMillis())
         prefs.edit().putStringSet("played", ui.played.map { "${it.value}|${it.key}" }.toSet()).apply()
     }
 
@@ -1385,24 +1625,29 @@ class MainActivity : ComponentActivity() {
         game.app?.let { pkg ->
             ui.launching = true
             lifecycleScope.launch {
-                delay(IRIS_MILLIS + 30)
+                delay(motion(IRIS_MILLIS + 30))
+                clearTheWay(pkg)
                 when (val result = openApp(this@MainActivity, pkg, system.def)) {
                     LaunchResult.Started -> {
-                        markPlayed(system, game)
+                        markPlayed(system.def, game)
                         delay(1500)
-                        if (ui.sort == Sort.Recent) reorder(shown) {}
+                        if (ui.sort == Sort.Recent || ui.filterOf(shown)?.unplayed == true) reorder(shown) {}
                         if (Dual.gameDisplay != null) ui.launching = false
                         return@launch
                     }
                     is LaunchResult.Failed -> ui.message = result.message
                     is LaunchResult.NeedsFolder -> Unit
                 }
+                resumeWork()
                 ui.launching = false
             }
             return
         }
         // Si RetroArch se cerró él solo ya no está detrás: traerlo delante lo abriría vacío.
-        if (Session.suspended && closedItself()) Session.suspended = false
+        if (Session.suspended && closedItself()) {
+            Session.suspended = false
+            Session.pkg?.let { Session.left -= it }
+        }
         val behind = Session.suspended && system.def.active is Launch.RetroArch
         // Desde Android 14 no se puede cerrar otra app tapada, y en algunas consolas (AYN Thor) tampoco con
         // Android 13: hay que traer a RetroArch delante para cerrarlo.
@@ -1414,7 +1659,7 @@ class MainActivity : ComponentActivity() {
                     opening = false
                 }
                 // Con el telón ya cerrado del todo, para que no asome el juego anterior al traerlo delante.
-                if (veiled) delay(IRIS_MILLIS - 20)
+                if (veiled) delay(motion(IRIS_MILLIS - 20))
                 replaceRetroArch(system.def, game)
             }
             return
@@ -1429,8 +1674,9 @@ class MainActivity : ComponentActivity() {
             }
             // El cartucho entra o el disco coge velocidad antes de que el emulador tape la pantalla.
             // Con el telón va por encima, y el emulador se abre ya.
-            delay(if (veiled) CURTAIN_MS else if (ui.screen != Screen.Recent && ui.shown == Covers.Media || ui.screen != Screen.Recent && Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else IRIS_MILLIS + 30)
+            delay(if (veiled) motion(CURTAIN_MS) else if (ui.screen != Screen.Recent && ui.covers == Covers.Media || ui.screen != Screen.Recent && Dual.second != null && Dual.stageMedia) launchMillis(system.def, game) else motion(IRIS_MILLIS + 30))
             val notice = look.await()
+            clearTheWay(packageOf(applicationContext, system.def.active))
             Session.resume = false
             Session.boxes.clear()
             when (val result = launchGame(this@MainActivity, system.def, game)) {
@@ -1441,10 +1687,11 @@ class MainActivity : ComponentActivity() {
                     launchedCore = (system.def.active as? Launch.RetroArch)?.let { CORE_NAMES[it.core] ?: it.core }
                     launchedAt = android.os.SystemClock.elapsedRealtime()
                     track(system.def, game)
-                    markPlayed(system, game)
+                    markPlayed(system.def, game)
                     // Se reordena con la app ya tapada por el emulador; si no llega a taparla, onResume lo deshace.
+                    // Con el filtro «Sin jugar» el juego dejaría la lista y el escaparate enseñaría otro: se hace al volver ([returned]).
                     delay(1500)
-                    if (ui.sort == Sort.Recent) reorder(shown) {}
+                    if (ui.sort == Sort.Recent && ui.filterOf(shown)?.unplayed != true) reorder(shown) {}
                     // Con dos pantallas la lista puede seguir a la vista: la carátula vuelve a su tamaño.
                     if (Dual.gameDisplay != null) ui.launching = false
                     return@launch
@@ -1457,6 +1704,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Curtain.drop()
+            resumeWork()
             ui.launching = false
         }
     }
@@ -1493,9 +1741,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Echa el telón: con una pantalla, el cartucho entra en él; con escaparate, entra en el de esa pantalla
-     * mientras la lista se cierra en círculo en el de la suya.
+     * mientras la lista se cierra en círculo en el de la suya. Sin transiciones, no se echa.
      */
     private suspend fun raiseCurtain(def: SystemDef, game: Game): Boolean {
+        if (Fx.motion == Amount.Off) return false
         val second = Dual.second
         if (ui.screen == Screen.Recent) {
             // La foto crece hasta donde estará el juego; en la otra pantalla, o sin foto, se cierra en círculo.
@@ -1506,7 +1755,7 @@ class MainActivity : ComponentActivity() {
                 Curtain.Sheet(screen) { done ->
                     if (snap != null && screen == list) SnapZoom(snap, area, done) else {
                         Iris(true)
-                        androidx.compose.runtime.LaunchedEffect(Unit) { delay(IRIS_MILLIS); done() }
+                        androidx.compose.runtime.LaunchedEffect(Unit) { delay(motion(IRIS_MILLIS)); done() }
                     }
                 }
             })
@@ -1515,7 +1764,7 @@ class MainActivity : ComponentActivity() {
         val color = androidx.compose.ui.graphics.Color(def.color)
         val sheets = if (second == null) {
             val spot = Curtain.spot ?: return lift(irisSheets())
-            if (ui.shown != Covers.Media || (Dual.target(this, def)?.displayId ?: displayId) != displayId) return lift(irisSheets())
+            if (ui.covers != Covers.Media || (Dual.target(this, def)?.displayId ?: displayId) != displayId) return lift(irisSheets())
             val tilted = ui.view != ViewMode.Cube
             listOf(Curtain.Sheet(displayId) { done -> Insert(def, game, color, spot, launch = true, tilted = tilted, seated = done) })
         } else {
@@ -1569,7 +1818,7 @@ class MainActivity : ComponentActivity() {
         Session.fresh = false
         return applyLook(
             applicationContext, system.def, Session.filter, Session.frame, folder, ui.oled,
-            nativeExit = !gameKeysEnabled(this), resume = resume, keep = ui.keepGame, quick = ui.quickKeys,
+            nativeExit = !gameKeysEnabled(this), resume = resume, keep = ui.keepGame, quick = ui.quickKeys, performance = performanceMode(applicationContext, prefs),
         )
     }
 
@@ -1612,11 +1861,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Panel de ajustes: arriba y abajo van de línea en línea y dan la vuelta; A cambia el valor, o despliega todos si
-     * son muchos. En los generales los lados solo mueven: a la izquierda están las secciones. En los de un sistema,
-     * que no tienen secciones, también cambian el valor.
-     */
     private fun openPaint() {
         ui.paintRow = 0
         ui.paintPoint = 0
@@ -1658,6 +1902,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Panel de ajustes: arriba y abajo van de línea en línea y dan la vuelta; A cambia el valor, o despliega todos si
+     * son muchos. En los generales los lados solo mueven: a la izquierda están las secciones. En los de un sistema,
+     * que no tienen secciones, también cambian el valor.
+     */
     private fun onSettingsKey(system: GameSystem?, code: Int, repeat: Int) {
         if (ui.settingsPick >= 0) {
             val setting = settingOf(this, ui, system, ui.settingsRow)
@@ -1863,7 +2112,7 @@ class MainActivity : ComponentActivity() {
             35 -> {
                 ScrapeSettings.auto = !ScrapeSettings.auto
                 ScrapeSettings.save(prefs)
-                if (!ScrapeSettings.auto) scrapeWorker.stop()
+                if (!ScrapeSettings.auto) { scrapeWorker.stop(); nextScrape?.cancel() }
             }
             36 -> {
                 ScrapeSettings.region = step(ScrapeRegion.entries, ScrapeSettings.region, delta)
@@ -1916,6 +2165,10 @@ class MainActivity : ComponentActivity() {
             55 -> {
                 ui.quickKeys = !ui.quickKeys
                 prefs.edit().putBoolean("quick_keys", ui.quickKeys).apply()
+            }
+            PERF_ROW -> {
+                ui.perfMode = step(PerfMode.entries, ui.perfMode, delta)
+                prefs.edit().putString(PERF_KEY, ui.perfMode.name).apply()
             }
             50 -> {
                 Dual.gamesSize = (Dual.gamesSize + delta + 3) % 3
@@ -1976,7 +2229,7 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putInt("count_place", ui.countPlace).apply()
             }
             56 -> {
-                ui.view = step(viewChoices(ui.covers), ui.view, delta)
+                ui.view = step(ViewMode.entries, ui.view, delta)
                 prefs.edit().putInt("view", ui.view.ordinal).apply()
             }
             4 -> {
@@ -2012,14 +2265,19 @@ class MainActivity : ComponentActivity() {
                 ui.cardBack = !ui.cardBack
                 prefs.edit().putBoolean("card_back", ui.cardBack).apply()
             }
-            21 -> {
-                Reflections = !Reflections
-                prefs.edit().putBoolean("reflections", Reflections).apply()
+            FX_ROW -> changeFx { putString("fx_level", step(FxLevel.entries, fxLevel, delta).name) }
+            FX_CUSTOM_ROW -> {
+                val on = !prefs.getBoolean("fx_custom", false)
+                // Al encenderlo se parte de lo que se ve ahora.
+                val from = if (on) overridesOf(Fx) else emptyMap()
+                changeFx {
+                    putBoolean("fx_custom", on)
+                    for ((key, value) in from) if (value is Boolean) putBoolean(key, value) else putString(key, value.toString())
+                }
             }
-            30 -> {
-                VisualEffects = !VisualEffects
-                prefs.edit().putBoolean("vfx", VisualEffects).apply()
-            }
+            in FX_AMOUNTS -> FX_AMOUNTS.getValue(ui.settingsRow).let { (key, now) -> changeFx { putString(key, step(FX_CHOICES, now(Fx), delta).name) } }
+            FX_BLUR_ROW -> changeFx { putBoolean("fx_blur", !Fx.blur) }
+            FX_REFLECTIONS_ROW -> changeFx { putBoolean("fx_reflections", !Fx.reflections) }
             59 -> {
                 Pad.nintendo = !Pad.nintendo
                 prefs.edit().putBoolean("pad_nintendo", Pad.nintendo).apply()
@@ -2040,10 +2298,7 @@ class MainActivity : ComponentActivity() {
                 val id = def.id
                 modelPick[id] = ((modelPick[id] ?: 0) + delta + all.size) % all.size
                 prefs.edit().putInt("model_$id", modelPick[id] ?: 0).apply()
-                // La imagen es otra: se suelta la de antes y se pide la del modelo elegido.
-                ui.arts.remove(artKey(CardStyle.Real, def))
-                ui.arts.remove(boxKey(def))
-                fetchArt()
+                swapModelArt(def)
             } }
             63 -> if (def != null && delta > 0) {
                 // Se cierra el panel: el sistema ya no está en la lista y el aviso dice dónde volver a verlo.
@@ -2054,6 +2309,10 @@ class MainActivity : ComponentActivity() {
                 ui.message = S.SYSTEM_HIDDEN.s(def.name)
             }
             64 -> if (delta > 0) pickHidden()
+            HIDDEN_GAMES_ROW -> if (delta > 0) pickHiddenGames()
+            FIND_ROW -> if (delta > 0) { ui.settingsOpen = false; openSearch() }
+            RECENT_ROW -> if (delta > 0) { ui.settingsOpen = false; openRecent() }
+            RESCAN_ROW -> if (delta > 0) { ui.settingsOpen = false; rescan() }
             // De las opciones de un sistema a los generales: el camino que no pide ninguna tecla especial.
             GENERAL_ROW -> if (delta > 0) openSettings(general = true)
             65 -> {
@@ -2078,6 +2337,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Guarda un cambio de los efectos y lo aplica al momento, sin reiniciar. */
+    private fun changeFx(change: android.content.SharedPreferences.Editor.() -> Unit) {
+        prefs.edit().apply(change).apply()
+        loadFx(this, prefs)
+        // Otro nivel, otra medida.
+        smooth = false
+        watchFrames()
+    }
+
+    /**
+     * Pone la imagen y la caja del modelo recién elegido de [def]. Hasta tenerlas sigue la de antes, y si mientras se
+     * bajaban se ha pasado a otro modelo, no se toca nada: ya lo hará su propia llamada.
+     */
+    private fun swapModelArt(def: SystemDef) {
+        val pick = pickOf(def)
+        lifecycleScope.launch {
+            val real = downloadArt(applicationContext, def, CardStyle.Real, pick)
+            // La caja solo se ve abajo, con dos pantallas.
+            val box = if (Dual.available || boxKey(def) in ui.arts) downloadBox(applicationContext, def, pick) else null
+            if (pickOf(def) != pick) return@launch
+            if (real != null) keepArt(artKey(CardStyle.Real, def), real) else ui.message = S.ART_FAILED.s
+            if (box != null) ui.arts[boxKey(def)] = box
+        }
+    }
+
+    /** Apunta el arte encontrado para [key], o que no lo hay. */
+    private fun keepArt(key: String, file: java.io.File?) {
+        if (file == null) { ui.artless[key] = true; return }
+        ui.arts[key] = file
+        ui.artless.remove(key)
+    }
+
     /**
      * Arte de las tarjetas, y con dos pantallas también el de consola y mando para el escaparate.
      * Cada imagen aparece en cuanto está, sin esperar a las demás.
@@ -2089,45 +2380,126 @@ class MainActivity : ComponentActivity() {
             .distinct().filter { it.art != null }
         val systems = ui.systems.map { it.def }.filter { !it.own }
         val gate = kotlinx.coroutines.sync.Semaphore(4)
-        lifecycleScope.launch {
+        // El idioma y los modelos de ahora: al llegar la imagen pueden ser otros.
+        val code = nameCode()
+        ui.fetching++
+        val job = lifecycleScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             var found = 0
-            kotlinx.coroutines.coroutineScope {
+            try { kotlinx.coroutines.coroutineScope {
                 if (wanted == CardStyle.Real) for (def in ui.systems.map { it.def }.filter { it.id in REAL_OWN }) launch {
                     gate.withPermit { downloadArt(applicationContext, def, CardStyle.Real) }?.let { ui.arts[artKey(CardStyle.Real, def)] = it }
                 }
                 for (def in ui.systems.map { it.def }.filter { it.id in REAL_OWN }) launch {
-                    gate.withPermit { downloadName(applicationContext, def) }?.let { ui.arts[nameKey(def)] = it }
+                    keepArt(nameKey(def, code), gate.withPermit { downloadName(applicationContext, def, code) })
                 }
                 // La caja de las portátiles solo se ve abajo, con dos pantallas y tarjetas realistas.
                 if (wanted == CardStyle.Real && Dual.available) for (def in systems.filter { boxName(it) != null }) launch {
-                    gate.withPermit { downloadBox(applicationContext, def) }?.let { ui.arts[boxKey(def)] = it }
+                    val pick = pickOf(def)
+                    gate.withPermit { downloadBox(applicationContext, def, pick) }?.let { if (pickOf(def) == pick) ui.arts[boxKey(def)] = it }
                 }
                 for (style in styles) for (def in systems) launch {
-                    val file = ui.arts[artKey(style, def)] ?: gate.withPermit { downloadArt(applicationContext, def, style) } ?: return@launch
-                    ui.arts[artKey(style, def)] = file
-                    if (artKey(style, def) == artKey(wanted, def)) found++
+                    val key = artKey(style, def)
+                    if (key !in ui.arts) {
+                        val pick = pickOf(def)
+                        val file = gate.withPermit { downloadArt(applicationContext, def, style, pick) }
+                        // Con otro modelo ya elegido, la imagen la pone [swapModelArt].
+                        if (style != CardStyle.Real || pickOf(def) == pick) keepArt(key, file)
+                        if (file == null) return@launch
+                    }
+                    if (key == artKey(wanted, def)) found++
                 }
-            }
+            } } finally { ui.fetching-- }
             if (found == 0 && wanted != CardStyle.Text && systems.isNotEmpty() && ui.cards == wanted) ui.message = S.ART_FAILED.s
         }
+        artJobs += job
+        job.invokeOnCompletion { artJobs -= job }
+        job.start()
     }
 
-    private fun toggleFavorite(system: GameSystem) {
-        val key = ui.key(system, ui.games(system)[ui.indexOf(system)])
+    /** Descargas de arte en marcha. */
+    private val artJobs: MutableSet<kotlinx.coroutines.Job> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private fun toggleFavorite(system: GameSystem, game: Game) {
+        val key = ui.key(system, game)
         reorder(system) { ui.favorites = if (key in ui.favorites) ui.favorites - key else ui.favorites + key }
         prefs.edit().putStringSet("favorites", ui.favorites).apply()
         assemble()
     }
 
-    /** Aplica un cambio que altera el orden y deja la selección sobre el mismo juego. */
+    /** Aplica un cambio que altera el orden y deja la selección sobre el mismo juego o, si ya no sale en la lista, donde estaba. */
     private fun reorder(system: GameSystem, change: () -> Unit) {
-        val selected = ui.games(system).getOrNull(ui.indexOf(system))
+        val at = ui.indexOf(system)
+        val selected = ui.games(system).getOrNull(at)
         change()
         ui.reorder()
-        ui.gameIndex[system.def.id] = ui.games(system).indexOf(selected).coerceAtLeast(0)
+        ui.gameIndex[system.def.id] = ui.games(system).indexOf(selected).takeIf { it >= 0 } ?: at
     }
 
-    /** Descarga las carátulas que faltan en el sistema y recarga la biblioteca si llega alguna. */
+    /** Pone el filtro de la lista de [system]; con [GameFilter] vacío, lo quita. */
+    private fun setFilter(system: GameSystem, filter: GameFilter) = reorder(system) {
+        if (filter.active) ui.listFilters[system.def.id] = filter else ui.listFilters.remove(system.def.id)
+    }
+
+    /** Lee de las fichas de ES-DE los géneros y décadas de los juegos de [system], fuera del hilo de la interfaz. Quedan guardados hasta que la biblioteca cambie. */
+    private fun loadFacets(system: GameSystem) {
+        lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                val infos = HashMap<String, Map<String, GameInfo>>()
+                facetsOf(system.games.associate { game ->
+                    val def = game.home ?: system.def
+                    ui.key(system, game) to facetOf(infos.getOrPut(def.id) { GameInfos.of(applicationContext, def) }[game.file.name])
+                })
+            }
+            if (ui.facets[system.def.id] == found) return@launch
+            if (ui.filterOf(system) == null) ui.facets[system.def.id] = found else reorder(system) { ui.facets[system.def.id] = found }
+        }
+    }
+
+    private fun openFilter(system: GameSystem) {
+        ui.filterRow = FilterRow.Genre
+        loadFacets(system)
+    }
+
+    private fun onFilterKey(system: GameSystem, code: Int, repeat: Int) {
+        val row = ui.filterRow ?: return
+        val filter = ui.listFilters[system.def.id] ?: GameFilter()
+        val facets = ui.facets[system.def.id]
+        fun change(delta: Int) = when (row) {
+            FilterRow.Genre -> setFilter(system, filter.copy(genre = step(listOf(null) + facets?.genres.orEmpty(), filter.genre, delta)))
+            FilterRow.Decade -> setFilter(system, filter.copy(decade = step(listOf(null) + facets?.decades.orEmpty(), filter.decade, delta)))
+            FilterRow.Unplayed -> if (repeat == 0) setFilter(system, filter.copy(unplayed = !filter.unplayed)) else Unit
+            else -> Unit
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> ui.filterRow = FilterRow.entries[(row.ordinal - 1).coerceAtLeast(0)]
+            KeyEvent.KEYCODE_DPAD_DOWN -> ui.filterRow = FilterRow.entries[(row.ordinal + 1).coerceAtMost(FilterRow.entries.lastIndex)]
+            KeyEvent.KEYCODE_DPAD_LEFT -> change(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> change(1)
+            in CONFIRM -> if (repeat == 0) when (row) {
+                FilterRow.Random -> { ui.filterRow = null; randomIn(system) }
+                FilterRow.Clear -> { setFilter(system, GameFilter()); ui.filterRow = null }
+                else -> change(1)
+            }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.filterRow = null
+        }
+    }
+
+    /** Deja elegido un juego al azar de la lista de [system], con su filtro puesto; nunca el mismo dos veces seguidas. */
+    private fun randomIn(system: GameSystem) {
+        val games = ui.games(system)
+        val game = pickOther(games, games.firstOrNull { it.file.path == lastRandom }) ?: run { ui.message = S.FILTER_EMPTY.s; return }
+        lastRandom = game.file.path
+        ui.gameIndex[system.def.id] = games.indexOf(game)
+    }
+
+    /** Uno al azar de todos los sistemas a la vista, desde la búsqueda abierta en la lista de sistemas. */
+    private fun randomAnywhere() {
+        val games = withoutHidden(ui.library, ui.hiddenGames).filter { it.def.id !in ui.hidden }.flatMap { system -> system.games.map { system.def.id to it.file.path } }
+        val (id, path) = pickOther(games, games.firstOrNull { it.second == lastRandom }) ?: return
+        lastRandom = path
+        showGame("$id/$path")
+    }
+
     /** Abre el visor a pantalla completa con el vídeo del juego, o su carátula si no tiene. */
     private fun view(game: Game) {
         val video = game.video
@@ -2154,38 +2526,72 @@ class MainActivity : ComponentActivity() {
     private var appSystems: Map<String, GameSystem> = emptyMap()
 
     /** Vuelve a montar los sistemas de apps, con sus carátulas pintadas fuera del hilo, y luego la lista entera. */
-    private fun refreshShelves(keep: String? = ui.current?.def?.id) {
+    private fun refreshShelves(keep: String? = null) {
         lifecycleScope.launch {
             val shelves = Shelves.list.filter { it.apps }
             appSystems = withContext(Dispatchers.IO) { shelves.associate { it.id to GameSystem(shelfDef(it), appGames(applicationContext, it)) } }
-            assemble(keep ?: ui.current?.def?.id)
+            rebuild(keep)
         }
     }
 
-    /** Lista de sistemas: favoritos, colecciones y sistemas propios delante; luego los encontrados y, al final, la música. Deja elegido [keep]. */
-    private fun assemble(keep: String? = ui.current?.def?.id) {
-        val apps = Shelves.list.filter { it.apps }.map { GameSystem(shelfDef(it), appSystems[it.id]?.games.orEmpty()) }
-        // Los sistemas ocultos no salen, ni sus juegos en favoritos y colecciones; sus archivos siguen ahí.
-        val found = ui.library.filter { it.def.id !in ui.hidden }
-        val pool = found + apps
-        val built = Shelves.list.map { shelf ->
-            if (shelf.apps) apps.first { it.def.id == shelf.id } else GameSystem(shelfDef(shelf), shelfGames(shelf.items, pool))
+    /** Vuelve a montar la lista de sistemas ([rebuild]) sin esperarla. */
+    private fun assemble(keep: String? = null) { lifecycleScope.launch { rebuild(keep) } }
+
+    /** Cuántas veces se ha pedido montar la lista y cuál es la última puesta. */
+    private var rebuilds = 0
+    private val rebuilt = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Lo pedido para la próxima lista, aunque la que lo pidió se descarte por otra más nueva. */
+    private var keepNext: String? = null
+    private var followNext = false
+
+    /**
+     * Monta la lista de sistemas ([assembleSystems]) fuera del hilo de la interfaz y la pone de una vez; si mientras tanto se
+     * pide otra, vale la más nueva. Vuelve con la lista ya puesta. Deja elegido [keep] o, sin él, el que se esté viendo. Con
+     * [follow], en cada sistema sigue elegido el mismo juego si aún está.
+     */
+    private suspend fun rebuild(keep: String? = null, follow: Boolean = false) {
+        if (keep != null) keepNext = keep
+        followNext = followNext || follow
+        val turn = ++rebuilds
+        val library = ui.library
+        val hidden = ui.hidden
+        val hiddenGames = ui.hiddenGames
+        val favorites = ui.favorites
+        val shelves = Shelves.list
+        val apps = appSystems
+        val (systems, arts) = withContext(Dispatchers.IO) {
+            val systems = assembleSystems(withoutHidden(library, hiddenGames), hidden, favorites, shelves, apps)
+            val arts = LinkedHashMap<String, java.io.File>()
+            for (def in systems.map { it.def }.filter { it.own }) {
+                val art = shelfArt(applicationContext, def, shelves.any { it.id == def.id && it.apps }) ?: continue
+                for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) arts[artKey(style, def)] = art
+                // En Realista, favoritos y música tienen imagen propia; mientras no esté bajada, y en el resto, su dibujo.
+                nameFile(applicationContext, def)?.let { arts[nameKey(def)] = it }
+                arts[artKey(CardStyle.Real, def)] = def.takeIf { it.id in REAL_OWN }?.let { artFile(applicationContext, it, CardStyle.Real) } ?: art
+            }
+            systems to arts
         }
-        val favorites = shelfGames(ui.favorites, pool).takeIf { it.isNotEmpty() }?.let { GameSystem(favoritesDef(), it) }
-        val own = listOfNotNull(favorites) + built
-        val music = listOf(GameSystem(musicDef(), emptyList())).filter { own.isNotEmpty() || ui.library.isNotEmpty() }
-        for (system in own + music) {
-            val art = shelfArt(applicationContext, system.def, Shelves.of(system.def.id)?.apps == true) ?: continue
-            for (style in listOf(CardStyle.Logo, CardStyle.Controller, CardStyle.Console)) ui.arts[artKey(style, system.def)] = art
-            // En Realista, favoritos y música tienen imagen propia; mientras no esté bajada, y en el resto, su dibujo.
-            nameFile(applicationContext, system.def)?.let { ui.arts[nameKey(system.def)] = it }
-            ui.arts[artKey(CardStyle.Real, system.def)] = system.def.takeIf { it.id in REAL_OWN }?.let { artFile(applicationContext, it, CardStyle.Real) } ?: art
-        }
-        ui.systems = own + found + music
+        if (turn != rebuilds) { rebuilt.first { it >= turn }; return }
+        val chosen = if (!followNext) emptyList() else ui.systems.filter { it.def.id in ui.gameIndex }
+            .mapNotNull { system -> ui.games(system).getOrNull(ui.indexOf(system))?.let { system.def.id to it.file.path } }
+        val target = keepNext ?: ui.current?.def?.id
+        keepNext = null
+        followNext = false
+        ui.arts.putAll(arts)
+        ui.systems = systems
         ui.reorder()
-        val at = ui.systems.indexOfFirst { it.def.id == keep }
+        val at = systems.indexOfFirst { it.def.id == target }
         if (at < 0 && ui.screen == Screen.Games) ui.screen = Screen.Systems
-        ui.systemIndex = (if (at >= 0) at else ui.systemIndex).coerceAtMost(ui.systems.lastIndex).coerceAtLeast(0)
+        ui.systemIndex = (if (at >= 0) at else ui.systemIndex).coerceAtMost(systems.lastIndex).coerceAtLeast(0)
+        for ((id, path) in chosen) {
+            val system = systems.firstOrNull { it.def.id == id } ?: continue
+            val index = ui.games(system).indexOfFirst { it.file.path == path }
+            if (index >= 0) ui.gameIndex[id] = index
+        }
+        // Con un filtro puesto, los juegos nuevos también tienen que decir su género y su década.
+        for (system in systems) if (ui.filterOf(system) != null) loadFacets(system)
+        rebuilt.value = turn
     }
 
     private fun openShelf(system: GameSystem) {
@@ -2229,7 +2635,7 @@ class MainActivity : ComponentActivity() {
     private fun pickGames(target: String) {
         val chosen = if (target == FAVORITES) ui.favorites else Shelves.of(target)?.items?.toSet() ?: return
         val name = if (target == FAVORITES) S.FAVORITES.s else Shelves.of(target)!!.name
-        val items = ui.library.filter { it.def.id !in ui.hidden }.flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.name}", it.title, system.def.name) } }
+        val items = withoutHidden(ui.library, ui.hiddenGames).filter { it.def.id !in ui.hidden }.flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.name}", it.title, system.def.name) } }
             .sortedWith(compareBy({ it.id !in chosen }, { it.title.lowercase() }))
         ui.picker = Picker(Pick.Games, target, S.PICK_GAMES.s(name), items, chosen)
     }
@@ -2246,22 +2652,25 @@ class MainActivity : ComponentActivity() {
     private fun openSearch() {
         val library = ui.library
         val hidden = ui.hidden
+        val hiddenGames = ui.hiddenGames
         lifecycleScope.launch {
             // La lista y sus títulos normalizados se hacen una vez por biblioteca, fuera del hilo: escribir solo filtra.
-            val fresh = searchFor?.let { it.first === library && it.second == hidden } == true
+            val fresh = searchFor?.let { it.first === library && it.second == hidden && it.third == hiddenGames } == true
             if (!fresh) {
                 searchItems = withContext(Dispatchers.Default) {
-                    val items = library.filter { it.def.id !in hidden }
+                    val items = withoutHidden(library, hiddenGames).filter { it.def.id !in hidden }
                         .flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.path}", it.title, system.def.name) } }
                         .sortedBy { it.title.lowercase() }
                     items to items.map { plain(it.title) }
                 }
-                searchFor = library to hidden
+                searchFor = Triple(library, hidden, hiddenGames)
             }
             val (items, plains) = searchItems
             if (items.isEmpty()) { ui.message = S.NO_GAMES.s; return@launch }
             if (ui.picker != null || ui.settingsOpen || ui.launching) return@launch
-            ui.picker = Picker(Pick.Play, null, S.SEARCH_GAME.s, items, emptySet(), plains = plains)
+            // Lo primero, uno al azar: de la lista abierta, con su filtro, o de todos los sistemas. Al escribir desaparece.
+            val scope = ui.current?.takeIf { ui.screen == Screen.Games }?.def?.name ?: S.SCRAPE_EVERYWHERE.s
+            ui.picker = Picker(Pick.Play, null, S.SEARCH_GAME.s, listOf(PickItem(RANDOM, S.RANDOM_GAME.s, scope)) + items, emptySet(), plains = listOf("") + plains)
         }
     }
 
@@ -2271,7 +2680,10 @@ class MainActivity : ComponentActivity() {
         val path = id.substringAfter('/')
         val at = ui.systems.indexOfFirst { it.def.id == systemId && !it.def.own }
         val system = ui.systems.getOrNull(at) ?: return
-        val index = ui.games(system).indexOfFirst { it.file.path == path }
+        fun index() = ui.games(system).indexOfFirst { it.file.path == path }
+        // Si el filtro de su lista no lo deja ver, se quita.
+        if (index() < 0 && ui.filterOf(system) != null) setFilter(system, GameFilter())
+        val index = index()
         if (index < 0) return
         ui.systemIndex = at
         ui.gameIndex[systemId] = index
@@ -2294,8 +2706,16 @@ class MainActivity : ComponentActivity() {
             ui.detailsDef = def
             ui.detailsInfo = info
             ui.detailsScroll.scrollTo(0)
+            ui.more = null
             ui.details = game
         }
+    }
+
+    /** «Más» de una app, sin ficha debajo. */
+    private fun openAppMore(app: Game) {
+        ui.hideArmed = false
+        ui.more = More.Favorite
+        ui.details = app
     }
 
     private fun onDetailsKey(code: Int, repeat: Int) {
@@ -2311,8 +2731,66 @@ class MainActivity : ComponentActivity() {
             in CONFIRM -> if (repeat == 0) { ui.details = null; ui.current?.let { play(it, game, other = false) } }
             // El vídeo o la carátula a pantalla completa, encima de la ficha.
             KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) view(game)
+            KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { ui.hideArmed = false; ui.more = More.Favorite }
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.details = null
         }
+    }
+
+    /** «Más» de la ficha: lo que se puede hacer con el juego y su lista, con el botón que lo hace desde ella. */
+    private fun onMoreKey(code: Int, repeat: Int) {
+        val game = ui.details ?: return
+        val system = ui.current ?: return
+        val rows = moreRows(ui)
+        val at = rows.indexOf(ui.more).coerceAtLeast(0)
+        val row = rows[at]
+        fun close() { ui.more = null; ui.details = null }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> { ui.more = rows[(at - 1).coerceAtLeast(0)]; ui.hideArmed = false }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { ui.more = rows[(at + 1).coerceAtMost(rows.lastIndex)]; ui.hideArmed = false }
+            in CONFIRM -> if (repeat == 0) when (row) {
+                More.Favorite -> {
+                    toggleFavorite(system, game)
+                    // Fuera de Favoritos la lista ya no lo tiene, y lo demás de «Más» sería para el que ocupa su sitio.
+                    if (system.def.id == FAVORITES && !ui.isFavorite(system, game)) close()
+                }
+                More.View -> nextView()
+                More.Image -> turnImage(1)
+                More.Filter -> { close(); openFilter(system) }
+                More.Random -> { close(); randomIn(system) }
+                More.Jump -> { close(); jumpGame(system, 1) }
+                More.Find -> { close(); openSearch() }
+                More.Covers -> { close(); scrapeGame(system, game) }
+                More.Cart -> { close(); openCart() }
+                More.AppImage -> { close(); imageFor = game.app; runCatching { pickAppImage.launch(arrayOf("image/*")) } }
+                More.Other -> { close(); play(system, game, other = true) }
+                More.Hide -> if (!ui.hideArmed) ui.hideArmed = true else { close(); hideGame(system, game) }
+            }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) { if (game.app != null) close() else ui.more = null; ui.hideArmed = false }
+        }
+    }
+
+    private fun hideGame(system: GameSystem, game: Game) {
+        setHiddenGames(ui.hiddenGames + ui.key(system, game))
+        ui.message = S.GAME_HIDDEN.s(game.title)
+    }
+
+    private fun setHiddenGames(keys: Set<String>) {
+        val shown = !keys.containsAll(ui.hiddenGames)
+        ui.hiddenGames = keys
+        prefs.edit().putStringSet("hidden_games", keys).apply()
+        lifecycleScope.launch {
+            rebuild(follow = true)
+            // Un sistema que vuelve no tiene su arte cargado si ya faltaba al arrancar.
+            if (shown) fetchArt()
+        }
+    }
+
+    /** Los juegos ocultos, marcados: el que se desmarca vuelve a las listas al salir. Los de una memoria que ahora no está siguen ocultos. */
+    private fun pickHiddenGames() {
+        val items = ui.library.flatMap { system -> system.games.map { PickItem("${system.def.id}/${it.file.name}", it.title, system.def.name) } }
+            .filter { it.id in ui.hiddenGames }.distinctBy { it.id }.sortedBy { it.title.lowercase() }
+        if (items.isEmpty()) { if (ui.hiddenGames.isNotEmpty()) ui.message = S.HIDDEN_AWAY.s; return }
+        ui.picker = Picker(Pick.HiddenGames, null, S.HIDDEN_GAMES.s, items, ui.hiddenGames).apply { inList = true }
     }
 
     /** Sistemas encontrados, con los ocultos marcados: lo que quede marcado al salir se oculta. */
@@ -2327,9 +2805,11 @@ class MainActivity : ComponentActivity() {
         ui.hidden = ids
         prefs.edit().putStringSet("hidden_systems", ids).apply()
         val shown = !ids.containsAll(previous)
-        assemble()
-        // Los que vuelven no tienen arte cargado si ya estaban ocultos al arrancar; lo descargado sale del disco.
-        if (shown) fetchArt()
+        lifecycleScope.launch {
+            rebuild()
+            // Los que vuelven no tienen arte cargado si ya estaban ocultos al arrancar; lo descargado sale del disco.
+            if (shown) fetchArt()
+        }
     }
 
     private fun pickApps(shelf: Shelf) {
@@ -2436,9 +2916,12 @@ class MainActivity : ComponentActivity() {
             Pick.ScrapeResult -> picker.chosen.firstOrNull()?.let { scrapePicked(it) }
             Pick.Emulator -> offerTemplates(target ?: return, picker.chosen.firstOrNull() ?: return)
             Pick.Hidden -> setHidden(picker.chosen)
+            Pick.HiddenGames -> setHiddenGames(picker.chosen)
             Pick.Template -> useTemplate(target ?: return, picker.chosen.firstOrNull()?.toIntOrNull()?.let { templates.getOrNull(it) } ?: return)
             // Con OK o START sin elegir en la lista, el primero de lo escrito.
-            Pick.Play -> (picker.chosen.firstOrNull() ?: picker.results().firstOrNull()?.id?.takeIf { name.isNotEmpty() })?.let { showGame(it) }
+            Pick.Play -> (picker.chosen.firstOrNull() ?: picker.results().firstOrNull()?.id?.takeIf { name.isNotEmpty() })?.let {
+                if (it != RANDOM) showGame(it) else ui.current?.takeIf { ui.screen == Screen.Games }?.let { system -> randomIn(system) } ?: randomAnywhere()
+            }
         }
     }
 
@@ -2586,36 +3069,28 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun moveGame(system: GameSystem, delta: Int) {
-        ui.gameIndex[system.def.id] = (ui.indexOf(system) + delta).coerceIn(0, system.games.lastIndex)
+        ui.gameIndex[system.def.id] = (ui.indexOf(system) + delta).coerceIn(0, ui.games(system).lastIndex.coerceAtLeast(0))
     }
 
-    /**
-     * L1/R1: en orden alfabético, al primer juego de la letra anterior o siguiente (los números y
-     * signos cuentan como uno); en los demás órdenes, diez juegos.
-     */
+    /** L1/R1: en orden alfabético, de letra en letra; en los demás órdenes, diez juegos ([jumpTarget]). La letra o la posición se ve en grande un momento. */
     private fun jumpGame(system: GameSystem, direction: Int) {
-        if (ui.sort != Sort.Name) return moveGame(system, 10 * direction)
         val games = ui.games(system)
         if (games.isEmpty()) return
-        fun initial(i: Int) = games[i].title.trimStart().firstOrNull()?.uppercaseChar()?.takeIf { it.isLetter() } ?: '#'
-        val at = ui.indexOf(system)
-        val here = initial(at)
-        val target = if (direction > 0) {
-            (at + 1..games.lastIndex).firstOrNull { initial(it) != here } ?: games.lastIndex
-        } else {
-            // Primero al principio de la letra actual; si ya se está ahí, al de la anterior.
-            val start = (at downTo 0).takeWhile { initial(it) == here }.last()
-            if (start < at) start else {
-                val prev = start - 1
-                if (prev < 0) 0 else (prev downTo 0).takeWhile { initial(it) == initial(prev) }.last()
-            }
-        }
+        val letters = ui.sort == Sort.Name
+        val target = jumpTarget(games.size, ui.indexOf(system), direction, letters) { initialOf(games[it].title) }
         ui.gameIndex[system.def.id] = target
+        ui.jump = Jump(if (letters) initialOf(games[target].title).toString() else "${target + 1} / ${games.size}")
     }
 
     private companion object {
+        /** Primera fila de la búsqueda: un juego al azar. */
+        const val RANDOM = "?"
+
         const val QUICK_EXIT_MS = 10_000L
         const val REPLACE_MS = 600L
+
+        /** Lo más que se espera a que se cierren las apps de fondo antes de abrir un juego. */
+        const val CLEAR_MS = 150L
 
         /** Lo que tarda el cuadro de WatermelonDS en atender, y él en cargar el juego nuevo. */
         const val ASK_MS = 450L

@@ -5,6 +5,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private const val CARBON = "https://raw.githubusercontent.com/RetroPie/es-theme-carbon/master"
@@ -62,7 +63,10 @@ val modelPick = androidx.compose.runtime.mutableStateMapOf<String, Int>()
 fun realName(id: String, pick: Int): String =
     MODELS[id]?.getOrNull(pick)?.slug?.takeIf { it.isNotEmpty() }?.let { "$id-$it" } ?: id
 
-private fun baseName(def: SystemDef, style: CardStyle) = if (style == CardStyle.Real) realName(def.id, modelPick[def.id] ?: 0) else def.id
+/** El modelo elegido de [def]. */
+internal fun pickOf(def: SystemDef): Int = modelPick[def.id] ?: 0
+
+private fun baseName(def: SystemDef, style: CardStyle, pick: Int) = if (style == CardStyle.Real) realName(def.id, pick) else def.id
 
 /** Portátiles: no tienen mando aparte, así que su «mando» es la propia consola. */
 private val HANDHELDS = setOf("gb", "gbc", "gba", "nds", "n3ds", "switch", "gamegear", "psp", "ngpc", "pico8")
@@ -96,73 +100,84 @@ private val FOLDER_NAMES = mapOf(
 private const val MAX_BYTES = 3 * 1024 * 1024
 
 /** Arte ya descargado del sistema, o null. La extensión depende de la fuente de la que vino. */
-fun artFile(context: Context, def: SystemDef, style: CardStyle): File? =
+fun artFile(context: Context, def: SystemDef, style: CardStyle, pick: Int = pickOf(def)): File? =
     style.art?.let { art ->
         // Los dibujos propios no se mezclan con lo que hubiera bajado una versión anterior.
         if (drawn(def, style) != null) return File(context.getExternalFilesDir("logos"), "${def.id}-$art-$DRAWN.svg").takeIf { it.exists() }
-        listOf("svg", "png", "webp").map { File(context.getExternalFilesDir("logos"), "${baseName(def, style)}-$art.$it") }.firstOrNull { it.exists() }
+        listOf("svg", "png", "webp").map { File(context.getExternalFilesDir("logos"), "${baseName(def, style, pick)}-$art.$it") }.firstOrNull { it.exists() }
     }
 
 /** Portátiles con la caja en que se vendía la consola: con las tarjetas realistas es lo que enseña la pantalla de abajo. */
 val BOXES = setOf("gb", "gbc", "gba", "nds", "nds-blanca", "n3ds", "n3ds-snes", "gamegear", "psp", "ngpc", "switch")
 
-/** Nombre de la caja de [def]: la del modelo elegido si tiene la suya (DS Lite, New 3DS XL), o la del sistema. null si no hay. */
-fun boxName(def: SystemDef): String? = realName(def.id, modelPick[def.id] ?: 0).takeIf { it in BOXES } ?: def.id.takeIf { it in BOXES }
+/** Nombre de la caja de [def]: la del modelo [pick] si tiene la suya (DS Lite, New 3DS XL), o la del sistema. null si no hay. */
+fun boxName(def: SystemDef, pick: Int = pickOf(def)): String? = realName(def.id, pick).takeIf { it in BOXES } ?: def.id.takeIf { it in BOXES }
 
 /** Dónde va la caja de [def] en la lista de arte ya leído. */
 fun boxKey(def: SystemDef): String = "Box/${def.id}"
 
-/** La caja de la consola: la ya descargada o, si falta, recién bajada. null si el sistema no la tiene. */
-suspend fun downloadBox(context: Context, def: SystemDef): File? =
+/** Una descarga a la vez por archivo: la precarga de un modelo y su elección piden el mismo, y escribirían a la vez en él. */
+private val GATES = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+private suspend fun <T> alone(name: String, work: suspend () -> T): T = GATES.getOrPut(name) { kotlinx.coroutines.sync.Mutex() }.withLock { work() }
+
+/**
+ * La caja de la consola: la ya descargada o, si falta, recién bajada. null si el sistema no la tiene. El modelo ([pick])
+ * se fija al pedirla: aquí, en otro hilo, podría ser ya otro.
+ */
+suspend fun downloadBox(context: Context, def: SystemDef, pick: Int = pickOf(def)): File? =
     withContext(Dispatchers.IO) {
-        val name = boxName(def) ?: return@withContext null
+        val name = boxName(def, pick) ?: return@withContext null
         val folder = context.getExternalFilesDir("logos") ?: return@withContext null
         val file = File(folder, "$name-box.webp")
-        if (file.exists()) return@withContext file
-        folder.mkdirs()
-        runCatching { file.takeIf { fetch("$KOS/box/$name.webp", it) } }.getOrNull()
+        alone(file.name) {
+            if (file.exists()) return@alone file
+            folder.mkdirs()
+            runCatching { file.takeIf { fetch("$KOS/box/$name.webp", it) } }.getOrNull()
+        }
     }
 
 /** Favoritos y música no tienen logo de marca: K'Os trae el suyo, con el nombre en cada idioma (el portugués lo escribe como el español). */
-private fun nameCode(): String = if (I18n.lang == Lang.Pt) Lang.Es.code else I18n.lang.code
+internal fun nameCode(): String = if (I18n.lang == Lang.Pt) Lang.Es.code else I18n.lang.code
 
 /** Dónde va el logo con el nombre de [def], en el idioma de ahora, en la lista de arte ya leído. */
-fun nameKey(def: SystemDef): String = "Name/${def.id}/${nameCode()}"
+fun nameKey(def: SystemDef, code: String = nameCode()): String = "Name/${def.id}/$code"
 
 /** El logo con el nombre ya descargado, o null. */
-fun nameFile(context: Context, def: SystemDef): File? =
-    File(context.getExternalFilesDir("logos"), "${def.id}-name-${nameCode()}.webp").takeIf { def.id in REAL_OWN && it.exists() }
+fun nameFile(context: Context, def: SystemDef, code: String = nameCode()): File? =
+    File(context.getExternalFilesDir("logos"), "${def.id}-name-$code.webp").takeIf { def.id in REAL_OWN && it.exists() }
 
-/** El logo con el nombre de favoritos o de música: el ya descargado o, si falta, recién bajado. */
-suspend fun downloadName(context: Context, def: SystemDef): File? =
+/** El logo con el nombre de favoritos o de música en el idioma [code]: el ya descargado o, si falta, recién bajado. */
+suspend fun downloadName(context: Context, def: SystemDef, code: String = nameCode()): File? =
     withContext(Dispatchers.IO) {
         if (def.id !in REAL_OWN) return@withContext null
-        nameFile(context, def)?.let { return@withContext it }
+        nameFile(context, def, code)?.let { return@withContext it }
         val folder = context.getExternalFilesDir("logos") ?: return@withContext null
         folder.mkdirs()
-        val code = nameCode()
         runCatching { File(folder, "${def.id}-name-$code.webp").takeIf { fetch("$KOS/name/${def.id}-$code.webp", it) } }.getOrNull()
     }
 
-/** Arte del sistema para [style]: el ya descargado o, si falta, recién bajado. null si no lo hay. */
-suspend fun downloadArt(context: Context, def: SystemDef, style: CardStyle): File? =
-    withContext(Dispatchers.IO) {
-        val art = style.art ?: return@withContext null
-        artFile(context, def, style)?.let { return@withContext it }
-        val folder = context.getExternalFilesDir("logos") ?: return@withContext null
-        folder.mkdirs()
-        drawn(def, style)?.let { svg ->
-            return@withContext runCatching { File(folder, "${def.id}-$art-$DRAWN.svg").also { it.writeText(svg) } }.getOrNull()
-        }
-        style.sourcesFor(def).firstNotNullOfOrNull { source ->
-            runCatching {
-                val base = baseName(def, style)
-                val name = if (style == CardStyle.Real) base else FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
-                // Con la extensión real, para que cada imagen se abra con su decodificador.
-                File(folder, "$base-$art.${source.substringAfterLast('.')}").takeIf { fetch(source.format(name), it) }
-            }.getOrNull()
-        }
+/** Arte del sistema para [style]: el ya descargado o, si falta, recién bajado. null si no lo hay. [pick]: como en [downloadBox]. */
+suspend fun downloadArt(context: Context, def: SystemDef, style: CardStyle, pick: Int = pickOf(def)): File? {
+    val art = style.art ?: return null
+    return withContext(Dispatchers.IO) { alone("${baseName(def, style, pick)}-$art") { fetchArt(context, def, style, art, pick) } }
+}
+
+private fun fetchArt(context: Context, def: SystemDef, style: CardStyle, art: String, pick: Int): File? {
+    artFile(context, def, style, pick)?.let { return it }
+    val folder = context.getExternalFilesDir("logos") ?: return null
+    folder.mkdirs()
+    drawn(def, style)?.let { svg ->
+        return runCatching { File(folder, "${def.id}-$art-$DRAWN.svg").also { it.writeText(svg) } }.getOrNull()
     }
+    return style.sourcesFor(def).firstNotNullOfOrNull { source ->
+        runCatching {
+            val base = baseName(def, style, pick)
+            val name = if (style == CardStyle.Real) base else FOLDER_NAMES[source.substringBefore("/%s")]?.get(def.id) ?: def.id
+            // Con la extensión real, para que cada imagen se abra con su decodificador.
+            File(folder, "$base-$art.${source.substringAfterLast('.')}").takeIf { fetch(source.format(name), it) }
+        }.getOrNull()
+    }
+}
 
 /** Versión de los dibujos propios: al cambiarlos, los ya guardados dejan de valer. */
 private const val DRAWN = "kos2"

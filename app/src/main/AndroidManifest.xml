@@ -42,6 +42,11 @@
         <package android:name="dev.eden.eden_emulator.nightly" />
         <package android:name="com.nx.arm" />
         <package android:name="org.mupen64plusae.v3.fzurita" />
+        <!-- El inicio de Android: con él delante no cuenta el tiempo jugado. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- Apps con icono, para los sistemas propios (ports, apps…) y para elegir emulador a mano. -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -74,14 +79,16 @@
             </intent-filter>
         </activity>
 
-        <!-- Juego con el motor integrado, en su propio proceso: al salir se cierra entero. -->
+        <!-- Juego con el motor integrado, en su propio proceso: al salir se cierra entero. Y en su propia tarea: en la
+             del lanzador, que es singleTask, tocar el icono de K'Os lo cerraría. -->
         <activity
             android:name=".EmuActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|uiMode|density|fontScale|fontWeightAdjustment|locale|colorMode"
             android:exported="false"
             android:launchMode="singleTask"
             android:process=":game"
             android:screenOrientation="userLandscape"
+            android:taskAffinity="${applicationId}.game"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
 
         <!-- Ventana de la segunda pantalla en consolas que la tienen: escaparate o lista. -->

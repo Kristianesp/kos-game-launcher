@@ -84,7 +84,9 @@ internal fun DrawScope.curtain(out: Float) {
  */
 @Composable
 fun Wake(start: Long) {
-    fun at() = ((SystemClock.uptimeMillis() - start).toFloat() / EXIT_MS).coerceIn(0f, 1f)
+    // Sin transiciones la pantalla vuelve sin más.
+    if (Fx.motion == Amount.Off) return
+    fun at() = ((SystemClock.uptimeMillis() - start).toFloat() / motion(EXIT_MS).coerceAtLeast(1)).coerceIn(0f, 1f)
     val out = remember(start) { mutableFloatStateOf(at()) }
     LaunchedEffect(start) {
         while (out.floatValue < 1f) {
@@ -109,12 +111,12 @@ internal const val WAKE_WAIT_MS = 1200L
 fun Intro(ready: Boolean, onDone: () -> Unit) {
     val enter = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, tween(ENTER_MS, easing = LinearEasing)) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(motion(ENTER_MS), easing = LinearEasing)) }
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         snapshotFlow { enter.value >= 1f }.first { it }
-        delay(HOLD_MS)
-        exit.animateTo(1f, tween(EXIT_MS, easing = LinearEasing))
+        delay(motion(HOLD_MS))
+        exit.animateTo(1f, tween(motion(EXIT_MS), easing = LinearEasing))
         onDone()
     }
     val icon = ImageBitmap.imageResource(R.mipmap.ic_launcher_foreground)

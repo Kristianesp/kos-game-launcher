@@ -30,7 +30,7 @@ a home launcher: you install it and open it like any other app.
 - **Nothing to set up.** Reads the `Roms/<system>` folders of the SD card and internal storage, and the artwork you already have from ES-DE.
 - **Missing artwork, downloaded.** Covers, 3D boxes, cartridge labels, logos and, if you want them, videos, from ScreenScraper with your own account.
 - **Cartridges, discs and boxes.** Each system has its own, drawn after the real thing, with the game's cover or its real label.
-- **Four views and ten kinds of picture**, switched on the fly from the game list.
+- **Three views and ten kinds of picture**, switched on the fly from the game list.
 - **Everything within reach.** Favourites, collections, recent games, search by name and a sheet with the details of each game.
 - **Music player** with an equalizer, for the songs in your `Music` folder.
 
@@ -255,7 +255,7 @@ K'Os has no ads, no telemetry and no account of its own. It only goes online for
 | --- | --- | --- |
 | New releases | GitHub | K'Os checks when it starts, and when you come back to it after more than ten minutes. It downloads one only if you accept |
 | System artwork | GitHub and GitLab | The first time each image is needed, on any network |
-| Game artwork | ScreenScraper, with your account | By itself on Wi-Fi, or only when you ask: **Settings › Scraper › Search** |
+| Game artwork | ScreenScraper, with your account | By itself on Wi-Fi, or only when you ask: **Settings › Scraper › Download** |
 | Title logos and game lists | GitHub (libretro) | Along with the game artwork, also without an account |
 | Optional cores | GitHub | Only when you ask |
 

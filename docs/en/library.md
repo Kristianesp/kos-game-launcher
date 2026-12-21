@@ -29,7 +29,7 @@ your games or media. Press **X** in the system list to look for games again.
 
 ## Views and order
 
-The game list can be seen in four ways. Switch between them with **Y** in the list, or in
+The game list can be seen in three ways. Switch between them with **Y** in the list, or in
 **Settings › Games › View**.
 
 | View | What it looks like |
@@ -37,14 +37,26 @@ The game list can be seen in four ways. Switch between them with **Y** in the li
 | Row | The games side by side, with the selected one in the centre. It is the default. |
 | Column | The games from top to bottom, with the title beside them. You move with **↑ ↓**. |
 | Cube | The games on the faces of a cube that turns as you go from one to the next. |
-| Cartridge or disc | Each game as its physical medium, with its real label or its cover on it. |
 
-If the picture in use is already Cartridge or disc, **Y** skips that view, which would look the same as the row.
+Cartridges and discs are not a view but one of the [pictures](#pictures), and show in all three.
 
-**Settings › Games › Order** offers A–Z (the default), Favourites first and Recent. **Settings › Games › Size** makes
+**Settings › Games › Order** offers A–Z (the default), Favourites first, Recent and Most played. **Settings › Games › Size** makes
 cartridges, discs and covers small, medium or large (the default) in every view.
 
-In A–Z order, **L1 / R1** go to the previous or next letter; in the other orders they jump ten games.
+In A–Z order, **L1 / R1** go to the previous or next letter; in the other orders they jump ten games. The
+letter, or the position in the list, shows large for a moment.
+
+## Filtering the list
+
+Open a game's sheet with **X**, press **Y** for **More** and choose **Filter the list**. You can keep only the games of one
+genre, of one decade or those you have not opened yet, and combine the three. Genre and decade come from ES-DE's
+`gamelist.xml`; without data, it says so.
+
+While a filter is on, the list shows it below the title. **B** removes it, and **B** again goes back to the systems. Each
+system has its own, and it lasts until K'Os is closed.
+
+**Random game** picks one of those in view, never the same one twice in a row. It is also the first row of the
+[search](#finding-a-game); from the system list, it picks from all of them.
 
 ## Pictures
 
@@ -67,7 +79,8 @@ name as the game's file, apart from the extension.
 
 Cover, 3D carousel and Cartridge or disc are always offered; the others only if you have pictures of that kind. They
 work in the row, column and cube views, although the perspective of the 3D carousel only shows in the row view. A
-game without the chosen picture shows its cover.
+game without the chosen picture shows its cover and, if it has none or it cannot be read, a card with the colour of its
+system, the logo and the title.
 
 When a game has a cover in more than one place, the ES-DE one wins, then the one in `Roms/<system>/.media`, then the
 one in K'Os's own folder.
@@ -101,7 +114,7 @@ smaller the further away they are. Their reflection on the floor can be turned o
 
 ## Cartridges and discs
 
-The Cartridge or disc view, or picture, shows each game as its physical medium, with its real label or, without one,
+The Cartridge or disc picture shows each game as its physical medium, with its real label or, without one,
 its cover. Every system has its own, drawn after the original, with its edge and back.
 
 | Medium | Systems |
@@ -236,16 +249,28 @@ asked whether to change game.
 The sheet gathers what is known about a game. Press **X** on it in the list.
 
 It shows the picture, the title and, if they are in ES-DE's `gamelist.xml`, the year, genre, developer, publisher,
-players, rating and description. Without that information it says so and suggests scraping the game with ES-DE.
+players, rating and description, along with the time you have played it. Without that information it says so and suggests scraping the game with ES-DE.
 
 | Button | What it does |
 | --- | --- |
 | **A** | Play |
 | **↑ ↓** | Scroll the description |
 | **X** | Show the video or cover full screen |
+| **Y** | More: everything you can do with the game and its list, with the button that does it from there |
 | **B** | Go back to the list |
 
 K'Os reads these details the first time you open a sheet of each system, so they do not slow down the library scan.
+
+Time played runs from opening the game until you come back to K'Os, leaving out the time with the screen off and up to
+twelve hours in a row. With the [in-game menu turned on](playing.md#turning-the-menu-on) and a single screen, it also
+stops while another app is in front, and if you close the game in RetroArch it only counts up to then. Otherwise, time
+spent in other apps before coming back to K'Os is added. It is kept only on the device.
+
+### Hiding a game
+
+In the sheet, **Y** › **Hide this game** takes it out of the lists, search, recent games, favourites and random game,
+after asking you to confirm. It deletes and moves no file. To bring it back, unmark it in
+**Settings › Systems › Hidden games**.
 
 <p align="center"><img src="../ficha-buscar.png" width="620" alt="The sheet of Pokémon Crystal with its details and description, and the search screen with its keyboard and results"></p>
 
@@ -309,6 +334,7 @@ An app system is a card made of Android apps instead of games, for example one f
 
 Create it in **Settings › Systems › New app system**: type a name and mark the apps. Each app shows its icon large and
 opens like a game; hold **Y** on one to give it an image of your own.
+Hold **X** to open **More**, with everything you can do with the app and its list.
 
 As with collections, **Y** on the card changes its name, apps or colour, or deletes it.
 
@@ -336,6 +362,7 @@ come back. With two screens, a game opened on the other one leaves it playing.
 | **Y** | Look for music again |
 | **START** | Open the equalizer |
 | **B** or **SELECT** | Go back |
+| **SELECT**, held | See the other buttons in the legend |
 
 The equalizer has nine presets (Flat, Bass boost, Treble boost, Rock, Pop, Jazz, Electronic, Vocal and Manual) and
 five bands, from 60 Hz to 14 kHz, of up to ±12 dB. **L1 / R1** change the preset, **← →** choose a band, **↑ ↓**

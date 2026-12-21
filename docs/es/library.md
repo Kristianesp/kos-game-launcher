@@ -30,7 +30,7 @@ juegos y tus imágenes no se tocan. Con **X** en la lista de sistemas vuelves a 
 
 ## Vistas y orden
 
-La lista de juegos se puede ver de cuatro maneras. Cambia de una a otra con **Y** en la propia lista o en
+La lista de juegos se puede ver de tres maneras. Cambia de una a otra con **Y** en la propia lista o en
 **Ajustes › Juegos › Vista**.
 
 | Vista | Cómo se ve |
@@ -38,15 +38,27 @@ La lista de juegos se puede ver de cuatro maneras. Cambia de una a otra con **Y*
 | Fila | Los juegos uno al lado del otro, con el elegido en el centro. Es la vista por defecto. |
 | Columna | Los juegos de arriba abajo, con el título al lado. Te mueves con **↑ ↓**. |
 | Cubo | Los juegos en las caras de un cubo que gira al pasar de uno a otro. |
-| Cartucho o disco | Cada juego en su soporte físico, con su etiqueta real o su carátula. |
 
-Si la imagen elegida ya es Cartucho o disco, **Y** se salta esa vista, que se vería igual que la fila.
+Los cartuchos y discos no son una vista, sino una de las [imágenes](#imágenes), y se ven en las tres.
 
-En **Ajustes › Juegos › Orden** puedes elegir A–Z (por defecto), Favoritos primero o Recientes.
+En **Ajustes › Juegos › Orden** puedes elegir A–Z (por defecto), Favoritos primero, Recientes o Más jugados.
 **Ajustes › Juegos › Tamaño** pone los cartuchos, discos y carátulas en pequeño, intermedio o grande (por defecto)
 en todas las vistas.
 
-Con el orden A–Z, **L1 / R1** van a la letra anterior o siguiente; con los otros, saltan diez juegos.
+Con el orden A–Z, **L1 / R1** van a la letra anterior o siguiente; con los otros, saltan diez juegos. La letra, o la
+posición en la lista, sale en grande un momento.
+
+## Filtrar la lista
+
+Abre la ficha de un juego con **X**, pulsa **Y** para ver **Más** y elige **Filtrar la lista**. Puedes quedarte con los
+juegos de un género, de una década o los que aún no has abierto, y juntar los tres. El género y la década salen del
+`gamelist.xml` de ES-DE; si no hay datos, lo dice.
+
+Mientras haya un filtro, la lista lo enseña bajo el título. **B** lo quita, y otra vez **B** vuelve a los sistemas. Cada
+sistema tiene el suyo y dura hasta que se cierra K'Os.
+
+**Juego al azar** elige uno de los que se ven, nunca el mismo dos veces seguidas. También es la primera fila de la
+[búsqueda](#buscar-un-juego); desde la lista de sistemas, elige entre todos.
 
 ## Imágenes
 
@@ -69,7 +81,8 @@ que el archivo del juego, salvo la extensión.
 
 Carátula, Carrusel 3D y Cartucho o disco salen siempre; las demás, solo si tienes imágenes de ese tipo. Valen en las
 vistas de fila, columna y cubo, aunque la perspectiva del carrusel 3D solo se ve en la fila. Si a un juego le falta la
-imagen elegida, enseña su carátula.
+imagen elegida, enseña su carátula, y si tampoco la tiene o no se puede leer, una tarjeta con el color de su sistema, el
+logo y el título.
 
 Cuando un juego tiene carátula en varios sitios, manda la de ES-DE; después va la de `Roms/<sistema>/.media` y, por
 último, la que hay en la carpeta propia de K'Os.
@@ -104,7 +117,7 @@ pequeñas cuanto más lejos están. Su reflejo en el suelo se puede quitar: mira
 
 ## Cartuchos y discos
 
-La vista o la imagen Cartucho o disco enseña cada juego en su soporte físico, con su etiqueta real o, si no la tiene,
+La imagen Cartucho o disco enseña cada juego en su soporte físico, con su etiqueta real o, si no la tiene,
 con la carátula. Cada sistema tiene el suyo, dibujado a partir del original, con su canto y su dorso.
 
 | Soporte | Sistemas |
@@ -242,7 +255,7 @@ cambiar de juego, contesta por ti, en la pantalla principal.
 La ficha reúne lo que se sabe de un juego. Se abre con **X** sobre él en la lista.
 
 Enseña la imagen, el título y, si están en el `gamelist.xml` de ES-DE, el año, el género, el desarrollador, el editor,
-los jugadores, la valoración y la descripción. Sin esa información, lo dice y sugiere descargarla con el scraper de
+los jugadores, la valoración y la descripción, además del tiempo que le has jugado. Sin esa información, lo dice y sugiere descargarla con el scraper de
 ES-DE.
 
 | Botón | Qué hace |
@@ -250,10 +263,22 @@ ES-DE.
 | **A** | Jugar |
 | **↑ ↓** | Desplazar la descripción |
 | **X** | Ver el vídeo o la carátula a pantalla completa |
+| **Y** | Más: todo lo que se puede hacer con el juego y su lista, con el botón que lo hace desde ella |
 | **B** | Volver a la lista |
 
 K'Os lee estos datos la primera vez que abres una ficha de cada sistema, así que no frenan la lectura de la
 biblioteca.
+
+El tiempo jugado va desde que abres el juego hasta que vuelves a K'Os, sin contar los ratos con la pantalla apagada y
+con un máximo de doce horas seguidas. Con el [menú en el juego activado](playing.md#cómo-activar-el-menú) y una sola
+pantalla, tampoco cuenta mientras hay otra app delante, y si cierras el juego en RetroArch, cuenta solo hasta ese
+momento. En los demás casos, el rato que pases en otras apps antes de volver a K'Os se suma. Se guarda solo en el aparato.
+
+### Ocultar un juego
+
+En la ficha, **Y** › **Ocultar este juego** lo quita de las listas, la búsqueda, los recientes, los favoritos y el juego
+al azar, tras pedir confirmación. No borra ni mueve ningún archivo. Para que vuelva, desmárcalo en
+**Ajustes › Sistemas › Juegos ocultos**.
 
 <p align="center"><img src="../ficha-buscar.png" width="620" alt="La ficha de Pokémon Cristal con sus datos y su descripción, y la pantalla de búsqueda con el teclado y los resultados"></p>
 
@@ -317,6 +342,7 @@ Un sistema de apps es una tarjeta con aplicaciones de Android en lugar de juegos
 
 Se crea en **Ajustes › Sistemas › Nuevo sistema de apps**: escribes el nombre y marcas las apps. Cada una sale con su
 icono en grande y se abre como un juego; si mantienes pulsado **Y** sobre ella, le pones una imagen propia.
+Mantener pulsado **X** abre **Más**, con todo lo que se puede hacer con la app y su lista.
 
 Igual que en las colecciones, con **Y** sobre la tarjeta cambias su nombre, sus apps o su color, o la borras.
 
@@ -344,6 +370,7 @@ dos pantallas, un juego abierto en la otra no la interrumpe.
 | **Y** | Volver a buscar música |
 | **START** | Abrir el ecualizador |
 | **B** o **SELECT** | Volver |
+| **SELECT** mantenido | Ver en la leyenda los demás botones |
 
 El ecualizador tiene nueve preajustes (Plano, Graves, Agudos, Rock, Pop, Jazz, Electrónica, Voces y Manual) y cinco
 bandas, de 60 Hz a 14 kHz, de hasta ±12 dB. **L1 / R1** cambian de preajuste, **← →** eligen banda, **↑ ↓** la suben

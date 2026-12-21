@@ -133,6 +133,8 @@ colecciones y de los recientes.
 **Ajustes › Sistemas › Sistemas ocultos** enseña todos los sistemas encontrados. Los marcados siguen ocultos;
 desmárcalos para que vuelvan.
 
+También puedes ocultar [un solo juego](library.md#ocultar-un-juego).
+
 ## Dos pantallas
 
 En una AYN Thor y consolas similares, una pantalla lleva la lista y la otra el escaparate, que enseña en grande el
@@ -181,7 +183,8 @@ opciones están en **Ajustes › Aspecto**.
 - **Reloj** muestra u oculta la hora.
 - **Batería** muestra u oculta la batería, junto con la wifi y el Bluetooth. Si ocultas la batería y también el
   reloj, K'Os deja de escuchar al sistema.
-- **Leyenda de botones** es la fila de teclas al pie de cada pantalla; se puede ocultar.
+- **Leyenda de botones** es la fila de teclas al pie de cada pantalla; se puede ocultar. Nombra como mucho cuatro
+  acciones: las demás están, con su botón, en las opciones del sistema (**Y**) y en **Más**, dentro de la ficha de un juego.
 - **Letras de los botones** hace que la leyenda diga las letras de tu consola: Xbox (A abajo, por defecto) o Nintendo
   (B abajo). Solo cambian las letras (A↔B, X↔Y); cada botón hace lo mismo.
 
@@ -189,7 +192,17 @@ opciones están en **Ajustes › Aspecto**.
 
 Los efectos dan luz y movimiento a lo que está elegido y animan los cambios de pantalla.
 
-**Ajustes › Aspecto › Brillo y animaciones** controla lo que acompaña a la selección:
+**Ajustes › Aspecto › Nivel visual** los pone todos de una vez:
+
+| Nivel | Qué enseña |
+| --- | --- |
+| Automático (por defecto) | Elige según la memoria del aparato y baja un nivel si no va fluido |
+| Máximo | Todos los efectos |
+| Equilibrado | Los mismos, más sencillos, y sin desenfoque ni reflejo |
+| Rápido | Ninguno: los cambios de pantalla son directos |
+
+Con **Personalizar efectos** eliges uno a uno el fondo, los brillos, el relieve, las sombras, las transiciones, el
+desenfoque y el reflejo. Con todos puestos:
 
 - En el carrusel y en la lista de juegos, el sistema o el juego elegido lleva un aura del color de acento (por
   defecto, el de su sistema), entra con un pequeño rebote, lo cruza un barrido de luz y flota levemente unos segundos
@@ -200,12 +213,9 @@ Los efectos dan luz y movimiento a lo que está elegido y animan los cambios de 
 - Los fondos reciben luz de estudio con la paleta de cada consola, y el
   [menú en el juego](playing.md#menú-en-el-juego) tiene el mismo aspecto.
 
-Desactívalo si prefieres una interfaz quieta. Con el tema OLED, el fondo sigue en negro puro y solo brilla lo elegido.
+Con el tema OLED, el fondo sigue en negro puro y solo brilla lo elegido.
 
-**Ajustes › Aspecto › Reflejo en el suelo** muestra u oculta la imagen reflejada bajo las carátulas y las cajas, lomos
-incluidos. Sin ella, el desplazamiento va más fluido en las consolas modestas.
-
-Hay además dos animaciones a pantalla completa:
+Hay además dos animaciones a pantalla completa, salvo en el nivel Rápido:
 
 - **Al arrancar**, una animación tapa la pantalla mientras se carga la biblioteca.
 - **Al despertar la consola**, la pantalla se deshace en baldosas del mismo modo, sin el logo; con dos pantallas, las
@@ -213,25 +223,25 @@ Hay además dos animaciones a pantalla completa:
 
 ## Moverse por los ajustes
 
-Los ajustes ocupan toda la pantalla y se manejan con la cruceta y **A**, sin tocar la pantalla. **START** abre los
+Los ajustes ocupan toda la pantalla y se manejan con la cruceta y **A**. **START** abre los
 generales; **Y** sobre un sistema, los de ese sistema.
 
 Los generales tienen sus secciones a la izquierda:
 
 | Sección | Qué hay |
 | --- | --- |
-| **Aspecto** | Tema, fondo, acento, tipografía, barra de estado, efectos, leyenda y letras de los botones |
-| **Sistemas** | Disposición, tamaño, altura del logo, número de juegos, estilo y fondo de las tarjetas, modelos de consola, colecciones y sistemas de apps nuevos, sistemas ocultos |
+| **Aspecto** | Tema, fondo, acento, tipografía, barra de estado, efectos, leyenda y letras de los botones; con una sola pantalla, también la pantalla en negro |
+| **Sistemas** | Disposición, tamaño, estilo de las tarjetas, modelos de consola, colecciones y sistemas de apps nuevos, sistemas y juegos ocultos. En Avanzado, la altura del logo, el número de juegos y el fondo de las tarjetas |
 | **Juegos** | Vista, imagen, tamaño y orden de la [lista de juegos](library.md#vistas-y-orden), vídeos y sonido del cartucho |
-| **Emulación** | [Menú en el juego](playing.md#cómo-activar-el-menú), Marcos, Seguir donde lo dejaste y Botones más rápidos |
-| **Dos pantallas** | Solo en las consolas que las tienen: segunda pantalla, tamaño de la lista y escaparate |
-| **Scraper** | Cuenta de ScreenScraper, qué descargar, cuándo buscar y la pantalla en negro ([carátulas y ScreenScraper](scraper.md)) |
+| **Emulación** | [Menú en el juego](playing.md#cómo-activar-el-menú), Marcos, Seguir donde lo dejaste, Botones más rápidos y [Modo rendimiento](playing.md#modo-rendimiento) |
+| **Dos pantallas** | Solo en las consolas que las tienen: segunda pantalla, tamaño de la lista, escaparate y pantalla en negro |
+| **Scraper** | Cuenta de ScreenScraper, qué descargar y cuándo ([carátulas y ScreenScraper](scraper.md)) |
 | **K'Os** | Idioma, actualizaciones, [panel web](android-tv.md#panel-web) y licencias |
 
 Los de un sistema enseñan su logo y el cartucho del juego elegido, y reúnen su
 [emulador](emulators.md#el-emulador-de-cada-sistema), su [filtro y encuadre](playing.md#filtros-y-encuadre), la
-[imagen de sus cartuchos](library.md#la-imagen-de-la-etiqueta), su modelo de consola y **Ocultar este sistema**. La
-última fila, **Ajustes de K'Os**, abre los generales.
+[imagen de sus cartuchos](library.md#la-imagen-de-la-etiqueta), su modelo de consola y **Ocultar este sistema**. En **Más** están
+buscar un juego, los últimos juegos y volver a leer la biblioteca. La última fila, **Ajustes de K'Os**, abre los generales.
 
 - En los generales, **↑ ↓** eligen sección y **→** o **A** entran en sus opciones; **←** o **B** vuelven a las
   secciones, y **L1 / R1** saltan de una a otra.
@@ -242,8 +252,11 @@ opciones generales que enseñan una muestra solo pasa al siguiente, para que la 
 es **Fondo**, que sigue desplegando la lista. Al pie se explica para qué sirve la opción elegida.
 
 Casi todo lo que no tendría efecto está oculto: el modelo de consola solo aparece con las tarjetas realistas; el fondo
-de las tarjetas, con Mando, Consola o Realista; el sonido de los vídeos, con los vídeos activados, y, con dos
+de las tarjetas, con Mando, Consola o Realista; los marcos, si algún sistema
+los usa; el sonido de los vídeos, con los vídeos activados, y, con dos
 pantallas, solo las opciones del modo elegido.
+
+También puedes tocar la pantalla: un toque elige una fila, un sistema o un juego, y otro lo abre.
 
 Lo que cambias se ve en los propios ajustes:
 
@@ -277,11 +290,11 @@ Cada versión se prueba en estas:
 
 En una Retroid Pocket Classic el menú va a 60 fps y K'Os ocupa unos 60 MB de memoria. En reposo no gasta nada.
 
-En una consola modesta puedes apagar estas cosas una a una:
+En una consola modesta, el nivel visual automático ya quita lo que más cuesta. También puedes cambiar esto a mano:
 
 | Qué | Dónde |
 | --- | --- |
-| Brillo y animaciones | **Ajustes › Aspecto › Brillo y animaciones** |
-| Reflejo en el suelo | **Ajustes › Aspecto › Reflejo en el suelo** |
+| Efectos | **Ajustes › Aspecto › Nivel visual**, en Rápido, o **Personalizar efectos** |
+| Lo que K'Os hace por detrás al jugar | **Ajustes › Emulación › Modo rendimiento** |
 | Vídeos de los juegos | **Ajustes › Juegos › Vídeos de los juegos**, en Apagados |
 | Leyenda de botones | **Ajustes › Aspecto › Leyenda de botones** |

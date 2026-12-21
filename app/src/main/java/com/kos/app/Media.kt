@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import kotlin.math.hypot
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.setValue
@@ -1829,7 +1831,7 @@ internal class Spot {
     var yaw = 0f
     var pitch = 0f
 
-    /** El tamaño al que está pintado en la lista: en la tele, [Insert] reutiliza esas imágenes. */
+    /** El tamaño al que está pintado en la lista: con poca memoria, [Insert] reutiliza esas imágenes. */
     var drawn: Dp? = null
 }
 
@@ -1837,7 +1839,8 @@ internal val LocalSpot = compositionLocalOf<Spot?> { null }
 
 /**
  * El juego en su cartucho o disco. Si hay una imagen real del soporte, se muestra esa en el mismo hueco.
- * El elegido ([chosen]) apunta dónde está y, con [tilt], se ladea; al abrirlo ([launch]) se aparta: lo anima [Insert].
+ * El elegido ([chosen]) apunta dónde está y, con [tilt], se ladea (según el efecto 3D: se mece, coge
+ * grosor y se queda quieto, o es solo la cara); al abrirlo ([launch]) se aparta: lo anima [Insert].
  */
 @Composable
 internal fun MediaCover(
@@ -1847,6 +1850,8 @@ internal fun MediaCover(
     val spot = LocalSpot.current
     val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val disc = spins(def)
+    val solid = Fx.depth != Amount.Off
+    val sways = Fx.depth == Amount.Full
     // No se ladea ni coge grosor hasta que la selección se para: al pasar juegos deprisa no se prepara nada.
     var held by remember { mutableStateOf(false) }
     val density = LocalDensity.current
@@ -1854,9 +1859,10 @@ internal fun MediaCover(
     val drawn = size * mediaGrow(def, game)
     if (chosen) SideEffect { at[0]?.let { spot?.at = it }; spot?.drawn = drawn }
     val px = with(density) { drawn.roundToPx() }
-    LaunchedEffect(tilt, game) {
+    // Por su archivo: que le llegue una imagen mientras se ve no lo endereza.
+    LaunchedEffect(tilt, game.file, solid) {
         held = false
-        if (tilt) {
+        if (tilt && solid) {
             kotlinx.coroutines.delay(SETTLE_MILLIS)
             // Antes de ladearse tiene ya pintado su grosor: si no, los primeros fotogramas eran la cara
             // plana inclinándose sola, y el canto aparecía después.
@@ -1865,18 +1871,29 @@ internal fun MediaCover(
         }
     }
     // Entra despacio, para enlazar con el vaivén; al dejarlo vuelve rápido.
-    val lean by animateFloatAsState(if (tilt && held) 1f else 0f, tween(if (tilt && held) 420 else 220), label = "tilt")
+    val lean = animateFloatAsState(if (tilt && held) 1f else 0f, tween(if (tilt && held) 420 else 220), label = "tilt")
+    // Aquí solo importa si está ladeado: leer el valor recomponía el cartucho entero en cada fotograma.
+    val leaning by remember(lean) { derivedStateOf { lean.value != 0f } }
     // El elegido se mece despacio, y la luz se mueve sobre él.
     var sway by remember { mutableFloatStateOf(0f) }
     var nod by remember { mutableFloatStateOf(0f) }
     // Con el dedo se le da la vuelta (el disco gira sobre sí mismo); al soltarlo vuelve a su sitio.
     val hand = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val yaw = { if (disc) sway * 0.7f * lean else (TILT + sway) * lean + hand.value }
+    val yaw = { if (disc) sway * 0.7f * lean.value else (TILT + sway) * lean.value + hand.value }
     // El cartucho no se inclina hacia abajo al elegirlo: el canto de arriba solo asoma con el vaivén.
-    val pitch = { ((if (disc) PITCH * 1.6f else 0f) + nod) * lean }
-    LaunchedEffect(tilt, game) {
+    val pitch = { ((if (disc) PITCH * 1.6f else 0f) + nod) * lean.value }
+    LaunchedEffect(tilt, game.file, sways, solid) {
         hand.snapTo(0f)
+        if (!sways) {
+            // Quieto: ni balanceo ni bucle de fotogramas.
+            sway = 0f
+            nod = 0f
+            if (chosen) spot?.let { it.yaw = 0f; it.pitch = 0f }
+            // Aun quieto, el disco está inclinado y el dedo gira el cartucho: se apunta solo cuando cambia.
+            if (chosen && tilt && solid) snapshotFlow { yaw() to pitch() }.collect { (y, p) -> spot?.yaw = y; spot?.pitch = p }
+            return@LaunchedEffect
+        }
         if (!tilt) return@LaunchedEffect
         val start = withFrameNanos { it }
         while (true) {
@@ -1900,19 +1917,19 @@ internal fun MediaCover(
         Modifier
             .size(size)
             .onGloballyPositioned { at[0] = it; if (chosen) spot?.at = it }
-            .pointerInput(tilt) {
-                if (!tilt) return@pointerInput
+            .pointerInput(tilt, solid) {
+                if (!tilt || !solid) return@pointerInput
                 detectHorizontalDragGestures(onDragEnd = settle, onDragCancel = settle) { change, by ->
                     change.consume()
                     scope.launch { hand.snapTo(hand.value + by / this@pointerInput.size.width * 240f) }
                 }
             }
-            .graphicsLayer { alpha = if (launch) 0f else 1f },
+            .graphicsLayer { alpha = if (launch && Fx.motion != Amount.Off) 0f else 1f },
         contentAlignment = Alignment.Center,
     ) {
         // El reflejo del disco no gira con él, y se desplaza un poco al mecerse.
         Box(Modifier.requiredSize(drawn)) {
-            Solid(def, game, accent, drawn, loader, video, thick = lean != 0f && !disc, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean }, pitch = pitch, glow = { lean }, turn = yaw)
+            Solid(def, game, accent, drawn, loader, video, thick = leaning && !disc && solid, roll = { if (disc) hand.value else 0f }, glint = { sway * 2.5f * lean.value }, pitch = pitch, glow = { lean.value }, turn = yaw)
         }
     }
 }
@@ -1935,8 +1952,22 @@ internal fun Solid(
 ) {
     // El cartucho dibujado por código tiene contorno: con él se le hace el dorso y se le da luz.
     // Una foto solo trae el frente: el grosor, su color y el dorso son los del cartucho dibujado.
-    val model = modelOf(def, game)
-    val cart = model.takeIf { photoOf(def, game) == null }
+    val wanted = modelOf(def, game)
+    val photo = photoOf(def, game)
+    // Canto, dorso y lo que sobresale se pintan una sola vez en imágenes: al mecerse solo se mueven.
+    val density = LocalDensity.current
+    val px = with(density) { size.roundToPx() }
+    // Se pintan fuera del hilo de la interfaz (en una consola modesta son décimas de segundo): hasta que están, el
+    // cartucho sigue plano. Si al mismo juego se le cambia el color, el acabado o la postura, sigue entero el de antes
+    // (cara, canto y dorso) hasta que el nuevo está pintado: si no, llevaba un rato el canto del otro.
+    val done = remember(def.id, game.file, photo, px) { mutableStateOf(wanted?.takeIf { thick }?.let { cart -> bakedAlready(cart, px)?.let { cart to it } }) }
+    if (thick && wanted != null) {
+        if (done.value?.first !== wanted) LaunchedEffect(done, wanted) { done.value = wanted to (bakedAlready(wanted, px) ?: withContext(Dispatchers.Default) { baked(wanted, px, density) }) }
+    } else if (done.value != null) SideEffect { done.value = null }
+    val ready = done.value?.takeIf { thick && wanted != null }
+    val baked = ready?.second
+    val model = ready?.first ?: wanted
+    val cart = model.takeIf { photo == null }
     val depth = with(LocalDensity.current) { size.toPx() } * 0.97f * (model?.deep ?: 0.075f)
     fun Modifier.face(z: Float, shown: (Float) -> Boolean = { true }): Modifier = graphicsLayer {
         val angle = turn()
@@ -1945,19 +1976,11 @@ internal fun Solid(
         rotationY = angle
         rotationX = -pitch()
         rotationZ = roll()
-        cameraDistance = 14f * density
+        cameraDistance = 14f * this.density
         translationX = z * depth * sin(rad).toFloat()
         translationY = z * depth * (sin(nod) * cos(rad)).toFloat()
         alpha = if (shown(cos(rad).toFloat())) 1f else 0f
     }
-    // Canto, dorso y lo que sobresale se pintan una sola vez en imágenes: al mecerse solo se mueven.
-    val density = LocalDensity.current
-    val px = with(density) { size.roundToPx() }
-    // Se pintan fuera del hilo de la interfaz (en una consola modesta son décimas de segundo): hasta
-    // que están, el cartucho sigue plano.
-    val baked = produceState(if (thick && model != null) bakedAlready(model, px) else null, model, px, thick) {
-        value = if (!thick || model == null) null else bakedAlready(model, px) ?: withContext(Dispatchers.Default) { baked(model, px, density) }
-    }.value?.takeIf { thick && model != null } // al cambiar de juego (o llegar su foto) el valor viejo dura un fotograma
     fun Modifier.image(img: ImageBitmap) = size(size).drawBehind { drawImage(img) }
     Box {
         if (thick && (model == null || baked != null)) {
@@ -1992,7 +2015,7 @@ internal fun Solid(
                     } else Modifier,
                 ),
             ) {
-                MediaBody(def, game, accent, size, loader, video) { roll() - glint() }
+                MediaBody(def, game, accent, size, loader, video, cart) { roll() - glint() }
             }
             // Los calcados de la foto van sin él, como la foto.
             if (baked != null && cart != null && !cart.exact) Sheen(baked.front ?: baked.wall, size, glow, turn)
@@ -2046,20 +2069,20 @@ private fun baked(cart: Cartridge, px: Int, density: Density): Baked {
         front = if (cart.bevel == null) null else bake { drawPath(cart.outline(cart.inset(body(cart), 0f)), Color.White) },
     ) }
     synchronized(BAKED) {
-        // En la tele, con poca memoria, solo el elegido y el anterior: al abrir el juego se reutiliza el de la lista.
-        if (BAKED.size >= if (Lite) 2 else 3) BAKED.remove(BAKED.keys.first())
+        // Con poca memoria, solo el elegido y el anterior: al abrir el juego se reutiliza el de la lista.
+        if (BAKED.size >= if (LowMemory) 2 else 3) BAKED.remove(BAKED.keys.first())
         BAKED[cart to px] = made
     }
     return made
 }
 
 /**
- * En la tele ([Lite]), la imagen ya pintada pasa a la memoria de la GPU: si no, estaba dos veces, en
+ * Con poca memoria ([LowMemory]), la imagen ya pintada pasa a la memoria de la GPU: si no, estaba dos veces, en
  * píxeles y en textura. Si no se puede, sigue la de siempre. Solo para imágenes recién pintadas que
  * nadie más tiene, porque la original se suelta; y nunca para pintar encima otras imágenes.
  */
 private fun onGpu(img: ImageBitmap): ImageBitmap {
-    if (!Lite) return img
+    if (!LowMemory) return img
     val soft = img.asAndroidBitmap()
     val gpu = runCatching { soft.copy(android.graphics.Bitmap.Config.HARDWARE, false) }.getOrNull() ?: return img
     soft.recycle()
@@ -2294,13 +2317,13 @@ private data class FaceKey(val cart: Cartridge, val px: Int, val accent: Int, va
 
 /** [FaceKey.plain]: sin el hueco de la etiqueta, plástico liso (Master System con la etiqueta real arriba). */
 private val FACES = object : LinkedHashMap<FaceKey, ImageBitmap>(16, 0.75f, true) {
-    // En la tele guarda menos: las que están en pantalla las retiene cada una igualmente.
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FaceKey, ImageBitmap>?) = size > if (Lite) 4 else 12
+    // Con poca memoria guarda menos: las que están en pantalla las retiene cada una igualmente.
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<FaceKey, ImageBitmap>?) = size > if (LowMemory) 4 else 12
 }
 
 /** Lo que dura la animación de abrir un juego ([Insert]): el disco necesita tiempo para coger velocidad. */
 fun launchMillis(def: SystemDef, game: Game): Long =
-    if (photoOf(def, game) == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600
+    motion(if (photoOf(def, game) == null && !hasMedia(def)) IRIS_MILLIS + 30 else if (spins(def)) 2300 else 1600)
 
 /** Parte del alto de su cuadrado que ocupa el soporte del juego, de 0 a 1: el cartucho apaisado deja hueco arriba y abajo. */
 internal fun mediaHeight(def: SystemDef, game: Game): Float {
@@ -2310,12 +2333,17 @@ internal fun mediaHeight(def: SystemDef, game: Game): Float {
 }
 
 @Composable
-internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?, spin: () -> Float = { 0f }) {
-    val real = photoOf(def, game)
+private fun MediaBody(
+    def: SystemDef, game: Game, accent: Color, size: Dp, loader: ImageLoader, video: Clip?,
+    /** El cartucho dibujado que toca, si no es ya el del juego: [Solid] cambia a la vez la cara y el canto. */
+    body: Cartridge? = null,
+    spin: () -> Float = { 0f },
+) {
+    val real = steadyPhoto(photoOf(def, game), game.file, with(LocalDensity.current) { size.roundToPx() })
     // Foto de un cartucho de Game Boy: el vídeo va en su ventana, como en el dibujado, y no tapa el cartucho.
     if (real != null && def.id in PHOTO_WINDOW) return PhotoCart(real, game, size, loader, video, cropsMedia(def)) {
         // Foto que no sirve (no carga o no es un cartucho): el cartucho dibujado, con el vídeo en su ventana.
-        MediaBody(def, game.copy(media = null), accent, size, loader, video, spin)
+        MediaBody(def, game.copy(media = null), accent, size, loader, video, spin = spin)
     }
     // Foto de cualquier otro cartucho: el vídeo va donde iba en el cartucho dibujado, misma ventana y tamaño.
     // Las fotos salen siempre tumbadas, aunque el dibujado del sistema vaya de pie.
@@ -2329,7 +2357,7 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
         return
     }
     DISCS[def.id]?.let { return DiscCover(def, it, game, accent, size, loader, video, spin) }
-    val cart = cartridge(def, game) ?: return
+    val cart = body ?: cartridge(def, game) ?: return
     val box = size * 0.97f
     val w = if (cart.aspect >= 1f) box else box * cart.aspect
     val h = if (cart.aspect >= 1f) box / cart.aspect else box
@@ -2393,10 +2421,16 @@ internal fun MediaBody(def: SystemDef, game: Game, accent: Color, size: Dp, load
             Box(Modifier.offset(left + w * r.left, top + h * r.top).size(w * r.width, h * r.height), contentAlignment = Alignment.Center) {
                 // La etiqueta real, si va aquí; si no, la marquesina de ES-DE o el logo que haya bajado K'Os.
                 val image = if (realTop) chosenLabel else marquee ?: CartLabels.logos[CartLabels.key((game.home ?: def).id, game)]
+                // Si ya se leía el título, sigue debajo hasta que la imagen que le llega está cargada.
+                val titled = remember(game.file) { booleanArrayOf(false) }
+                var loaded by remember(image) { mutableStateOf(false) }
                 if (image != null) AsyncImage(
                     model = image, imageLoader = loader, contentDescription = game.title, contentScale = if (realTop) ContentScale.Crop else ContentScale.Fit,
+                    onSuccess = { loaded = true; titled[0] = false },
                     modifier = Modifier.fillMaxSize(),
-                ) else BasicText(
+                )
+                if (image == null) titled[0] = true
+                if (image == null || titled[0] && !loaded) BasicText(
                     game.title.uppercase(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     style = text(15, FontWeight.Black, Color.White, TextAlign.Center).copy(
                         fontSize = (line * 0.33f).sp, lineHeight = (line * 0.40f).sp,
@@ -2436,7 +2470,7 @@ private fun DiscCover(def: SystemDef, disc: Disc, game: Game, accent: Color, siz
                 plastic(shell, Color(0xFFDCDDE2), b)
                 ridgesH(b.part(0.30f, 0.945f, 0.70f, 0.985f), 2)
                 drawCircle(Color.Black.copy(alpha = 0.55f), radius * 1.03f, center)
-            } else {
+            } else if (Fx.shadows != Amount.Off) {
                 drawIntoCanvas { canvas ->
                     val paint = Paint().apply { color = Color.Black }
                     paint.asFrameworkPaint().setShadowLayer(radius * 0.09f, 0f, radius * 0.05f, Color.Black.copy(alpha = 0.7f).toArgb())
@@ -2604,13 +2638,20 @@ private fun PhotoOverCart(real: java.io.File, def: SystemDef, game: Game, size: 
     }
 }
 
-/** La carátula se aparta, fundiéndose, cuando el vídeo ya pinta; el vídeo sale entero en su sitio. */
+/**
+ * La carátula se aparta, fundiéndose, cuando el vídeo ya pinta; el vídeo sale entero en su sitio. Con [dim] no se va:
+ * se oscurece detrás, para que en el frente de una caja no quede un agujero donde el vídeo no llega. A [content] le
+ * toca ponerse el modificador que recibe.
+ */
 @Composable
-internal fun Swap(video: Clip?, size: Dp, content: @Composable () -> Unit) {
+internal fun Swap(video: Clip?, size: Dp, dim: Boolean = false, content: @Composable (Modifier) -> Unit) {
     var shown by remember(video?.file) { mutableStateOf(false) }
-    val fade by animateFloatAsState(if (shown && video != null) 0f else 1f, tween(450), label = "swap")
+    // De cada vídeo, la suya: al quitarlo la carátula ya está entera. Fundiéndose desde cero dejaba un hueco.
+    val fade = remember(video?.file) { Animatable(1f) }
+    if (shown && video != null) LaunchedEffect(video.file) { fade.animateTo(0f, tween(450)) }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Box(Modifier.graphicsLayer { alpha = fade }) { content() }
+        if (dim) content(Modifier.drawWithContent { drawContent(); drawRect(Color.Black, alpha = 0.8f * (1f - fade.value)) })
+        else Box(Modifier.graphicsLayer { alpha = fade.value }) { content(Modifier) }
         if (video != null) Video(video.file, video.quiet) { shown = true }
     }
 }
@@ -2627,16 +2668,16 @@ private val NearlyFit = object : ContentScale {
 @Composable
 private fun Label(cover: java.io.File, game: Game, loader: ImageLoader, crop: Boolean) {
     if (!crop) {
-        // El difuminado es de Android 12; antes queda la misma copia, solo oscurecida. En la tele ([Lite]) también
-        // va sin él: cada cartucho a la vista sumaba una capa difuminada más para la GPU.
-        val soft = if (!Lite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier
+        // El difuminado es de Android 12; antes, o con el efecto apagado, queda la misma copia, solo oscurecida:
+        // cada cartucho a la vista suma una capa difuminada más para la GPU.
+        val soft = if (Fx.blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(12.dp) else Modifier
         AsyncImage(
-            model = cover, imageLoader = loader, contentDescription = null, contentScale = ContentScale.Crop,
+            model = gameImage(cover, game), imageLoader = loader, contentDescription = null, contentScale = ContentScale.Crop,
             alpha = 0.5f, modifier = Modifier.fillMaxSize().then(soft),
         )
     }
     AsyncImage(
-        model = cover, imageLoader = loader, contentDescription = game.title,
-        contentScale = if (crop) ContentScale.Crop else NearlyFit, modifier = Modifier.fillMaxSize(),
+        model = gameImage(cover, game), imageLoader = loader, contentDescription = game.title,
+        contentScale = if (crop) ContentScale.Crop else NearlyFit, modifier = Modifier.fillMaxSize(), onSuccess = { keepSeen(game, it) },
     )
 }

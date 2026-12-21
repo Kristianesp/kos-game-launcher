@@ -24,7 +24,6 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -91,6 +90,14 @@ object Session {
 
     /** Se volvió al lanzador sin cerrar RetroArch, que puede seguir abierto detrás con su juego. */
     var suspended = false
+
+    /** Emuladores que se dejaron detrás sin cerrar, quizá con una partida sin guardar: no se cierran para hacer sitio. */
+    val left = HashSet<String>()
+
+    /** Se deja el juego abierto, si lo hay y no se está cerrando, para volver a K'Os o abrir otro. */
+    fun leave() {
+        if (inGame && closing == null) pkg?.let { left += it }
+    }
 
     /** Cuándo se abrió el juego, para distinguir lo que RetroArch haya escrito después. */
     var startedAt = 0L
@@ -210,7 +217,7 @@ private val scope = MainScope()
 fun closedItself(): Boolean = Session.game?.let { closedAt(it) >= Session.startedAt } == true
 
 /** Cuándo cerró RetroArch ese juego por última vez; 0 si no consta. */
-private fun closedAt(game: Game): Long {
+internal fun closedAt(game: Game): Long {
     val name = game.file.nameWithoutExtension + ".lrtl"
     val logs = File(Environment.getExternalStorageDirectory(), "RetroArch/playlists/logs")
     return logs.listFiles { file -> file.isDirectory }.orEmpty().maxOfOrNull { File(it, name).lastModified() } ?: 0L
@@ -349,7 +356,19 @@ class GameKeys : AccessibilityService() {
         if (pkg != "com.android.systemui") Session.foreground = pkg
         // Un cuadro o su ventana en la otra pantalla; la clase puede venir ofuscada, pero son distintas.
         val name = event.className?.toString() ?: return
+        playing(pkg, name)
         if (pkg == Session.pkg && !name.endsWith("Activity") && !name.startsWith("android.widget.") && !name.startsWith("android.view.")) Session.boxes += name
+    }
+
+    /**
+     * El tiempo jugado se para con otra app delante y sigue al volver el juego. Solo cuentan las pantallas: un teclado o un
+     * cuadro no tapan el juego. Con dos pantallas no se sabe en cuál se ha abierto la otra app, y no se para.
+     */
+    private fun playing(pkg: String, name: String) {
+        val game = Session.pkg ?: return
+        if (!Session.inGame || Dual.available || pkg == "com.android.systemui") return
+        if (pkg == game) PlayClock.of(this).back()
+        else if (pkg != packageName && runCatching { packageManager.getActivityInfo(android.content.ComponentName(pkg, name), 0) }.isSuccess) PlayClock.of(this).away()
     }
 
     override fun onInterrupt() = Unit
@@ -461,49 +480,51 @@ internal fun MenuScreen(rows: Int, width: Dp = MENU_WIDTH, content: @androidx.co
 internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, selected: Int, note: String?, hints: List<String>, width: Dp = MENU_WIDTH) {
     // Panel oscuro de siempre; con el tema claro, claro (su texto es oscuro) y en Pop, el del tema.
     val panel = if (skin.light || skin.vivid) Panel else Color(0xFF1B1D24)
-    // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin efectos no hay capa.
-    val enter = remember { Animatable(if (VisualEffects) 0f else 1f) }
-    if (VisualEffects) LaunchedEffect(Unit) { enter.animateTo(1f, tween(200)) }
-    val entrance = if (VisualEffects) Modifier.graphicsLayer {
+    // Entrada finita (200 ms): escala 0.94 a 1 y opacidad 0 a 1; sin transiciones no hay capa.
+    val moves = Fx.motion != Amount.Off
+    val enter = remember { Animatable(if (moves) 0f else 1f) }
+    if (moves) LaunchedEffect(Unit) { enter.animateTo(1f, pace(200)) }
+    val entrance = if (moves) Modifier.graphicsLayer {
         val t = enter.value
         alpha = t
         scaleX = 0.94f + 0.06f * t
         scaleY = 0.94f + 0.06f * t
     } else Modifier
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(Radius.Panel)
     Column(
         Modifier.then(entrance).width(width).clip(shape)
             .background(panel)
             .background(Brush.verticalGradient(listOf(lerp(panel, accent, wash(0.16f, accent)), panel)))
             .border(1.dp, (if (skin.light) Color.Black else Color.White).copy(alpha = 0.10f), shape)
-            .padding(horizontal = 26.dp, vertical = 24.dp),
+            .padding(horizontal = 26.dp, vertical = Space.S6),
     ) {
         BasicText(
             title.uppercase(),
-            style = text(13, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = text(TextSize.Body, FontWeight.Bold, Muted).copy(letterSpacing = 3.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.S4))
         lines.forEachIndexed { index, line ->
             val active = index == selected
             val value = line.value
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .selectedRow(active, panel, accent, RoundedCornerShape(12.dp))
+                    .spoken(active, name = { listOfNotNull(line.name, value).joinToString(", ") })
+                    .selectedRow(active, panel, accent, RoundedCornerShape(Radius.Row))
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(line.name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
+                BasicText(line.name, style = text(TextSize.Head, FontWeight.Bold), modifier = Modifier.weight(1f))
                 if (value != null) BasicText(
                     if (active && line.arrows) "‹  $value  ›" else value,
-                    style = text(16, color = if (active) Paper else Muted),
-                    modifier = Modifier.padding(start = 12.dp).widthIn(max = width * 0.5f).valuePulse(active, value, TransformOrigin(1f, 0.5f)),
+                    style = text(TextSize.Row, color = if (active) Paper else Muted),
+                    modifier = Modifier.padding(start = Space.S3).widthIn(max = width * 0.5f).valuePulse(active, value, TransformOrigin(1f, 0.5f)),
                 )
             }
         }
         if (note != null) {
-            Spacer(Modifier.height(8.dp))
-            BasicText(note, style = text(12, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
+            Spacer(Modifier.height(Space.S2))
+            BasicText(note, style = text(TextSize.Small, color = Muted), modifier = Modifier.padding(horizontal = 14.dp))
         }
         Spacer(Modifier.height(18.dp))
         hints.forEach { Hints(it, accent = accent) }
@@ -531,7 +552,7 @@ class MenuActivity : ComponentActivity() {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         if (I18n.choice == null) I18n.choice = Lang.entries.getOrNull(prefs.getInt("lang", -1))
-        VisualEffects = prefs.getBoolean("vfx", true)
+        loadFx(this, prefs)
         // El tema, por si el proceso se ha recreado mientras se jugaba.
         // Con el lanzador vivo ya están puestos, y puede haber un fondo a medio elegir en la otra pantalla.
         if (Dual.main == null) loadSkin(prefs)

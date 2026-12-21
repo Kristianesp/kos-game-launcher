@@ -17,7 +17,9 @@ already play.
 - **TV home screen.** K'Os shows up there with its own icon and banner, on 32-bit and 64-bit televisions.
 - **More cores inside.** Besides mGBA and FCEUmm, it carries Gambatte, PCSX-ReARMed and Beetle PCE Fast, so Game Boy, Game Boy Color, Game Boy Advance, NES, PlayStation and PC Engine games run with no other emulator: see [built-in cores](emulators.md#built-in-cores).
 - **Optional cores.** Super Nintendo, Mega Drive, Master System, Game Gear, Neo Geo and arcade (CPS included) can use [cores that you download](emulators.md#optional-cores). All other systems still need their emulator, as on a handheld.
-- **Lighter on a TV.** K'Os notices it is running on a television and paints the background and effects in a cheaper way, with no aura or breathing animation, fewer shadows and no blur. It keeps fewer images in memory and frees them while a game runs.
+- **Lighter on a TV.** The automatic [visual level](appearance.md#effects) picks Balanced or Fast by the memory of the television. K'Os also keeps fewer images in memory and frees them while a game runs.
+- **Performance mode on.** On Automatic, opening a game does [the same as on a handheld](playing.md#performance-mode) and also closes the background apps you are not using.
+- **Text and margins for a TV.** K'Os's text never goes below 14 points and stays clear of the 5 % that some televisions crop on each side; the cards do reach the edges. The menu of the built-in cores has its own sizes.
 - **Game videos off.** They start switched off (**Settings › Games**). If you turn them on, each one plays once and then the cover comes back.
 
 The built-in engine (mGBA and FCEUmm), its in-game menu, compressed games, the optional cores and the web panel are
@@ -44,6 +46,7 @@ The TV remote is enough to use K'Os, and while you use it the button legend show
 | **OK** | Like **A** | **A** |
 | **OK**, held | Like **Y**: the options of a system or, in the game list, the next view | **A**, held down |
 | **BACK** | Like **B**; in the system list, whatever Android does with it | Opens the in-game menu |
+| **↓** in the game list (**→** in the column view) | The sheet of the game, with **More**; in an app system, **More** straight away | D-pad |
 | **MENU** | Settings, like **START** | **START** |
 | **Play/Pause** | — | **START** |
 
