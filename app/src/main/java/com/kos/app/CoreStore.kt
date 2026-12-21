@@ -53,6 +53,10 @@ object CoreStore {
     /** Núcleos cuya última descarga falló: la opción lo dice hasta el siguiente intento. */
     var failed by mutableStateOf(emptySet<String>())
 
+    /** Núcleos que CoreStore tiene descargados ahora (no los del APK): los ajustes ofrecen borrarlos. Se pone con [refresh]. */
+    var downloaded by mutableStateOf(emptySet<String>())
+        private set
+
     /** Núcleo cuyo aviso se acaba de enseñar, a la espera del OK que lo confirma. */
     var armed by mutableStateOf<String?>(null)
         private set
@@ -97,6 +101,18 @@ object CoreStore {
         def.alternatives.filterIsInstance<Launch.Builtin>()
             .firstOrNull { it.key in Emulators.missing && downloadable(it.core) && megabytes(it.core) != null }?.core
 
+    /**
+     * El núcleo integrado de [def] que CoreStore tiene descargado y se puede borrar. Solo mira [found] (por defecto,
+     * [downloaded]): no toca Android, así que vale en pruebas.
+     */
+    fun removable(def: SystemDef, found: Set<String> = downloaded): String? =
+        def.alternatives.filterIsInstance<Launch.Builtin>().firstOrNull { it.core in found && downloadable(it.core) }?.core
+
+    /** Vuelve a mirar qué núcleos hay descargados; el disco se lee fuera del hilo de la interfaz. */
+    suspend fun refresh(context: Context) {
+        downloaded = withContext(Dispatchers.IO) { CATALOG.map { it.core }.distinct().filter { installed(context, it) != null }.toSet() }
+    }
+
     fun busy(core: String): Boolean = core in progress
 
     /**
@@ -118,10 +134,15 @@ object CoreStore {
     /** Si el aviso de [core] sigue esperando su confirmación. */
     fun waiting(core: String): Boolean = armed == core
 
-    /** Borra el núcleo descargado; true si ya no está. */
+    /** Borra el núcleo descargado; true si ya no está. Mientras se baja no se toca: devuelve false. */
     fun remove(context: Context, core: String): Boolean {
+        if (busy(core)) return false
         val entry = entry(core) ?: return true
-        val file = fileOf(context, entry)
+        return delete(fileOf(context, entry))
+    }
+
+    /** Borra [file] aunque sea de solo lectura, y su temporal si quedó uno a medias; true si ya no está. */
+    internal fun delete(file: File): Boolean {
         file.setWritable(true)
         File(file.path + ".part").delete()
         return !file.exists() || file.delete()

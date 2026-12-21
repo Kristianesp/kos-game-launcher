@@ -36,10 +36,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.util.Date
 
@@ -102,7 +100,8 @@ fun StatusBar(modifier: Modifier = Modifier, color: Color, showClock: Boolean = 
         onDispose { context.unregisterReceiver(receiver) }
     }
 
-    val style = TextStyle(color = color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    // Con la tipografía de la interfaz, como el resto del texto.
+    val style = text(14, FontWeight.Bold, color)
     // Cápsulas estáticas (sin animación): hora a la izquierda, estado del equipo a la derecha.
     val shape = RoundedCornerShape(50)
     val pill = Modifier

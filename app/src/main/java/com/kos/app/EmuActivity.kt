@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
@@ -280,12 +281,37 @@ class EmuActivity : ComponentActivity() {
         state = stateFile(root, core, rom)
         savedSram = runCatching { sram.takeIf { it.isFile }?.readBytes() }.getOrNull()
 
+        // Un .zip o .7z se descomprime antes, fuera del hilo principal: los núcleos integrados no los abren (los de
+        // recreativas sí, y lo reciben tal cual). El guardado y los estados siguen saliendo del archivo original.
+        if (!needsUnpacking(core, rom)) return start(rom, rom)
+        lifecycleScope.launch {
+            val game = withContext(Dispatchers.IO) { runCatching { unpackedRom(rom, core, File(cacheDir, "roms")) } }
+            game.onSuccess { start(rom, it) }.onFailure { e ->
+                val problem = (e as? RomArchiveException)?.problem ?: ArchiveProblem.Broken
+                Log.w(TAG, "core=$core unpack_failed=$problem")
+                fail(
+                    when (problem) {
+                        ArchiveProblem.NoGame -> S.ROM_ARCHIVE_NO_GAME.s(rom.name)
+                        ArchiveProblem.TooBig -> S.ROM_ARCHIVE_TOO_BIG.s(rom.name, MAX_UNPACKED / (1024 * 1024))
+                        ArchiveProblem.Broken -> S.ROM_ARCHIVE_BROKEN.s(rom.name)
+                    },
+                )
+            }
+        }
+    }
+
+    /** Arranca el núcleo con [game]: el juego elegido, [rom], o lo descomprimido de él. */
+    private fun start(rom: File, game: File) {
+        val core = this.core
+        val root = Environment.getExternalStorageDirectory()
+        val saves = File(root, "RetroArch/saves")
+
         // El núcleo va por su nombre: sin extraer las bibliotecas (lo normal), no está en nativeLibraryDir y
         // el enlazador lo encuentra dentro del APK; extraídas, también lo busca allí.
         val data = GLRetroViewData(this).apply {
             // Uno descargado va por su ruta; los del APK, por su nombre.
             coreFilePath = CoreStore.path(this@EmuActivity, core)?.absolutePath ?: coreLibrary(core)
-            gameFilePath = rom.absolutePath
+            gameFilePath = game.absolutePath
             systemDirectory = File(root, "RetroArch/system").absolutePath
             savesDirectory = saves.absolutePath
             saveRAMState = savedSram
@@ -305,6 +331,8 @@ class EmuActivity : ComponentActivity() {
         // juego arranca sin cargar Compose. En las portátiles, como siempre, desde el principio.
         if (!isTelevision(this)) addMenu()
         setContentView(frame)
+        // Tras descomprimir, onStart ya pasó sin juego: el autoguardado empieza ahora.
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) startTimers()
 
         lifecycleScope.launch {
             // Contar cada fotograma despierta el hilo principal decenas de veces por segundo: solo para el
@@ -349,6 +377,10 @@ class EmuActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (view == null) return
+        startTimers()
+    }
+
+    private fun startTimers() {
         if (BuildConfig.DEBUG) handler.postDelayed(report, REPORT_MS)
         handler.postDelayed(autosave, AUTOSAVE_MS)
     }
@@ -619,11 +651,11 @@ class EmuActivity : ComponentActivity() {
         finish()
     }
 
-    /** Lo pedido no se puede abrir: aviso y fuera. */
-    private fun fail() {
+    /** Lo pedido no se puede abrir: aviso ([message], o el de siempre) y fuera. */
+    private fun fail(message: String? = null) {
         if (leaving) return
         val system = intent.getStringExtra(EXTRA_SYSTEM).let { id -> SYSTEMS.firstOrNull { it.id == id }?.name } ?: "K'Os"
-        Toast.makeText(this, S.LAUNCH_FAILED.s(system), Toast.LENGTH_LONG).show()
+        Toast.makeText(this, message ?: S.LAUNCH_FAILED.s(system), Toast.LENGTH_LONG).show()
         leaving = true
         finish()
     }

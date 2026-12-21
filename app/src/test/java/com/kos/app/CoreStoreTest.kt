@@ -76,6 +76,30 @@ class CoreStoreTest {
     }
 
     @Test
+    fun `only a downloaded core of the system can be removed`() {
+        fun def(id: String) = SYSTEMS.first { it.id == id }
+        assertEquals("snes9x", CoreStore.removable(def("snes"), setOf("snes9x")))
+        assertEquals("genesis_plus_gx", CoreStore.removable(def("megadrive"), setOf("snes9x", "genesis_plus_gx")))
+        // Sin descargar, o descargado el de otro sistema: nada que borrar.
+        assertNull(CoreStore.removable(def("snes"), emptySet()))
+        assertNull(CoreStore.removable(def("snes"), setOf("genesis_plus_gx", "fbneo")))
+        // Los que vienen en el APK no se descargan con CoreStore, así que nunca se ofrecen.
+        assertNull(CoreStore.removable(def("gbc"), setOf("mgba", "gambatte")))
+    }
+
+    @Test
+    fun `deleting removes a read-only core and its leftover temporary`() {
+        // receive lo deja de solo lectura, como en el aparato.
+        assertTrue(receive(bytes))
+        val part = File(target.path + ".part").apply { writeBytes(byteArrayOf(1)) }
+        assertTrue(CoreStore.delete(target))
+        assertFalse(target.exists())
+        assertFalse(part.exists())
+        // Ya borrado, o sin haberse bajado nunca: sigue sin estar, y eso es éxito.
+        assertTrue(CoreStore.delete(target))
+    }
+
+    @Test
     fun `a bad download keeps the core already installed`() {
         assertTrue(receive(bytes))
         assertFalse(receive(bytes, hash = "f".repeat(64)))

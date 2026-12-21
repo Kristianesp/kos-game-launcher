@@ -429,7 +429,7 @@ class MainActivity : ComponentActivity() {
         Dual.gamesSize = prefs.getInt("games_size", 2)
         Dual.videoSound = prefs.getBoolean("video_sound", true)
         Dual.saver = prefs.getInt("saver_delay", 20)
-        Dual.videos = prefs.getBoolean("videos", true)
+        Dual.videos = prefs.getBoolean("videos", !Lite)  // en la tele, apagados de fábrica: ahorran GPU
         Dual.videoDelay = prefs.getInt("video_delay", 2)
         Dual.main = this
         Dual.watch(this)
@@ -631,9 +631,7 @@ class MainActivity : ComponentActivity() {
         if (access && !ui.loading) findLabels(force = false)
         readRecipes()
         // Sin RetroArch (una tele recién puesta), los sistemas con núcleo integrado se abren con él.
-        lifecycleScope.launch {
-            Emulators.missing = withContext(Dispatchers.IO) { missingEmulators(applicationContext) }
-        }
+        lifecycleScope.launch { refreshCores() }
     }
 
     /** Fecha del emulators.json leído: al volver a K'Os solo se relee si ha cambiado (lo editan a mano). */
@@ -1581,6 +1579,8 @@ class MainActivity : ComponentActivity() {
 
     /** Deja elegida una opción que exista y, en los ajustes de un sistema, busca sus imágenes de etiqueta. */
     private fun tuneSystem() {
+        // Al abrir los ajustes o cambiar de sistema, un OK a medias sobre un núcleo (descargar o borrar) se olvida.
+        CoreStore.disarm()
         // Sin ningún sistema solo hay ajustes generales, pero la opción elegida también tiene que existir.
         val def = ui.current?.def
         if (def != null) readLook(def)
@@ -1815,7 +1815,10 @@ class MainActivity : ComponentActivity() {
         when (ui.settingsRow) {
             9 -> ui.update?.let { installUpdate(it) } ?: checkUpdate(silent = false)
             WEB_ROW -> if (delta > 0) openWebPanel()
-            CORE_ROW -> if (def != null && delta > 0) CoreStore.offer(def)?.let { downloadCore(it) }
+            CORE_ROW -> if (def != null && delta > 0) {
+                val offered = CoreStore.offer(def)
+                if (offered != null) downloadCore(offered) else CoreStore.removable(def)?.let { removeCore(it) }
+            }
             27, 28 -> {
                 val apps = ui.settingsRow == 28
                 ui.picker = Picker(if (apps) Pick.NewApps else Pick.NewGames, null, if (apps) S.PICK_NAME_APPS.s else S.PICK_NAME_GAMES.s, emptyList(), emptySet())
@@ -2045,6 +2048,10 @@ class MainActivity : ComponentActivity() {
             66 -> {
                 accentPick = step(AccentPick.entries, accentPick, delta)
                 prefs.edit().putString("accent", accentPick.name).apply()
+            }
+            FONT_ROW -> {
+                fontPick = step(FontPick.entries, fontPick, delta)
+                prefs.edit().putString("font", fontPick.name).apply()
             }
             6 -> {
                 val sort = step(Sort.entries, ui.sort, delta)
@@ -2472,13 +2479,41 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val ok = CoreStore.download(applicationContext, core)
             if (ok) {
-                // Se vuelve a mirar entero: restar solo este podía cruzarse con la comprobación de onResume.
-                Emulators.missing = withContext(Dispatchers.IO) { missingEmulators(applicationContext) }
-                // La opción desaparece al instalarse: el foco pasa al emulador, que ya ofrece el núcleo.
+                refreshCores()
+                // La opción pasa a ofrecer borrar el núcleo: el foco va al emulador, que ya lo ofrece, y un OK repetido no borra.
                 if (ui.settingsRow == CORE_ROW) ui.settingsRow = 8
             }
             ui.message = if (ok) S.CORE_READY.s(name) else S.CORE_FAILED.s(name)
         }
+    }
+
+    /** Primer OK: pide confirmar. Segundo OK: borra el núcleo descargado y la opción vuelve a ofrecer la descarga. */
+    private fun removeCore(core: String) {
+        if (CoreStore.busy(core)) return
+        val name = CORE_NAMES[core] ?: core
+        if (!CoreStore.confirm(core)) { ui.message = S.CORE_DELETE_NOTICE.s(name); return }
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { CoreStore.remove(applicationContext, core) }
+            refreshCores()
+            // Quien lo tenía elegido a mano (también los otros sistemas del mismo núcleo) vuelve a su emulador de siempre.
+            val key = Launch.Builtin(core).key
+            if (ok && key in Emulators.missing) for (id in Emulators.chosen.filterValues { it == key }.keys) {
+                Emulators.chosen.remove(id)
+                prefs.edit().remove("emu_$id").apply()
+                SYSTEMS.firstOrNull { it.id == id }?.let { readLook(it) }
+            }
+            // Un OK de más durante el borrado no debe quedar armado para la descarga que la opción ofrece ahora.
+            CoreStore.disarm()
+            // Si el núcleo también viene en el APK, la opción desaparece: el foco pasa al emulador.
+            if (ui.settingsRow == CORE_ROW && ui.current?.def?.let { CoreStore.offer(it) ?: CoreStore.removable(it) } == null) ui.settingsRow = 8
+            ui.message = if (ok) S.CORE_DELETED.s(name) else S.CORE_DELETE_FAILED.s(name)
+        }
+    }
+
+    /** Se vuelve a mirar entero qué núcleos faltan y cuáles hay descargados: restar solo uno podía cruzarse con la comprobación de onResume. */
+    private suspend fun refreshCores() {
+        Emulators.missing = withContext(Dispatchers.IO) { missingEmulators(applicationContext) }
+        CoreStore.refresh(applicationContext)
     }
 
     /**

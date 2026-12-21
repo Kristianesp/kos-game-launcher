@@ -40,7 +40,7 @@ class SettingsBackupTest {
             "show_clock", "show_battery", "hidden_systems", "pad_nintendo", "quick_keys", "keep_game", "reflections", "vfx",
             "cart_sounds", "scrape_auto", "scrape_region", "scrape_Cover", "card_back", "theme", "eq", "eq_manual", "lang", "backdrop",
             "backdrop_custom", "accent", "model_gbc", "crop_gba", "upright_gba", "filter_gba", "frame_gba", "stage_size",
-            "stage_covers", "list_size", "games_size", "video_sound", "saver_delay", "videos", "video_delay", "boxes3d",
+            "stage_covers", "list_size", "games_size", "video_sound", "saver_delay", "videos", "video_delay", "boxes3d", "font",
         )
         for (key in written) assertNotNull("$key debería viajar", ruleFor(key, rules))
         val kept = listOf(
@@ -148,6 +148,9 @@ class SettingsBackupTest {
         assertEquals(BackupProblem.Value, why(check("backdrop", "")))
         assertEquals(BackupProblem.Value, why(check("backdrop", "A".repeat(33))))
         assertEquals(BackupProblem.Value, why(check("accent", "Rojo\n")))
+        // Cada tipografía viaja por su nombre de enum; uno con espacios o signos no pasaría.
+        for (pick in FontPick.entries) assertTrue(pick.name, check("font", pick.name) is BackupCheck.Ok)
+        assertEquals(BackupProblem.Value, why(check("font", "Press Start 2P")))
         assertTrue(check("backdrop_custom", "Four|265,75,90|330,80,95|220,85,85|180,85,90") is BackupCheck.Ok)
         assertTrue(check("backdrop_custom", "Solid|265,75,90") is BackupCheck.Ok)
         assertEquals(BackupProblem.Value, why(check("backdrop_custom", "Four|a,b,c")))

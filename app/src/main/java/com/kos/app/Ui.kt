@@ -68,7 +68,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -146,6 +145,8 @@ internal fun popColors(def: SystemDef): Pair<Color, Color> = POP.getOrPut("${def
 /** Fondo y acento elegidos en los ajustes. */
 internal var backdropPick by mutableStateOf(Backdrop.Console)
 internal var accentPick by mutableStateOf(AccentPick.Auto)
+/** La tipografía de toda la interfaz: [text] la lee, así que al cambiarla se repinta todo. */
+internal var fontPick by mutableStateOf(FontPick.System)
 /** Los colores de [Backdrop.Custom]. */
 internal var customPaint by mutableStateOf(Paint.START)
 
@@ -157,6 +158,7 @@ internal fun loadSkin(prefs: android.content.SharedPreferences) {
     skin = Theme.entries.getOrElse(prefs.getInt("theme", 0)) { Theme.Dark }
     backdropPick = Backdrop.entries.firstOrNull { it.name == prefs.getString("backdrop", null) } ?: Backdrop.Console
     accentPick = AccentPick.entries.firstOrNull { it.name == prefs.getString("accent", null) } ?: AccentPick.Auto
+    fontPick = FontPick.entries.firstOrNull { it.name == prefs.getString("font", null) } ?: FontPick.System
     customPaint = Paint.read(prefs.getString("backdrop_custom", null))
 }
 
@@ -189,10 +191,10 @@ internal val Muted: Color get() = skin.muted
 private val tone: Color? get() = backdropPick.takeIf { skin.vivid && it != Backdrop.Console }?.let { Color(if (it == Backdrop.Custom) customPaint.corners[2] else it.bottom) }
 internal val Panel: Color get() = tone?.let { lerp(it, Color.Black, 0.45f) } ?: skin.panel
 internal val Groove: Color get() = tone?.let { lerp(it, Color.White, 0.16f) } ?: skin.track
-private val Display = FontFamily.SansSerif
 
+/** Estilo del texto de la interfaz, con la tipografía elegida y su factor de tamaño. */
 internal fun text(size: Int, weight: FontWeight = FontWeight.Normal, color: Color = Paper, align: TextAlign = TextAlign.Start) =
-    TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = Display, textAlign = align)
+    TextStyle(color = color, fontSize = (size * fontPick.scale).sp, fontWeight = weight, fontFamily = fontPick.family, fontSynthesis = fontPick.synthesis, textAlign = align)
 
 /**
  * La interfaz está dibujada para 620 × 540 dp. En otras pantallas se escala entera para que
@@ -1105,7 +1107,7 @@ private fun SystemTile(system: GameSystem, style: CardStyle, art: java.io.File?,
         else BasicText(
             system.def.short,
             style = text(10, FontWeight.Black, Color.White, TextAlign.Center)
-                .copy(fontSize = (size.value * if (system.def.short.length > 3) 0.22f else 0.30f).sp),
+                .copy(fontSize = (size.value * (if (system.def.short.length > 3) 0.22f else 0.30f) * fontPick.scale).sp),
             maxLines = 1,
         )
     }
@@ -1237,7 +1239,7 @@ private fun TileMark(def: SystemDef, logo: java.io.File?, ink: Color, side: Dp, 
         }
         if (solid == true) BasicText(
             def.short,
-            style = text(10, FontWeight.Black, ink, TextAlign.Center).copy(fontSize = (side.value * if (def.short.length > 3) 0.22f else 0.30f).sp),
+            style = text(10, FontWeight.Black, ink, TextAlign.Center).copy(fontSize = (side.value * (if (def.short.length > 3) 0.22f else 0.30f) * fontPick.scale).sp),
             maxLines = 1,
         )
     }

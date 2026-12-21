@@ -85,8 +85,14 @@ const val GENERAL_ROW = 99
 /** «Panel web» en los ajustes generales: abre su pantalla, con el servidor en marcha mientras se ve. */
 const val WEB_ROW = 98
 
-/** «Descargar núcleo» en las opciones de un sistema: solo mientras falte su núcleo integrado y se pueda bajar (ver [CoreStore]). */
+/**
+ * «Descargar núcleo» en las opciones de un sistema: solo mientras falte su núcleo integrado y se pueda bajar; una vez
+ * descargado con [CoreStore] (no si viene en el APK), la misma fila ofrece borrarlo.
+ */
 const val CORE_ROW = 97
+
+/** «Tipografía» en los ajustes generales: la fuente de toda la interfaz. */
+const val FONT_ROW = 96
 
 /** La consola cuyo modelo cambia la opción [id]: la del sistema abierto (68) o la de su fila en los generales. */
 fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
@@ -99,7 +105,7 @@ fun modelDef(ui: UiState, def: SystemDef?, id: Int): SystemDef? =
 fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (section) {
     // Aspecto: cómo se ve K'Os. Juegos: su lista. Emulación: lo que pasa con el juego abierto.
     Section.Look -> listOf(
-        group(null, 23, 65, 67.takeIf { backdropPick == Backdrop.Custom }, 66), group(S.GROUP_BAR, 61, 62),
+        group(null, 23, 65, 67.takeIf { backdropPick == Backdrop.Custom }, 66, FONT_ROW), group(S.GROUP_BAR, 61, 62),
         group(S.GROUP_EFFECTS, 30, 21), group(S.GROUP_BUTTONS, 7, 59),
     )
     Section.Systems -> listOf(
@@ -125,7 +131,7 @@ fun sectionGroups(section: Section, ui: UiState): List<SettingsGroup> = when (se
 
 /** Opciones de un sistema (Y). Lo que no se puede elegir en él no sale. */
 fun systemGroups(def: SystemDef, ui: UiState): List<SettingsGroup> = listOf(
-    group(S.GROUP_OPEN, 8, CORE_ROW.takeIf { CoreStore.offer(def) != null }, 29, 60, 14.takeIf { Dual.available }),
+    group(S.GROUP_OPEN, 8, CORE_ROW.takeIf { CoreStore.offer(def) != null || CoreStore.removable(def) != null }, 29, 60, 14.takeIf { Dual.available }),
     group(S.GROUP_SCREEN, 0.takeIf { filtersFor(def).size > 1 }, 1.takeIf { framesFor(def).size > 1 }),
     group(S.TAB_MEDIA, 25.takeIf { hasMedia(def) }, 11.takeIf { hasCartridge(def) }, 12.takeIf { canTurn(def) }),
     // El modelo, solo con las tarjetas realistas, que son las que lo enseñan.
@@ -171,6 +177,7 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
         65 -> Setting(S.BACKDROP.s, S.HELP_BACKDROP.s, Backdrop.entries.map { it.label }, backdropPick.ordinal, swatches = Backdrop.entries.map { when (it) { Backdrop.Console -> emptyList(); Backdrop.Custom -> customPaint.corners.let { c -> listOf(c[0], c[3]) }; else -> listOf(it.top, it.bottom) } })
         67 -> act(S.PAINT_EDIT, S.HELP_PAINT_EDIT, customPaint.mode.label)
         66 -> Setting(S.ACCENT.s, S.HELP_ACCENT.s, AccentPick.entries.map { it.label }, accentPick.ordinal, swatches = AccentPick.entries.map { if (it.color == 0L) emptyList() else listOf(it.color) })
+        FONT_ROW -> pick(S.FONT, S.HELP_FONT, FontPick.entries.map { it.label }, fontPick.ordinal)
         61 -> flip(S.CLOCK, S.HELP_CLOCK, ui.clock)
         62 -> flip(S.BATTERY, S.HELP_BATTERY, ui.battery)
         // En los generales la fila lleva el nombre de la consola; en los de un sistema ya se sabe cuál es.
@@ -186,13 +193,19 @@ fun settingOf(context: Context, ui: UiState, system: GameSystem?, id: Int): Sett
             S.EMULATOR, S.HELP_EMULATOR,
             def.options.map { it.label + if (installed(context, it)) "" else "  (${S.NOT_INSTALLED.s})" }, def.options.indexOf(def.active),
         )
-        CORE_ROW -> def?.let { CoreStore.offer(it) }?.let { core ->
-            val name = CORE_NAMES[core] ?: core
-            val value = CoreStore.progress[core]?.let { S.CORE_PROGRESS.s(it) }
-                ?: if (CoreStore.waiting(core)) S.CORE_CONFIRM.s
-                else if (core in CoreStore.failed) S.CORE_RETRY.s
-                else S.CORE_DOWNLOAD.s(CoreStore.megabytes(core) ?: 0)
-            Setting(Launch.Builtin(core).label, S.CORE_HELP.s(name), value = value)
+        CORE_ROW -> def?.let { d ->
+            CoreStore.offer(d)?.let { core ->
+                val name = CORE_NAMES[core] ?: core
+                val value = CoreStore.progress[core]?.let { S.CORE_PROGRESS.s(it) }
+                    ?: if (CoreStore.waiting(core)) S.CORE_CONFIRM.s
+                    else if (core in CoreStore.failed) S.CORE_RETRY.s
+                    else S.CORE_DOWNLOAD.s(CoreStore.megabytes(core) ?: 0)
+                Setting(Launch.Builtin(core).label, S.CORE_HELP.s(name), value = value)
+            } ?: CoreStore.removable(d)?.let { core ->
+                // Descargado con CoreStore: la misma fila pasa a ofrecer borrarlo, con el mismo doble OK.
+                val value = if (CoreStore.waiting(core)) S.CORE_DELETE_CONFIRM.s else S.CORE_DELETE.s(CoreStore.megabytes(core) ?: 0)
+                Setting(Launch.Builtin(core).label, S.CORE_DELETE_HELP.s(CORE_NAMES[core] ?: core), value = value)
+            }
         } ?: none
         9 -> act(S.UPDATE, S.HELP_UPDATE, ui.updateStatus.ifEmpty { ui.update?.let { S.UPDATE_INSTALL.s(it.version) } ?: "${ui.version}  ·  ${S.UPDATE_CHECK.s}" })
         10 -> act(S.IN_GAME_MENU, S.HELP_IN_GAME, if (ui.gameKeys) "SELECT + START" else S.IN_GAME_ENABLE.s)
@@ -314,7 +327,7 @@ private fun Rail(chosen: Section, focused: Boolean, panel: Color, accent: Color)
 /** Dibujos de los iconos, a trazo y por código. */
 private enum class G {
     Look, Systems, Games, Dual, Download, Sliders, Sparkle, Reflect, Legend, Clock, Power, Layout, Size, Card, Frame, Plus, Apps,
-    View, Image, Sort, Play, Sound, Note, Bookmark, Bolt, Person, Globe, Update, Pad, Chip, Filter, Crop, Turn, Label,
+    View, Image, Sort, Play, Sound, Note, Bookmark, Bolt, Person, Globe, Update, Pad, Chip, Filter, Crop, Turn, Label, Type,
 }
 
 /** Un icono: su dibujo sobre un cuadrado de color, como los de los ajustes de un teléfono. */
@@ -350,7 +363,7 @@ private fun iconOf(id: Int): Icon = when (id) {
     56 -> Icon(G.View, BLUE); 3, 31 -> Icon(G.Image, PINK); 6 -> Icon(G.Sort, ORANGE)
     15 -> Icon(G.Play, RED); 51 -> Icon(G.Sound, GREEN); 33 -> Icon(G.Note, PURPLE); 54 -> Icon(G.Bookmark, BLUE); 55 -> Icon(G.Bolt, YELLOW)
     13, 14 -> Icon(G.Dual, TEAL); 34 -> Icon(G.Person, BLUE); 36 -> Icon(G.Globe, GREEN); 5 -> Icon(G.Globe, BLUE)
-    65 -> Icon(G.Image, ORANGE); 67 -> Icon(G.Sliders, PURPLE); 66 -> Icon(G.Sparkle, PINK)
+    65 -> Icon(G.Image, ORANGE); 67 -> Icon(G.Sliders, PURPLE); 66 -> Icon(G.Sparkle, PINK); FONT_ROW -> Icon(G.Type, TEAL)
     61 -> Icon(G.Clock, BLUE); 62 -> Icon(G.Bolt, GREEN); 63, 64 -> Icon(G.Systems, GREY)
     GENERAL_ROW -> Icon(G.Sliders, INDIGO)
     WEB_ROW -> Icon(G.Globe, TEAL)
@@ -421,6 +434,8 @@ private fun DrawScope.glyph(glyph: G, tint: Color) {
         G.Crop -> { path(0.26f, 0.04f, 0.26f, 0.74f, 0.96f, 0.74f); path(0.04f, 0.26f, 0.74f, 0.26f, 0.74f, 0.96f) }
         G.Turn -> { arc(180f, 270f, 0.14f); path(0.66f, 0.7f, 0.48f, 0.86f, 0.66f, 1f) }
         G.Label -> { path(0.08f, 0.08f, 0.5f, 0.08f, 0.92f, 0.5f, 0.5f, 0.92f, 0.08f, 0.5f, 0.08f, 0.08f); dot(0.3f, 0.3f, 0.07f) }
+        // Una T con su pie: la letra.
+        G.Type -> { path(0.12f, 0.16f, 0.88f, 0.16f); path(0.5f, 0.16f, 0.5f, 0.86f); path(0.32f, 0.86f, 0.68f, 0.86f) }
     }
 }
 
@@ -550,8 +565,8 @@ private fun Groups(ui: UiState, system: GameSystem?, groups: List<SettingsGroup>
 private fun Option(id: Int, setting: Setting, selected: Boolean, width: Dp, accent: Color, arrows: Boolean) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Se miran los anchos una vez por texto: hasta tres valores, si caben junto al nombre.
-    val segments = remember(setting.name, setting.options, width, density) {
+    // Se miran los anchos una vez por texto y tipografía: hasta tres valores, si caben junto al nombre.
+    val segments = remember(setting.name, setting.options, width, density, fontPick) {
         setting.options.size in 2..3 && with(density) {
             val name = measurer.measure(setting.name, text(16, FontWeight.Bold)).size.width.toDp()
             val all = setting.options.fold(0.dp) { sum, option -> sum + measurer.measure(option, text(13, FontWeight.Bold)).size.width.toDp() + 20.dp }

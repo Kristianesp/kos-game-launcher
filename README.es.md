@@ -151,6 +151,9 @@ depende del gusto o del tamaño de la pantalla se ajusta desde el mando:
 - **Colores a tu gusto.** **Ajustes › Aspecto › Fondo** elige los colores del fondo: los de cada consola o una de doce parejas iguales para todas (Atardecer, Lava, Miel, Lima, Bosque, Aurora, Océano, Medianoche, Galaxia, Neón, Chicle y Grafito). En Pop se ven enteros; en Oscuro y Claro, suaves; OLED sigue en negro. **Acento** cambia el color de lo elegido, los interruptores y el resplandor: automático (a juego con el fondo), el de cada consola o uno de nueve colores. Los cartuchos y las tarjetas no cambian.
   ![Los doce fondos de Pop: de Atardecer a Grafito](docs/fondos.png)
 - **Tu propio fondo.** Con **Fondo › Personalizado** se abre un editor sobre el propio fondo: un color **sólido**, **dos colores** (arriba y abajo) o uno en cada una de las **cuatro esquinas**, mezclados en un degradado. De cada color se cambian el tono, la intensidad y el brillo, y se ve al momento en toda la pantalla; **L1 / R1** pasan de una esquina a otra. El brillo llega hasta donde el texto sigue leyéndose. Se vuelve a él en **Colores del fondo**.
+- **Tu propia tipografía.** **Ajustes › Aspecto › Tipografía** cambia la letra de toda la interfaz, también la del menú dentro del juego: la del sistema (por defecto) o una de diez tipografías incluidas, desde redondeadas (Baloo 2, Lilita One) hasta píxeles de recreativa (Press Start 2P). Las anchas se pintan un poco más pequeñas para que los textos sigan cabiendo.
+
+  ![Los ajustes en Baloo 2 y en Press Start 2P](docs/tipografias.png)
 - **Sistemas ocultos.** En las opciones de un sistema (**Y**), *Ocultar este sistema* lo quita del menú de sistemas, de favoritos, de las colecciones y de los recientes; sus archivos se quedan donde están. **Ajustes › Sistemas › Sistemas ocultos** enseña todos los sistemas encontrados: los marcados siguen ocultos; desmárcalos para que vuelvan.
 - **Brillo y animaciones.** El sistema o juego elegido lleva un aura del color de su sistema, entra con un pequeño rebote, lo cruza un barrido de luz y flota levemente unos segundos tras cada pulsación; luego se queda quieto, así que en reposo no gasta nada. Los fondos llevan luz de estudio con la paleta de cada consola, y los menús, la leyenda de botones y la barra de estado tienen un acabado más limpio. Se desactiva en **Ajustes › Aspecto › Brillo y animaciones** para un aspecto fijo; en el tema OLED el fondo sigue en negro puro y solo brilla lo elegido. Los demás elementos se atenúan para dar profundidad, la tecla **A** brilla y cada tecla de la leyenda se ilumina al pulsar su botón. El menú del juego (**SELECT + START**) comparte el mismo aspecto.
 - **Cajas de los juegos con grosor.** En el carrusel 3D, las carátulas son cajas con las proporciones reales de cada sistema: cartón de Game Boy, NES o Super Nintendo (apaisada), estuche de DVD, caja de CD, las de Mega Drive, Master System, Nintendo DS o PSP… y una caja propia para las recreativas (Arcade, CPS, Naomi, Atomiswave) y Pico-8, que nunca la tuvieron. Las de los lados enseñan el canto, teñido del color principal de cada carátula, y se van haciendo más pequeñas cuanto más lejos están. Si la carátula no tiene la forma de la caja de su sistema, manda la carátula. El reflejo en el suelo, con su lomo, se puede quitar en **Ajustes › Aspecto** para ganar fluidez en consolas modestas.
@@ -482,8 +485,13 @@ Lo que tiene la versión de tele:
 - **Los juegos se abren dentro de K'Os**, sin instalar RetroArch ni otro emulador. Núcleos integrados: **Game Boy,
   Game Boy Color y Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm) y **PlayStation** (PCSX-ReARMed). Cada sistema
   usa su núcleo integrado cuando su emulador habitual no está instalado; se elige en las opciones del sistema (**Emulador**). Los demás
-  sistemas siguen necesitando su emulador, como en una consola.
-- **Menú dentro del juego**: continuar, guardar estado, cargar estado, reiniciar y salir. Se abre con **ATRÁS** en el
+  sistemas siguen necesitando su emulador, como en una consola. Los juegos en **`.zip` o `.7z`** también se abren: K'Os
+  saca antes el ROM (los de recreativas se pasan tal cual).
+- **Núcleos opcionales**: Super Nintendo (Snes9x), Mega Drive, Master System y Game Gear (Genesis Plus GX) y Neo Geo
+  y recreativas (FinalBurn Neo) no van dentro del APK por su licencia no comercial; las opciones del sistema ofrecen
+  descargarlos, con un aviso, y borrarlos después.
+- **Menú dentro del juego**: continuar, cuatro ranuras de estado, cambio de disco, las opciones del propio núcleo,
+  reiniciar y salir. Un segundo mando juega como jugador 2. Se abre con **ATRÁS** en el
   mando de la tele o con **SELECT + START** en un mando de juego. Las partidas guardadas van a `RetroArch/saves` (los
   mismos archivos que usa RetroArch) y los estados a `RetroArch/kos/states`. Las BIOS se leen de `RetroArch/system`
   (PlayStation va mejor con la suya).
@@ -491,10 +499,12 @@ Lo que tiene la versión de tele:
   ajustes y **OK** mantenido para las opciones de un sistema. La leyenda de botones enseña las teclas del mando.
 - **Panel web** (**Ajustes › K'Os › Panel web**): la tele enseña una dirección, un PIN y un código QR; ábrelo desde un
   ordenador o un móvil de la misma red para ver el espacio libre, subir y borrar juegos y BIOS, ver las apps
-  instaladas y enviar un APK para instalarlo (la tele siempre pregunta antes de instalar). Va por HTTP sin cifrar,
+  instaladas, desinstalar una o enviar un APK para instalarlo (la tele siempre pregunta antes de instalar o
+  desinstalar), y guardar o recuperar los ajustes de K'Os en un archivo (sin contraseñas ni rutas). Va por HTTP sin cifrar,
   solo para tu red, y se cierra al salir de la pantalla.
 - **Más ligero en la tele**: K'Os nota que está en una tele y pinta el fondo y los efectos de una forma más barata,
-  y suelta sus imágenes mientras hay un juego abierto. En las consolas no cambia nada.
+  y suelta sus imágenes mientras hay un juego abierto. Los vídeos de los juegos empiezan apagados en la tele
+  (**Ajustes › Juegos**). En las consolas no cambia nada.
 
 A tener en cuenta:
 
@@ -503,7 +513,7 @@ A tener en cuenta:
 - Un APK hecho solo para 64 bits no se instala en una tele de 32; el panel web lo avisa al subirlo.
 - Desde Android 14, K'Os no puede cerrar las otras apps que quedan en segundo plano; lo hace el sistema por su cuenta.
 
-El motor integrado (mGBA y FCEUmm) y el panel web van también en el APK de las consolas.
+El motor integrado (mGBA y FCEUmm), su menú dentro del juego, los juegos comprimidos, los núcleos opcionales y el panel web van también en el APK de las consolas.
 
 ## Instalación
 
@@ -629,6 +639,7 @@ los juegos más cercanos al elegido. Se para al abrir un juego y no deja nada en
 | `Status.kt` | Barra de estado |
 | `PaintPanel.kt` | Editor del fondo personalizado y degradado de cuatro esquinas |
 | `Pop.kt` | Colores del tema Pop y de las baldosas de color: vivos y legibles con texto blanco |
+| `Fonts.kt` | Tipografías de toda la interfaz (Ajustes › Aspecto › Tipografía) |
 | `Strings.kt` | Traducciones de la interfaz |
 | `Shelves.kt` | Favoritos, colecciones, sistemas de apps y teclado |
 | `Ui.kt`, `MainActivity.kt` | Interfaz y manejo con mando |
@@ -654,6 +665,7 @@ de estas fuentes, cada una con su propia licencia:
 - Logos y mandos: tema [Carbon](https://github.com/RetroPie/es-theme-carbon) de RetroPie y una réplica del tema Slate de ES-DE.
 - Estilo Realista: imágenes propias de K'Os (`art/real`, y las cajas en `art/real/box`), generadas con Qwen Image a partir de fotos de referencia; uso no comercial. Los nombres y logotipos que aparecen son marcas de sus dueños.
 - Consolas: [temas de Recalbox](https://github.com/recalbox/recalbox-themes) y tema [Carbon](https://github.com/fabricecaruso/es-theme-carbon) de Batocera.
+- Tipografías (**Ajustes › Aspecto › Tipografía**), incluidas en la app: Poppins, Russo One, Lilita One, Righteous, Titan One, Bungee, Audiowide, Baloo 2, Orbitron y Press Start 2P, todas con la licencia [SIL Open Font License 1.1](https://openfontlicense.org); el texto de la licencia de cada una está en `licenses/fonts/`.
 
 Los nombres de consolas y emuladores son marcas de sus propietarios y se usan solo para identificar los sistemas.
 

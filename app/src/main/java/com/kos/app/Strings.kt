@@ -81,6 +81,29 @@ enum class S(private vararg val t: String) {
         "Impossible de télécharger {0} : vérifiez la connexion et réessayez", "{0} konnte nicht geladen werden: Verbindung prüfen und erneut versuchen",
         "Impossibile scaricare {0}: controlla la connessione e riprova", "Não foi possível transferir {0}: verifica a ligação e tenta de novo",
     ),
+    CORE_DELETE(
+        "Core downloaded · {0} MB · Delete", "Núcleo descargado · {0} MB · Borrar", "Cœur téléchargé · {0} Mo · Supprimer",
+        "Core geladen · {0} MB · Löschen", "Core scaricato · {0} MB · Elimina", "Núcleo transferido · {0} MB · Apagar",
+    ),
+    CORE_DELETE_HELP(
+        "{0} was downloaded by K'Os. Press OK twice to delete it; you can download it again whenever you want.",
+        "{0} se descargó con K'Os. Pulsa OK dos veces para borrarlo; podrás volver a descargarlo cuando quieras.",
+        "{0} a été téléchargé par K'Os. Appuyez deux fois sur OK pour le supprimer ; vous pourrez le télécharger à nouveau quand vous voulez.",
+        "{0} wurde von K'Os geladen. Zum Löschen zweimal OK drücken; du kannst ihn jederzeit wieder laden.",
+        "{0} è stato scaricato da K'Os. Premi OK due volte per eliminarlo; potrai scaricarlo di nuovo quando vuoi.",
+        "{0} foi transferido pelo K'Os. Prime OK duas vezes para o apagar; podes transferi-lo outra vez quando quiseres.",
+    ),
+    CORE_DELETE_CONFIRM(
+        "OK again to delete", "OK otra vez para borrar", "OK à nouveau pour supprimer", "Noch einmal OK zum Löschen", "Di nuovo OK per eliminare", "OK outra vez para apagar",
+    ),
+    CORE_DELETE_NOTICE(
+        "Press OK again to delete {0}", "Pulsa OK otra vez para borrar {0}", "Appuyez à nouveau sur OK pour supprimer {0}",
+        "Erneut OK drücken, um {0} zu löschen", "Premi di nuovo OK per eliminare {0}", "Prime OK outra vez para apagar {0}",
+    ),
+    CORE_DELETED("{0} deleted", "{0} borrado", "{0} supprimé", "{0} gelöscht", "{0} eliminato", "{0} apagado"),
+    CORE_DELETE_FAILED(
+        "Couldn't delete {0}", "No se pudo borrar {0}", "Impossible de supprimer {0}", "{0} konnte nicht gelöscht werden", "Impossibile eliminare {0}", "Não foi possível apagar {0}",
+    ),
     ONLY_EMULATOR(
         "{0} has no other emulator to choose", "{0} no tiene otro emulador para elegir", "{0} n'a pas d'autre émulateur au choix",
         "Für {0} gibt es keinen anderen Emulator", "{0} non ha altri emulatori tra cui scegliere", "{0} não tem outro emulador para escolher",
@@ -653,6 +676,16 @@ enum class S(private vararg val t: String) {
         "Colore dell'elemento scelto, degli interruttori e del bagliore. Automatico si abbina allo sfondo.",
         "Cor do item escolhido, dos interruptores e do brilho. Automático combina com o fundo.",
     ),
+    FONT("Typeface", "Tipografía", "Police", "Schriftart", "Carattere", "Tipo de letra"),
+    HELP_FONT(
+        "Font for the whole interface: the system's or one of ten free fonts. The very wide ones show less text.",
+        "Letra de toda la interfaz: la del sistema o una de diez fuentes libres. Las muy anchas muestran menos texto.",
+        "Police de toute l'interface : celle du système ou l'une de dix polices libres. Les très larges montrent moins de texte.",
+        "Schrift der ganzen Oberfläche: die des Systems oder eine von zehn freien Schriften. Sehr breite zeigen weniger Text.",
+        "Carattere di tutta l'interfaccia: quello di sistema o uno di dieci caratteri liberi. Quelli molto larghi mostrano meno testo.",
+        "Tipo de letra de toda a interface: o do sistema ou uma de dez fontes livres. As muito largas mostram menos texto.",
+    ),
+    FONT_SYSTEM("System", "Del sistema", "Du système", "Vom System", "Di sistema", "Do sistema"),
     PER_CONSOLE("Each console's", "De cada consola", "De chaque console", "Je nach Konsole", "Di ogni console", "De cada consola"),
     BACK_CUSTOM("Custom", "Personalizado", "Personnalisé", "Eigener", "Personalizzato", "Personalizado"),
     PAINT_EDIT("Background colours", "Colores del fondo", "Couleurs du fond", "Hintergrundfarben", "Colori dello sfondo", "Cores do fundo"),
@@ -1071,6 +1104,21 @@ enum class S(private vararg val t: String) {
         "Couldn't open {0}: the emulator is missing or rejects the game", "No se pudo abrir {0}: falta el emulador o no acepta el juego",
         "Impossible d'ouvrir {0} : l'émulateur manque ou refuse le jeu", "{0} ließ sich nicht öffnen: Der Emulator fehlt oder lehnt das Spiel ab",
         "Impossibile aprire {0}: manca l'emulatore o non accetta il gioco", "Não foi possível abrir {0}: falta o emulador ou não aceita o jogo",
+    ),
+    ROM_ARCHIVE_NO_GAME(
+        "Couldn't open {0}: it has no game inside, or more than one", "No se pudo abrir {0}: no lleva ningún juego dentro o lleva más de uno",
+        "Impossible d'ouvrir {0} : il ne contient aucun jeu, ou plus d'un", "{0} ließ sich nicht öffnen: Es enthält kein Spiel oder mehr als eins",
+        "Impossibile aprire {0}: non contiene alcun gioco, o ne contiene più di uno", "Não foi possível abrir {0}: não tem nenhum jogo lá dentro, ou tem mais de um",
+    ),
+    ROM_ARCHIVE_TOO_BIG(
+        "Couldn't open {0}: the game inside is over {1} MB", "No se pudo abrir {0}: el juego que lleva dentro pasa de {1} MB",
+        "Impossible d'ouvrir {0} : le jeu qu'il contient dépasse {1} Mo", "{0} ließ sich nicht öffnen: Das Spiel darin ist größer als {1} MB",
+        "Impossibile aprire {0}: il gioco al suo interno supera {1} MB", "Não foi possível abrir {0}: o jogo lá dentro passa de {1} MB",
+    ),
+    ROM_ARCHIVE_BROKEN(
+        "Couldn't unpack {0}: the file is damaged, protected or in an unsupported format", "No se pudo descomprimir {0}: el archivo está dañado, protegido o en un formato no admitido",
+        "Impossible de décompresser {0} : le fichier est endommagé, protégé ou dans un format non pris en charge", "{0} ließ sich nicht entpacken: Die Datei ist beschädigt, geschützt oder in einem nicht unterstützten Format",
+        "Impossibile decomprimere {0}: il file è danneggiato, protetto o in un formato non supportato", "Não foi possível descomprimir {0}: o ficheiro está danificado, protegido ou num formato não suportado",
     ),
     FILTERS_ELSEWHERE(
         "{0} filters are set in its emulator", "Los filtros de {0} se ajustan en su emulador", "Les filtres de {0} se règlent dans son émulateur",

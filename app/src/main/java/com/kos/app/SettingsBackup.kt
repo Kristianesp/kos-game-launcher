@@ -78,6 +78,7 @@ fun backupRules(
     put("video_delay", whole(0, 60))
     put("backdrop", shaped(32, NAME))
     put("accent", shaped(32, NAME))
+    put("font", shaped(32, NAME))
     put("backdrop_custom", shaped(120, PAINT))
     put("eq_manual", shaped(80, GAINS))
     // Sistemas ocultos: solo identificadores, sin rutas.

@@ -161,6 +161,9 @@ on taste or screen size can be adjusted from the controller:
 - **Your own colours.** **Settings › Look › Background** picks the background colours: each console's own, or one of twelve pairs shared by all (Sunset, Lava, Honey, Lime, Forest, Aurora, Ocean, Midnight, Galaxy, Neon, Bubblegum and Graphite). They show in full in Pop and softly in Dark and Light; OLED stays black. **Accent** changes the colour of the selected item, the switches and the glow: automatic (to go with the background), each console's, or one of nine colours. Cartridges and cards do not change.
   ![Pop's twelve backgrounds, from Sunset to Graphite](docs/fondos.png)
 - **Your own background.** **Background › Custom** opens an editor over the background itself: a **solid** colour, **two colours** (top and bottom) or one in each of the **four corners**, blended into a gradient. Each colour has its hue, strength and brightness, and changes show at once on the whole screen; **L1 / R1** go from one corner to the next. Brightness stops where text would no longer be readable. Come back to it in **Background colours**.
+- **Your own typeface.** **Settings › Look › Typeface** changes the lettering of the whole interface, the in-game menu included: the system's own (the default) or one of ten bundled typefaces, from rounded (Baloo 2, Lilita One) to arcade pixels (Press Start 2P). Wide ones are drawn a little smaller so texts still fit.
+
+  ![Settings in Baloo 2 and in Press Start 2P](docs/tipografias.png)
 - **Hidden systems.** In a system's options (**Y**), *Hide this system* takes it out of the systems menu, favourites, collections and recent games; its files stay where they are. **Settings › Systems › Hidden systems** lists every system found: the marked ones stay hidden, unmark them to bring them back.
 - **Glow & animations.** The selected system or game gets an aura in its system's colour, bounces in, catches a sweep of light and floats gently for a few seconds after each button press, then rests, so it costs nothing while idle. The other items fade back for depth, the **A** key glows and each key of the legend lights up when you press its button. The in-game menu (**SELECT + START**) shares the same look. Backgrounds get studio lighting with each console's palette, and menus, the button legend and the status bar have a cleaner finish. Turn the effects off in **Settings › Look › Glow & animations** for a static look; on the OLED theme the background stays pure black and only the selection glows.
 - **Game boxes with depth.** In the 3D carousel, covers are boxes with the real proportions of each system: Game Boy, NES or Super Nintendo cardboard (landscape), DVD case, CD case, Mega Drive, Master System, Nintendo DS or PSP… and a box of their own for arcade boards (Arcade, CPS, Naomi, Atomiswave) and Pico-8, which never had one. The ones at the sides show their edge, tinted with the main colour of each cover, and get smaller the further away they are. When a cover does not have the shape of its system's box, the cover wins. The floor reflection, spine included, can be turned off in **Settings › Look** for smoother scrolling on modest handhelds.
@@ -490,18 +493,25 @@ What the TV version has:
 - **Games run inside K'Os**, with no RetroArch or other emulator to install. Built-in cores: **Game Boy, Game Boy
   Color and Game Boy Advance** (mGBA, Gambatte), **NES** (FCEUmm) and **PlayStation** (PCSX-ReARMed). Each system uses
   its built-in core when its usual emulator is not installed; you can choose in the system's options (**Emulator**). Other
-  systems still need their emulator, as on a handheld.
-- **In-game menu**: continue, save state, load state, restart and exit. It opens with **BACK** on the remote or
+  systems still need their emulator, as on a handheld. Games packed as **`.zip` or `.7z`** open too: K'Os unpacks the
+  ROM first (arcade sets are passed as they are).
+- **Optional cores**: Super Nintendo (Snes9x), Mega Drive, Master System and Game Gear (Genesis Plus GX) and Neo Geo
+  and arcade (FinalBurn Neo) are not inside the APK because of their non-commercial licence; the system's options
+  offer to download them, with a notice, and to delete them again.
+- **In-game menu**: continue, four save-state slots, disc change, the core's own options, restart and exit. A second
+  gamepad plays as player 2. It opens with **BACK** on the remote or
   **SELECT + START** on a gamepad. Battery saves go to `RetroArch/saves` (the same files RetroArch uses) and states
   to `RetroArch/kos/states`. BIOS files are read from `RetroArch/system` (PlayStation plays better with one).
 - **Remote control navigation**: arrows and **OK** to move and open, **BACK** to go back, **MENU** for the settings,
   and holding **OK** for a system's options. The button legend shows the remote's keys.
 - **Web panel** (**Settings › K'Os › Web panel**): the TV shows an address, a PIN and a QR code; open it from a
   computer or phone on the same network to see the free space, upload and delete games and BIOS files, see the
-  installed apps and send an APK to install (the TV always asks before installing). It is plain HTTP for your own
+  installed apps, uninstall one or send an APK to install (the TV always asks before installing or uninstalling), and
+  save or restore K'Os's settings as a file (no passwords or paths in it). It is plain HTTP for your own
   network only, and it closes when you leave the screen.
 - **Lighter on a TV**: K'Os notices it is running on a TV and paints its background and effects in a cheaper way,
-  and frees its images while a game runs. Handhelds are not affected.
+  and frees its images while a game runs. Game videos start switched off on a TV (**Settings › Games**). Handhelds are
+  not affected.
 
 Things to know:
 
@@ -509,7 +519,7 @@ Things to know:
 - An APK made only for 64-bit will not install on a 32-bit TV; the web panel says so when you upload one.
 - From Android 14 on, K'Os cannot close other apps that stay in the background; the system does that on its own.
 
-The built-in engine (mGBA and FCEUmm) and the web panel are in the handheld APK too.
+The built-in engine (mGBA and FCEUmm), its in-game menu, compressed games, the optional cores and the web panel are in the handheld APK too.
 
 ## Installation
 
@@ -636,6 +646,7 @@ running.
 | `Status.kt` | Status bar |
 | `PaintPanel.kt` | Custom background editor and four-corner gradient |
 | `Pop.kt` | Colours of the Pop theme and the colour tiles: bright, readable under white text |
+| `Fonts.kt` | Typefaces for the whole interface (Settings › Look › Typeface) |
 | `Strings.kt` | Interface translations |
 | `Shelves.kt` | Favourites, collections, app systems and keyboard |
 | `Ui.kt`, `MainActivity.kt` | Interface and controller handling |
@@ -661,6 +672,7 @@ own licence:
 - Logos and controllers: RetroPie's [Carbon](https://github.com/RetroPie/es-theme-carbon) theme and a mirror of the ES-DE Slate theme.
 - Realistic style: K'Os's own images (`art/real`, and the boxes in `art/real/box`), generated with Qwen Image from reference photos; non-commercial use. Names and logos shown are trademarks of their owners.
 - Consoles: [Recalbox themes](https://github.com/recalbox/recalbox-themes) and Batocera's [Carbon](https://github.com/fabricecaruso/es-theme-carbon) theme.
+- Typefaces (**Settings › Look › Typeface**), bundled in the app: Poppins, Russo One, Lilita One, Righteous, Titan One, Bungee, Audiowide, Baloo 2, Orbitron and Press Start 2P, all under the [SIL Open Font License 1.1](https://openfontlicense.org); each one's licence text is in `licenses/fonts/`.
 
 Console and emulator names are trademarks of their owners and are used only to identify the systems.
 

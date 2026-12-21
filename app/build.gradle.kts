@@ -14,8 +14,8 @@ android {
         applicationId = "com.kos.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 52
-        versionName = "RC6"
+        versionCode = 53
+        versionName = "RC7"
 
         // ID de programa de ScreenScraper (devid y devpassword): vive fuera del repositorio, en
         // screenscraper.properties (ignorado por git), en la variable KOS_SCREENSCRAPER_PROPERTIES o en
@@ -109,5 +109,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.5.1")
     // QR del panel web: solo el codificador (Apache-2.0), sin la parte de cámara.
     implementation("com.google.zxing:core:3.5.3")
+    // ROMs en .7z para los núcleos integrados (Apache-2.0); xz (dominio público) descomprime LZMA y LZMA2.
+    implementation("org.apache.commons:commons-compress:1.28.0")
+    implementation("org.tukaani:xz:1.10")
     testImplementation("junit:junit:4.13.2")
 }
