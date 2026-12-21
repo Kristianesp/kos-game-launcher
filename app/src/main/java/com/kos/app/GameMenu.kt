@@ -442,7 +442,7 @@ private const val BACKUP = ".kos"
 private enum class MenuRow { Continue, Save, Load, Turbo, Filter, Framing, Restart, Exit }
 
 /** Fila del menú en el juego ya escrita: su nombre y, si se cambia con ← →, su valor. */
-internal class MenuLine(val name: String, val value: String? = null)
+internal class MenuLine(val name: String, val value: String? = null, val arrows: Boolean = true)
 
 /** Ancho del menú en el juego. */
 internal val MENU_WIDTH = 430.dp
@@ -495,7 +495,7 @@ internal fun MenuPanel(title: String, accent: Color, lines: List<MenuLine>, sele
             ) {
                 BasicText(line.name, style = text(17, FontWeight.Bold), modifier = Modifier.weight(1f))
                 if (value != null) BasicText(
-                    if (active) "‹  $value  ›" else value,
+                    if (active && line.arrows) "‹  $value  ›" else value,
                     style = text(16, color = if (active) Paper else Muted),
                     modifier = Modifier.padding(start = 12.dp).widthIn(max = width * 0.5f).valuePulse(active, value, TransformOrigin(1f, 0.5f)),
                 )

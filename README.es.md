@@ -490,8 +490,10 @@ Lo que tiene la versión de tele:
 - **Núcleos opcionales**: Super Nintendo (Snes9x), Mega Drive, Master System y Game Gear (Genesis Plus GX) y Neo Geo
   y recreativas (FinalBurn Neo) no van dentro del APK por su licencia no comercial; las opciones del sistema ofrecen
   descargarlos, con un aviso, y borrarlos después.
-- **Menú dentro del juego**: continuar, cuatro ranuras de estado, cambio de disco, las opciones del propio núcleo,
-  reiniciar y salir. Un segundo mando juega como jugador 2. Se abre con **ATRÁS** en el
+- **Menú dentro del juego**: continuar, cuatro ranuras de estado, cambio de disco, filtro de imagen (CRT, LCD,
+  zFast CRT, CRT-Pi, CRT EasyMode…), las opciones del propio núcleo, reiniciar y salir. Cuando un núcleo tiene muchas
+  opciones (PlayStation pasa de cien) salen agrupadas por categorías, y en las listas basta con mantener la cruceta
+  para seguir avanzando. Un segundo mando juega como jugador 2. Se abre con **ATRÁS** en el
   mando de la tele o con **SELECT + START** en un mando de juego. Las partidas guardadas van a `RetroArch/saves` (los
   mismos archivos que usa RetroArch) y los estados a `RetroArch/kos/states`. Las BIOS se leen de `RetroArch/system`
   (PlayStation va mejor con la suya; los juegos de CD de PC Engine necesitan `syscard3.pce`).
@@ -502,6 +504,10 @@ Lo que tiene la versión de tele:
   instaladas, desinstalar una o enviar un APK para instalarlo (la tele siempre pregunta antes de instalar o
   desinstalar), y guardar o recuperar los ajustes de K'Os en un archivo (sin contraseñas ni rutas). Va por HTTP sin cifrar,
   solo para tu red, y se cierra al salir de la pantalla.
+- **PlayStation**: el núcleo integrado (PCSX-ReARMed) dobla la resolución de los juegos 3D con **Opciones del núcleo ›
+  GPU Plugin › Enhanced Resolution**; en la tele de pruebas mantiene los 60 fps. Para escalar con Vulkan, K'Os
+  reconoce también el **RetroArch de 32 bits** (`com.retroarch.ra32`), el que se instala en las teles de 32 bits, y
+  ofrece sus núcleos en **Emulador**.
 - **Más ligero en la tele**: K'Os nota que está en una tele y pinta el fondo y los efectos de una forma más barata,
   y suelta sus imágenes mientras hay un juego abierto. Los vídeos de los juegos empiezan apagados en la tele
   (**Ajustes › Juegos**). En las consolas no cambia nada.
@@ -658,6 +664,7 @@ ni imágenes de consolas: la aplicación los lee de tu dispositivo o los descarg
 de estas fuentes, cada una con su propia licencia:
 
 - Emulación integrada: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) y núcleos libretro tomados, ya compilados, de [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) y FCEUmm (GPLv2) en los dos APK; Gambatte (GPLv2), PCSX-ReARMed (GPLv2) y Beetle PCE Fast (GPLv2) en el de tele.
+- Motor integrado: LibretroDroid 0.14.0 va modificado (parche y pasos de compilación en [`engine/`](engine/)): solo acepta contextos OpenGL ES, así que los núcleos que piden OpenGL de escritorio caen a GLES, y suma los filtros zFast CRT ([zfast-crt](https://github.com/libretro/glsl-shaders), SoltanGris42, GPLv2+), CRT-Pi (crt-pi, davej, GPLv2+) y CRT EasyMode (crt-easymode, EasyMode, GPL), cuyas scanlines siguen con juegos de alta resolución.
 - Código QR del panel web: núcleo de [ZXing](https://github.com/zxing/zxing) (Apache 2.0).
 - Carátulas: [libretro-thumbnails](https://github.com/libretro-thumbnails) y [ScreenScraper](https://www.screenscraper.fr).
 - Listas de juegos (DAT No-Intro): [libretro-database](https://github.com/libretro/libretro-database), bajadas al dispositivo, no incluidas.

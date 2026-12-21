@@ -498,7 +498,9 @@ What the TV version has:
 - **Optional cores**: Super Nintendo (Snes9x), Mega Drive, Master System and Game Gear (Genesis Plus GX) and Neo Geo
   and arcade (FinalBurn Neo) are not inside the APK because of their non-commercial licence; the system's options
   offer to download them, with a notice, and to delete them again.
-- **In-game menu**: continue, four save-state slots, disc change, the core's own options, restart and exit. A second
+- **In-game menu**: continue, four save-state slots, disc change, image filter (CRT, LCD, zFast CRT, CRT-Pi,
+  CRT EasyMode…), the core's own options, restart and exit. When a core has many options (PlayStation has over a
+  hundred) they come grouped by category, and holding the D-pad keeps scrolling through the lists. A second
   gamepad plays as player 2. It opens with **BACK** on the remote or
   **SELECT + START** on a gamepad. Battery saves go to `RetroArch/saves` (the same files RetroArch uses) and states
   to `RetroArch/kos/states`. BIOS files are read from `RetroArch/system` (PlayStation plays better with one; PC Engine CD games need `syscard3.pce`).
@@ -509,6 +511,10 @@ What the TV version has:
   installed apps, uninstall one or send an APK to install (the TV always asks before installing or uninstalling), and
   save or restore K'Os's settings as a file (no passwords or paths in it). It is plain HTTP for your own
   network only, and it closes when you leave the screen.
+- **PlayStation**: the built-in core (PCSX-ReARMed) doubles the resolution of 3D games with **Core options ›
+  GPU Plugin › Enhanced Resolution**; on the test TV it holds 60 fps. To upscale with Vulkan, K'Os also
+  recognises the **32-bit RetroArch** (`com.retroarch.ra32`), the one that installs on 32-bit TVs, and offers its
+  cores under **Emulator**.
 - **Lighter on a TV**: K'Os notices it is running on a TV and paints its background and effects in a cheaper way,
   and frees its images while a game runs. Game videos start switched off on a TV (**Settings › Games**). Handhelds are
   not affected.
@@ -665,6 +671,7 @@ reads them from your device or downloads them, when you ask, from these sources,
 own licence:
 
 - Built-in emulation: [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) (GPLv3) and libretro cores taken, already built, from [LemuroidCores](https://github.com/Swordfish90/LemuroidCores) 1.17.0: mGBA (MPL 2.0) and FCEUmm (GPLv2) in both APKs; Gambatte (GPLv2), PCSX-ReARMed (GPLv2) and Beetle PCE Fast (GPLv2) in the TV one.
+- Built-in engine: LibretroDroid 0.14.0 is modified (patch and build steps in [`engine/`](engine/)): it only accepts OpenGL ES contexts, so cores that ask for desktop OpenGL fall back to GLES, and it adds the zFast CRT ([zfast-crt](https://github.com/libretro/glsl-shaders), SoltanGris42, GPLv2+), CRT-Pi (crt-pi, davej, GPLv2+) and CRT EasyMode (crt-easymode, EasyMode, GPL) image filters, whose scanlines stay on with high-resolution games.
 - QR code of the web panel: [ZXing](https://github.com/zxing/zxing) core (Apache 2.0).
 - Covers: [libretro-thumbnails](https://github.com/libretro-thumbnails) and [ScreenScraper](https://www.screenscraper.fr).
 - Game lists (No-Intro DATs): [libretro-database](https://github.com/libretro/libretro-database), downloaded to the device, not included.

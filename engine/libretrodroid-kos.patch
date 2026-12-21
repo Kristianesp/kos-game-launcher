@@ -1,0 +1,670 @@
+diff --git a/libretrodroid/build.gradle b/libretrodroid/build.gradle
+index a64dea7..255a922 100644
+--- a/libretrodroid/build.gradle
++++ b/libretrodroid/build.gradle
+@@ -19,6 +19,10 @@ android {
+         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+         consumerProguardFiles 'consumer-rules.pro'
+ 
++        ndk {
++            abiFilters 'armeabi-v7a', 'arm64-v8a'
++        }
++
+         externalNativeBuild {
+             cmake {
+                 // Available arguments are inside ${SDK}/cmake/.../android.toolchain.cmake file
+diff --git a/libretrodroid/src/main/cpp/environment.cpp b/libretrodroid/src/main/cpp/environment.cpp
+index 941de81..ada4090 100644
+--- a/libretrodroid/src/main/cpp/environment.cpp
++++ b/libretrodroid/src/main/cpp/environment.cpp
+@@ -17,6 +17,7 @@
+ 
+ #define MODULE_NAME_CORE "Libretro Core"
+ 
++#include <algorithm>
+ #include <utility>
+ #include <vector>
+ #include <string>
+@@ -78,6 +79,72 @@ void Environment::updateVariable(const std::string& key, const std::string& valu
+     }
+ }
+ 
++// K'Os: opciones en formato v1 y v2 (con categorias). Se guardan como las de siempre, "Nombre; valor1|valor2",
++// con el valor de fabrica aparte, y con el nombre de su categoria.
++void Environment::storeCoreOption(
++    const char* key,
++    const char* desc,
++    const std::string& category,
++    const struct retro_core_option_value* values,
++    const char* defaultValue
++) {
++    if (key == nullptr || values == nullptr || values[0].value == nullptr) return;
++
++    std::string name(desc != nullptr ? desc : key);
++    std::replace(name.begin(), name.end(), ';', ',');
++
++    std::string description = name + "; ";
++    for (unsigned i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX && values[i].value != nullptr; i++) {
++        if (i > 0) description += "|";
++        description += values[i].value;
++    }
++
++    auto current = variables[key];
++    current.key = key;
++    current.description = description;
++    current.category = category;
++    current.order = variablesCount++;
++    if (current.value.empty()) {
++        current.value = defaultValue != nullptr ? defaultValue : values[0].value;
++    }
++    variables[key] = current;
++}
++
++bool Environment::environment_handle_set_core_options(const struct retro_core_option_definition* definitions) {
++    if (definitions == nullptr) return false;
++    for (unsigned i = 0; definitions[i].key != nullptr; i++) {
++        storeCoreOption(definitions[i].key, definitions[i].desc, "", definitions[i].values, definitions[i].default_value);
++    }
++    return true;
++}
++
++bool Environment::environment_handle_set_core_options_v2(const struct retro_core_options_v2* options) {
++    if (options == nullptr || options->definitions == nullptr) return false;
++
++    std::unordered_map<std::string, std::string> categories;
++    if (options->categories != nullptr) {
++        for (unsigned i = 0; options->categories[i].key != nullptr; i++) {
++            const char* desc = options->categories[i].desc;
++            categories[options->categories[i].key] = desc != nullptr ? desc : options->categories[i].key;
++        }
++    }
++
++    for (unsigned i = 0; options->definitions[i].key != nullptr; i++) {
++        const auto& definition = options->definitions[i];
++        std::string category;
++        if (definition.category_key != nullptr) {
++            auto found = categories.find(definition.category_key);
++            if (found != categories.end()) category = found->second;
++        }
++        // Dentro de su categoria, el nombre corto si lo hay.
++        const char* desc = !category.empty() && definition.desc_categorized != nullptr && definition.desc_categorized[0] != 0
++            ? definition.desc_categorized
++            : definition.desc;
++        storeCoreOption(definition.key, desc, category, definition.values, definition.default_value);
++    }
++    return true;
++}
++
+ bool Environment::environment_handle_set_variables(const struct retro_variable* received) {
+     unsigned count = 0;
+     while (received[count].key != nullptr) {
+@@ -94,6 +161,8 @@ bool Environment::environment_handle_set_variables(const struct retro_variable*
+         auto currentVariable = variables[key];
+         currentVariable.key = key;
+         currentVariable.description = description;
++        currentVariable.category = "";
++        currentVariable.order = variablesCount++;
+ 
+         if (currentVariable.value.empty()) {
+             currentVariable.value = value;
+@@ -146,6 +215,20 @@ bool Environment::environment_handle_set_controller_info(const struct retro_cont
+ }
+ 
+ bool Environment::environment_handle_set_hw_render(struct retro_hw_render_callback* hw_render_callback) {
++    // K'Os: the GLSurfaceView only provides an OpenGL ES context. Accepting a desktop
++    // OpenGL (compatibility/core) or Vulkan request leaves the core rendering with
++    // shaders the driver cannot compile (black screen). Rejecting it here makes cores
++    // such as SwanStation fall back to their GLES path. Nothing is stored on rejection.
++    switch (hw_render_callback->context_type) {
++        case RETRO_HW_CONTEXT_OPENGLES2:
++        case RETRO_HW_CONTEXT_OPENGLES3:
++        case RETRO_HW_CONTEXT_OPENGLES_VERSION:
++            break;
++        default:
++            LOGI("Rejecting unsupported hardware context type: %d", (int) hw_render_callback->context_type);
++            return false;
++    }
++
+     useHWAcceleration = true;
+     useDepth = hw_render_callback->depth;
+     useStencil = hw_render_callback->stencil;
+@@ -248,6 +331,26 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
+             LOGD("Called RETRO_ENVIRONMENT_SET_VARIABLES");
+             return environment_handle_set_variables(static_cast<const struct retro_variable*>(data));
+ 
++        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
++            *((unsigned*) data) = 2;
++            return true;
++
++        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
++            return environment_handle_set_core_options(static_cast<const struct retro_core_option_definition*>(data));
++
++        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL: {
++            auto intl = static_cast<const struct retro_core_options_intl*>(data);
++            return intl != nullptr && environment_handle_set_core_options(intl->us);
++        }
++
++        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
++            return environment_handle_set_core_options_v2(static_cast<const struct retro_core_options_v2*>(data));
++
++        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL: {
++            auto intl = static_cast<const struct retro_core_options_v2_intl*>(data);
++            return intl != nullptr && environment_handle_set_core_options_v2(intl->us);
++        }
++
+         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: {
+             LOGD("Called RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE. Is dirty?: %d", dirtyVariables);
+             *((bool*) data) = dirtyVariables;
+@@ -438,7 +541,7 @@ const std::vector<struct Variable> Environment::getVariables() const {
+         result.begin(),
+         result.end(),
+         [](struct Variable v1, struct Variable v2) {
+-            return v1.key < v2.key;
++            return v1.order != v2.order ? v1.order < v2.order : v1.key < v2.key;
+         }
+     );
+ 
+diff --git a/libretrodroid/src/main/cpp/environment.h b/libretrodroid/src/main/cpp/environment.h
+index 9f4a06c..2741114 100644
+--- a/libretrodroid/src/main/cpp/environment.h
++++ b/libretrodroid/src/main/cpp/environment.h
+@@ -110,6 +110,15 @@ public:
+ 
+ private:
+     bool environment_handle_set_variables(const struct retro_variable* received);
++    bool environment_handle_set_core_options(const struct retro_core_option_definition* definitions);
++    bool environment_handle_set_core_options_v2(const struct retro_core_options_v2* options);
++    void storeCoreOption(
++        const char* key,
++        const char* desc,
++        const std::string& category,
++        const struct retro_core_option_value* values,
++        const char* defaultValue
++    );
+     bool environment_handle_get_variable(struct retro_variable* requested);
+     bool environment_handle_set_controller_info(const struct retro_controller_info* received);
+     bool environment_handle_set_hw_render(struct retro_hw_render_callback* hw_render_callback);
+@@ -146,6 +155,7 @@ private:
+ 
+     std::unordered_map<std::string, struct Variable> variables;
+     bool dirtyVariables = false;
++    int variablesCount = 0;
+ 
+     std::vector<std::vector<struct Controller>> controllers;
+ };
+@@ -155,6 +165,8 @@ public:
+     std::string key;
+     std::string value;
+     std::string description;
++    std::string category;
++    int order = 0;
+ };
+ 
+ struct Controller {
+diff --git a/libretrodroid/src/main/cpp/libretrodroid.cpp b/libretrodroid/src/main/cpp/libretrodroid.cpp
+index 60640c4..1b42998 100644
+--- a/libretrodroid/src/main/cpp/libretrodroid.cpp
++++ b/libretrodroid/src/main/cpp/libretrodroid.cpp
+@@ -530,6 +530,11 @@ void LibretroDroid::handleVideoRefresh(
+     size_t pitch
+ ) {
+     if (video) {
++        // K'Os: un nucleo con render propio puede cambiar el tamano del fotograma sin avisar con SET_GEOMETRY
++        // (SwanStation: 640x480 en el arranque, o la resolucion interna aumentada). El framebuffer le sigue.
++        if (data == RETRO_HW_FRAME_BUFFER_VALID && video->rendersInVideoCallback() && width > 0 && height > 0) {
++            video->updateRendererSize(width, height);
++        }
+         video->onNewFrame(data, width, height, pitch);
+ 
+         if (video->rendersInVideoCallback()) {
+diff --git a/libretrodroid/src/main/cpp/libretrodroidjni.cpp b/libretrodroid/src/main/cpp/libretrodroidjni.cpp
+index 2ec15cf..7356dce 100644
+--- a/libretrodroid/src/main/cpp/libretrodroidjni.cpp
++++ b/libretrodroid/src/main/cpp/libretrodroidjni.cpp
+@@ -112,6 +112,10 @@ JNIEXPORT jobjectArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_ge
+             jVariable,
+             jDescriptionField,
+             env->NewStringUTF(variables[i].description.data()));
++        env->SetObjectField(
++            jVariable,
++            env->GetFieldID(variableClass, "category", "Ljava/lang/String;"),
++            env->NewStringUTF(variables[i].category.data()));
+ 
+         env->SetObjectArrayElement(result, i, jVariable);
+     }
+diff --git a/libretrodroid/src/main/cpp/shadermanager.cpp b/libretrodroid/src/main/cpp/shadermanager.cpp
+index b853a6a..ffa8e8d 100644
+--- a/libretrodroid/src/main/cpp/shadermanager.cpp
++++ b/libretrodroid/src/main/cpp/shadermanager.cpp
+@@ -1527,6 +1527,274 @@ const std::string ShaderManager::cut3UpscalePass2Fragment =
+     "  gl_FragColor = vec4(final.rgb, 1.0);\n"
+     "}";
+ 
++// K'Os: shared vertex shader for the lightweight CRT shaders below.
++// It precomputes the "scanline grid": when the frame has more than ~300 lines (PlayStation
++// hi-res/interlaced modes, or a hardware core rendering at a higher internal resolution),
++// scanlines are computed over an integer fraction of the lines (about 240), like interlaced
++// content on a 240p CRT, instead of fading them out. Phosphor masks use gl_FragCoord
++// (screen pixels), so they are always visible.
++const std::string ShaderManager::crtLiteVertex =
++    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
++    "#define HIGHP highp\n"
++    "#else\n"
++    "#define HIGHP mediump\n"
++    "#endif\n"
++    "\n"
++    "attribute vec4 vPosition;\n"
++    "attribute vec2 vCoordinate;\n"
++    "uniform mediump float screenDensity;\n"
++    "uniform HIGHP vec2 textureSize;\n"
++    "\n"
++    "varying HIGHP vec2 coords;\n"
++    "varying HIGHP vec2 lineSize;\n"
++    "varying mediump float lineDensity;\n"
++    "\n"
++    "void main() {\n"
++    "  coords = vCoordinate * 1.0001;\n"
++    "  float lineDiv = textureSize.y > 300.0 ? max(2.0, floor(textureSize.y / 240.0 + 0.5)) : 1.0;\n"
++    "  lineSize = vec2(textureSize.x, textureSize.y / lineDiv);\n"
++    "  lineDensity = max(screenDensity * lineDiv, 1.0);\n"
++    "  gl_Position = vPosition;\n"
++    "}\n";
++
++/*
++    zfast_crt_standard - A simple, fast CRT shader.
++
++    Copyright (C) 2017 Greg Hogan (SoltanGris42)
++
++    This program is free software; you can redistribute it and/or modify it
++    under the terms of the GNU General Public License as published by the Free
++    Software Foundation; either version 2 of the License, or (at your option)
++    any later version.
++
++Notes:  This shader does scaling with a weighted linear filter for adjustable
++    sharpness on the x and y axes based on the algorithm by Inigo Quilez here:
++    http://www.iquilezles.org/www/articles/texture/texture.htm
++    but modified to be somewhat sharper.  Then a scanline effect that varies
++    based on pixel brighness is applied along with a monochrome aperture mask.
++    This shader runs at 60fps on the Raspberry Pi 3 hardware at 2mpix/s
++    resolutions (1920x1080 or 1600x1200).
++
++    K'Os port (2026): GLSL ES 1.00 for LibretroDroid, default parameters baked in as
++    defines, scanline grid from crtLiteVertex.
++*/
++const std::string ShaderManager::zfastCrtFragment =
++    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
++    "#define HIGHP highp\n"
++    "precision highp float;\n"
++    "#else\n"
++    "#define HIGHP mediump\n"
++    "precision mediump float;\n"
++    "#endif\n"
++    "\n"
++    "uniform lowp sampler2D texture;\n"
++    "\n"
++    "varying HIGHP vec2 coords;\n"
++    "varying HIGHP vec2 lineSize;\n"
++    "\n"
++    "#define BLURSCALEX 0.30\n"
++    "#define LOWLUMSCAN 6.0\n"
++    "#define HILUMSCAN 8.0\n"
++    "#define BRIGHTBOOST 1.25\n"
++    "#define MASK_DARK 0.25\n"
++    "#define MASK_FADE 0.8\n"
++    "\n"
++    "void main() {\n"
++    "  HIGHP vec2 p = coords * lineSize;\n"
++    "  HIGHP vec2 i = floor(p) + 0.50;\n"
++    "  HIGHP vec2 f = p - i;\n"
++    "  p = (i + 4.0 * f * f * f) / lineSize;\n"
++    "  p.x = mix(p.x, coords.x, BLURSCALEX);\n"
++    "  float Y = f.y * f.y;\n"
++    "  float YY = Y * Y;\n"
++    "\n"
++    "  float whichmask = fract(gl_FragCoord.x * -0.3333);\n"
++    "  float mask = 1.0 + float(whichmask <= 0.33333) * -MASK_DARK;\n"
++    "\n"
++    "  vec3 colour = texture2D(texture, p).rgb;\n"
++    "\n"
++    "  float scanLineWeight = (BRIGHTBOOST - LOWLUMSCAN * (Y - 2.05 * YY));\n"
++    "  float scanLineWeightB = 1.0 - HILUMSCAN * (YY - 2.8 * YY * Y);\n"
++    "\n"
++    "  gl_FragColor = vec4(colour * mix(scanLineWeight * mask, scanLineWeightB, dot(colour, vec3(0.3333 * MASK_FADE))), 1.0);\n"
++    "}\n";
++
++/*
++    crt-pi - A Raspberry Pi friendly CRT shader.
++
++    Copyright (C) 2015-2016 davej
++
++    This program is free software; you can redistribute it and/or modify it
++    under the terms of the GNU General Public License as published by the Free
++    Software Foundation; either version 2 of the License, or (at your option)
++    any later version.
++
++    K'Os port (2026): GLSL ES 1.00 for LibretroDroid with the default configuration
++    (SCANLINES, MULTISAMPLE, GAMMA, MASK_TYPE 2 = trinitron/aperture grille) and
++    CURVATURE disabled. filterWidth is derived from the engine screen density and
++    the scanline grid from crtLiteVertex.
++*/
++const std::string ShaderManager::crtPiFragment =
++    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
++    "#define HIGHP highp\n"
++    "precision highp float;\n"
++    "#else\n"
++    "#define HIGHP mediump\n"
++    "precision mediump float;\n"
++    "#endif\n"
++    "\n"
++    "uniform lowp sampler2D texture;\n"
++    "\n"
++    "varying HIGHP vec2 coords;\n"
++    "varying HIGHP vec2 lineSize;\n"
++    "varying mediump float lineDensity;\n"
++    "\n"
++    "#define MASK_BRIGHTNESS 0.70\n"
++    "#define SCANLINE_WEIGHT 6.0\n"
++    "#define SCANLINE_GAP_BRIGHTNESS 0.12\n"
++    "#define BLOOM_FACTOR 1.5\n"
++    "#define INPUT_GAMMA 2.4\n"
++    "#define OUTPUT_GAMMA 2.2\n"
++    "\n"
++    "float CalcScanLineWeight(float dist) {\n"
++    "  return max(1.0 - dist * dist * SCANLINE_WEIGHT, SCANLINE_GAP_BRIGHTNESS);\n"
++    "}\n"
++    "\n"
++    "float CalcScanLine(float dy, float filterWidth) {\n"
++    "  float scanLineWeight = CalcScanLineWeight(dy);\n"
++    "  scanLineWeight += CalcScanLineWeight(dy - filterWidth);\n"
++    "  scanLineWeight += CalcScanLineWeight(dy + filterWidth);\n"
++    "  return scanLineWeight * 0.3333333;\n"
++    "}\n"
++    "\n"
++    "void main() {\n"
++    "  HIGHP vec2 texcoordInPixels = coords * lineSize;\n"
++    "  HIGHP float tempY = floor(texcoordInPixels.y) + 0.5;\n"
++    "  HIGHP float yCoord = tempY / lineSize.y;\n"
++    "  float dy = texcoordInPixels.y - tempY;\n"
++    "  float filterWidth = 1.0 / (3.0 * lineDensity);\n"
++    "  float scanLineWeight = CalcScanLine(dy, filterWidth);\n"
++    "  float signY = sign(dy);\n"
++    "  dy = dy * dy;\n"
++    "  dy = dy * dy;\n"
++    "  dy *= 8.0;\n"
++    "  dy /= lineSize.y;\n"
++    "  dy *= signY;\n"
++    "  HIGHP vec2 tc = vec2(coords.x, yCoord + dy);\n"
++    "\n"
++    "  vec3 colour = texture2D(texture, tc).rgb;\n"
++    "  colour = pow(colour, vec3(INPUT_GAMMA));\n"
++    "  scanLineWeight *= BLOOM_FACTOR;\n"
++    "  colour *= scanLineWeight;\n"
++    "  colour = pow(colour, vec3(1.0 / OUTPUT_GAMMA));\n"
++    "\n"
++    "  float whichMask = fract((gl_FragCoord.x * 1.0001) * 0.3333333);\n"
++    "  vec3 mask = vec3(MASK_BRIGHTNESS, MASK_BRIGHTNESS, MASK_BRIGHTNESS);\n"
++    "  if (whichMask < 0.3333333)\n"
++    "    mask.x = 1.0;\n"
++    "  else if (whichMask < 0.6666666)\n"
++    "    mask.y = 1.0;\n"
++    "  else\n"
++    "    mask.z = 1.0;\n"
++    "\n"
++    "  gl_FragColor = vec4(colour * mask, 1.0);\n"
++    "}\n";
++
++/*
++    CRT Shader by EasyMode
++    License: GPL
++
++    A flat CRT shader ideally for 1080p or higher displays.
++
++    K'Os port (2026): GLSL ES 1.00 for LibretroDroid using the shader's own fast path
++    (ENABLE_LANCZOS 0: 4 texture fetches instead of 8), default parameters (aperture
++    grille mask) baked in as defines. SCANLINE_CUTOFF (scanlines off at >= 400 lines)
++    is replaced by the scanline grid from crtLiteVertex.
++*/
++const std::string ShaderManager::crtEasymodeFragment =
++    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
++    "#define HIGHP highp\n"
++    "precision highp float;\n"
++    "#else\n"
++    "#define HIGHP mediump\n"
++    "precision mediump float;\n"
++    "#endif\n"
++    "\n"
++    "uniform lowp sampler2D texture;\n"
++    "\n"
++    "varying HIGHP vec2 coords;\n"
++    "varying HIGHP vec2 lineSize;\n"
++    "\n"
++    "#define SHARPNESS_H 0.5\n"
++    "#define SHARPNESS_V 1.0\n"
++    "#define MASK_STRENGTH 0.3\n"
++    "#define MASK_DOT_WIDTH 1.0\n"
++    "#define MASK_DOT_HEIGHT 1.0\n"
++    "#define MASK_STAGGER 0.0\n"
++    "#define MASK_SIZE 1.0\n"
++    "#define SCANLINE_STRENGTH 1.0\n"
++    "#define SCANLINE_BEAM_WIDTH_MIN 1.5\n"
++    "#define SCANLINE_BEAM_WIDTH_MAX 1.5\n"
++    "#define SCANLINE_BRIGHT_MIN 0.35\n"
++    "#define SCANLINE_BRIGHT_MAX 0.65\n"
++    "#define GAMMA_INPUT 2.0\n"
++    "#define GAMMA_OUTPUT 1.8\n"
++    "#define BRIGHT_BOOST 1.2\n"
++    "#define DILATION 1.0\n"
++    "#define PI 3.141592653589\n"
++    "\n"
++    "vec3 dilate(vec3 col) {\n"
++    "  vec3 x = mix(vec3(1.0), col, DILATION);\n"
++    "  return col * x;\n"
++    "}\n"
++    "\n"
++    "#define TEX2D(c) dilate(texture2D(texture, c).rgb)\n"
++    "\n"
++    "float curve_distance(float x, float sharp) {\n"
++    "  float x_step = step(0.5, x);\n"
++    "  float curve = 0.5 - sqrt(max(0.25 - (x - x_step) * (x - x_step), 0.0)) * sign(0.5 - x);\n"
++    "  return mix(x, curve, sharp);\n"
++    "}\n"
++    "\n"
++    "void main() {\n"
++    "  HIGHP vec2 dx = vec2(1.0 / lineSize.x, 0.0);\n"
++    "  HIGHP vec2 dy = vec2(0.0, 1.0 / lineSize.y);\n"
++    "  HIGHP vec2 pix_co = coords * lineSize - vec2(0.5, 0.5);\n"
++    "  HIGHP vec2 tex_co = (floor(pix_co) + vec2(0.5, 0.5)) / lineSize;\n"
++    "  vec2 dist = fract(pix_co);\n"
++    "\n"
++    "  float curve_x = curve_distance(dist.x, SHARPNESS_H);\n"
++    "  vec3 col = mix(TEX2D(tex_co), TEX2D(tex_co + dx), curve_x);\n"
++    "  vec3 col2 = mix(TEX2D(tex_co + dy), TEX2D(tex_co + dx + dy), curve_x);\n"
++    "\n"
++    "  col = mix(col, col2, curve_distance(dist.y, SHARPNESS_V));\n"
++    "  col = pow(col, vec3(GAMMA_INPUT / (DILATION + 1.0)));\n"
++    "\n"
++    "  float luma = dot(vec3(0.2126, 0.7152, 0.0722), col);\n"
++    "  float bright = (max(col.r, max(col.g, col.b)) + luma) / 2.0;\n"
++    "  float scan_bright = clamp(bright, SCANLINE_BRIGHT_MIN, SCANLINE_BRIGHT_MAX);\n"
++    "  float scan_beam = clamp(bright * SCANLINE_BEAM_WIDTH_MAX, SCANLINE_BEAM_WIDTH_MIN, SCANLINE_BEAM_WIDTH_MAX);\n"
++    "  float scan_phase = fract(coords.y * lineSize.y);\n"
++    "  float scan_weight = 1.0 - pow(cos(scan_phase * 2.0 * PI) * 0.5 + 0.5, scan_beam) * SCANLINE_STRENGTH;\n"
++    "\n"
++    "  float mask = 1.0 - MASK_STRENGTH;\n"
++    "  vec2 mod_fac = floor(gl_FragCoord.xy / vec2(MASK_SIZE, MASK_DOT_HEIGHT * MASK_SIZE));\n"
++    "  int dot_no = int(mod((mod_fac.x + mod(mod_fac.y, 2.0) * MASK_STAGGER) / MASK_DOT_WIDTH, 3.0));\n"
++    "  vec3 mask_weight;\n"
++    "\n"
++    "  if (dot_no == 0) mask_weight = vec3(1.0, mask, mask);\n"
++    "  else if (dot_no == 1) mask_weight = vec3(mask, 1.0, mask);\n"
++    "  else mask_weight = vec3(mask, mask, 1.0);\n"
++    "\n"
++    "  col2 = col;\n"
++    "  col *= vec3(scan_weight);\n"
++    "  col = mix(col, col2, scan_bright);\n"
++    "  col *= mask_weight;\n"
++    "  col = pow(col, vec3(1.0 / GAMMA_OUTPUT));\n"
++    "\n"
++    "  gl_FragColor = vec4(col * BRIGHT_BOOST, 1.0);\n"
++    "}\n";
++
+ ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& config) {
+     switch (config.type) {
+     case Type::SHADER_DEFAULT: {
+@@ -1545,6 +1813,18 @@ ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& confi
+         return { { { defaultShaderVertex, defaultSharpFragment, true, 1.0 } }, true };
+     }
+ 
++    case Type::SHADER_CRT_ZFAST: {
++        return { { { crtLiteVertex, zfastCrtFragment, true, 1.0 } }, true };
++    }
++
++    case Type::SHADER_CRT_PI: {
++        return { { { crtLiteVertex, crtPiFragment, true, 1.0 } }, true };
++    }
++
++    case Type::SHADER_CRT_EASYMODE: {
++        return { { { crtLiteVertex, crtEasymodeFragment, true, 1.0 } }, true };
++    }
++
+     case Type::SHADER_UPSCALE_CUT: {
+         std::string defines = buildDefines(cutUpscaleParams, config.params);
+         return { { {
+diff --git a/libretrodroid/src/main/cpp/shadermanager.h b/libretrodroid/src/main/cpp/shadermanager.h
+index 4407e8b..f00a2f6 100644
+--- a/libretrodroid/src/main/cpp/shadermanager.h
++++ b/libretrodroid/src/main/cpp/shadermanager.h
+@@ -51,6 +51,9 @@ public:
+         SHADER_UPSCALE_CUT = 4,
+         SHADER_UPSCALE_CUT2 = 5,
+         SHADER_UPSCALE_CUT3 = 6,
++        SHADER_CRT_ZFAST = 7,
++        SHADER_CRT_PI = 8,
++        SHADER_CRT_EASYMODE = 9,
+     };
+ 
+     struct Config {
+@@ -70,6 +73,12 @@ private:
+     static const std::string crtShaderFragment;
+     static const std::string lcdShaderFragment;
+ 
++    // K'Os: lightweight single-pass CRT shaders.
++    static const std::string crtLiteVertex;
++    static const std::string zfastCrtFragment;
++    static const std::string crtPiFragment;
++    static const std::string crtEasymodeFragment;
++
+     static const std::unordered_map<std::string, std::string> cutUpscaleParams;
+     static const std::string cutUpscaleVertex;
+     static const std::string cutUpscaleFragment;
+diff --git a/libretrodroid/src/main/cpp/video.cpp b/libretrodroid/src/main/cpp/video.cpp
+index a75dbaf..8831627 100644
+--- a/libretrodroid/src/main/cpp/video.cpp
++++ b/libretrodroid/src/main/cpp/video.cpp
+@@ -16,6 +16,7 @@
+  */
+ 
+ #include <GLES2/gl2.h>
++#include <GLES3/gl3.h>
+ #include <EGL/egl.h>
+ #include <cstdlib>
+ #include <string>
+@@ -141,6 +142,21 @@ void Video::renderFrame() {
+     if (skipDuplicateFrames && !isDirty) return;
+     isDirty = false;
+ 
++    // K'Os: un nucleo con render propio (SwanStation) deja su estado GL puesto; con un buffer de vertices,
++    // un VAO, un sampler o el recorte activos, el dibujo final a pantalla (arrays en memoria) sale en negro.
++    glBindBuffer(GL_ARRAY_BUFFER, 0);
++    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
++    if (glesVersion >= 3) {
++        glBindVertexArray(0);
++        glBindSampler(0, 0);
++        glBindSampler(1, 0);
++        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
++    }
++    glDisable(GL_SCISSOR_TEST);
++    glDisable(GL_BLEND);
++    glDisable(GL_CULL_FACE);
++    glDisable(GL_STENCIL_TEST);
++    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+     glDisable(GL_DEPTH_TEST);
+ 
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+@@ -290,6 +306,7 @@ void Video::updateShaderType(ShaderManager::Config shaderConfig) {
+ }
+ 
+ void Video::initializeRenderer(RenderingOptions renderingOptions) {
++    glesVersion = renderingOptions.openglESVersion;
+     auto shaders = ShaderManager::getShader(requestedShaderConfig);
+ 
+     if (renderingOptions.hardwareAccelerated) {
+diff --git a/libretrodroid/src/main/cpp/video.h b/libretrodroid/src/main/cpp/video.h
+index 05bd6b6..40ff49d 100644
+--- a/libretrodroid/src/main/cpp/video.h
++++ b/libretrodroid/src/main/cpp/video.h
+@@ -95,6 +95,7 @@ private:
+     float getTextureHeight();
+ 
+     void initializeRenderer(RenderingOptions renderingOptions);
++    int glesVersion = 2;
+ 
+ private:
+     ShaderManager::Config requestedShaderConfig = ShaderManager::Config {
+diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt b/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt
+index 7eb8602..372a8da 100644
+--- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt
++++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/GLRetroView.kt
+@@ -413,6 +413,9 @@ class GLRetroView(
+             is ShaderConfig.CRT -> GLRetroShader(LibretroDroid.SHADER_CRT)
+             is ShaderConfig.LCD -> GLRetroShader(LibretroDroid.SHADER_LCD)
+             is ShaderConfig.Sharp -> GLRetroShader(LibretroDroid.SHADER_SHARP)
++            is ShaderConfig.CRTZFast -> GLRetroShader(LibretroDroid.SHADER_CRT_ZFAST)
++            is ShaderConfig.CRTPi -> GLRetroShader(LibretroDroid.SHADER_CRT_PI)
++            is ShaderConfig.CRTEasyMode -> GLRetroShader(LibretroDroid.SHADER_CRT_EASYMODE)
+             is ShaderConfig.CUT -> GLRetroShader(
+                 LibretroDroid.SHADER_UPSCALE_CUT,
+                 buildParams(
+diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java b/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java
+index 50eafa1..f355fdd 100644
+--- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java
++++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/LibretroDroid.java
+@@ -37,6 +37,9 @@ public class LibretroDroid {
+     public static final int SHADER_UPSCALE_CUT = 4;
+     public static final int SHADER_UPSCALE_CUT2 = 5;
+     public static final int SHADER_UPSCALE_CUT3 = 6;
++    public static final int SHADER_CRT_ZFAST = 7;
++    public static final int SHADER_CRT_PI = 8;
++    public static final int SHADER_CRT_EASYMODE = 9;
+ 
+     public static final String SHADER_UPSCALE_CUT_PARAM_USE_DYNAMIC_BLEND = "USE_DYNAMIC_BLEND";
+     public static final String SHADER_UPSCALE_CUT_PARAM_BLEND_MIN_CONTRAST_EDGE = "BLEND_MIN_CONTRAST_EDGE";
+diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt b/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt
+index 5bf4514..1311777 100644
+--- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt
++++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/ShaderConfig.kt
+@@ -24,6 +24,15 @@ sealed interface ShaderConfig {
+     object LCD : ShaderConfig
+     object Sharp : ShaderConfig
+ 
++    /** K'Os: zfast-crt by SoltanGris42 (GPLv2+), single pass. */
++    object CRTZFast : ShaderConfig
++
++    /** K'Os: crt-pi by davej (GPLv2+), no curvature, trinitron-like mask, single pass. */
++    object CRTPi : ShaderConfig
++
++    /** K'Os: crt-easymode by EasyMode (GPL), linear-filter variant, single pass. */
++    object CRTEasyMode : ShaderConfig
++
+     data class CUT(
+         val useDynamicBlend: Boolean = true,
+         val blendMinContrastEdge: Float = 0.0f,
+diff --git a/libretrodroid/src/main/java/com/swordfish/libretrodroid/Variable.kt b/libretrodroid/src/main/java/com/swordfish/libretrodroid/Variable.kt
+index b7386b9..afe96fd 100644
+--- a/libretrodroid/src/main/java/com/swordfish/libretrodroid/Variable.kt
++++ b/libretrodroid/src/main/java/com/swordfish/libretrodroid/Variable.kt
+@@ -1,3 +1,3 @@
+ package com.swordfish.libretrodroid
+ 
+-data class Variable(val key: String? = null, val value: String? = null, val description: String? = null)
++data class Variable(val key: String? = null, val value: String? = null, val description: String? = null, val category: String? = null)

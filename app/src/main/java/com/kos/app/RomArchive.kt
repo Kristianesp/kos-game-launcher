@@ -23,6 +23,7 @@ internal val CORE_EXTENSIONS: Map<String, Set<String>> = mapOf(
     "fceumm" to setOf("nes", "fds", "unf", "unif"),
     "snes9x" to setOf("smc", "sfc", "swc", "fig", "bs", "st"),
     "genesis_plus_gx" to setOf("mdx", "md", "smd", "gen", "bin", "cue", "iso", "chd", "bms", "sms", "gg", "sg", "68k", "sgd", "m3u"),
+    "swanstation" to setOf("bin", "cue", "img", "pbp", "m3u", "ccd", "chd", "iso", "exe", "ecm", "mds", "psf"),
     "pcsx_rearmed" to setOf("bin", "cue", "img", "mdf", "pbp", "toc", "cbn", "m3u", "ccd", "chd", "iso", "exe"),
     "mednafen_pce_fast" to setOf("pce", "cue", "ccd", "chd", "toc", "m3u"),
 )

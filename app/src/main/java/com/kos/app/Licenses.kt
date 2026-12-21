@@ -35,9 +35,13 @@ import kotlinx.coroutines.withContext
 /**
  * Una línea de la pantalla de licencias: quién, con qué licencia y de dónde sale. [license] va tal cual salvo que sea
  * null: entonces es una licencia propia de uso no comercial ([S.LICENSE_NON_COMMERCIAL], traducida). [core] y [font]
- * dicen de qué núcleo integrado o tipografía es, para enseñar si viene en el APK y para las pruebas.
+ * dicen de qué núcleo integrado o tipografía es, para enseñar si viene en el APK y para las pruebas. [modified] marca lo
+ * que K'Os lleva cambiado respecto al original ([S.LICENSE_MODIFIED]).
  */
-internal class LicenseEntry(val name: String, val license: String?, val source: String, val core: String? = null, val font: FontPick? = null)
+internal class LicenseEntry(
+    val name: String, val license: String?, val source: String, val core: String? = null, val font: FontPick? = null,
+    val modified: Boolean = false,
+)
 
 /** Dónde está el código de K'Os: lo pide la GPLv3 y cierra la lista. */
 internal const val KOS_SOURCE = "https://github.com/Kristianesp/kos-game-launcher"
@@ -49,14 +53,20 @@ private fun font(font: FontPick, holder: String) = LicenseEntry(font.label, "SIL
 /** Todo lo de otros que lleva o puede bajar K'Os, en el orden en que se enseña. Solo nombre, licencia y origen. */
 internal val LICENSES: List<LicenseEntry> = listOf(
     LicenseEntry("K'Os Game Launcher", "GPLv3", KOS_SOURCE),
-    LicenseEntry("LibretroDroid", "GPLv3", "https://github.com/Swordfish90/LibretroDroid"),
+    // Versión propia del motor (0.14.0 con el parche de engine/libretrodroid-kos.patch): contexto GLES y filtros CRT.
+    LicenseEntry("LibretroDroid 0.14.0 (K'Os)", "GPLv3", "https://github.com/Swordfish90/LibretroDroid", modified = true),
     // Va enlazada dentro de la biblioteca nativa de LibretroDroid.
     LicenseEntry("Oboe", "Apache-2.0", "https://github.com/google/oboe"),
+    // Filtros CRT portados al motor (engine/), cada uno con su cabecera de autoría en el código.
+    LicenseEntry("zfast-crt (Greg Hogan, SoltanGris42)", "GPLv2+", "https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/zfast_crt.glsl"),
+    LicenseEntry("crt-pi (davej)", "GPLv2+", "https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-pi.glsl"),
+    LicenseEntry("crt-easymode (EasyMode)", "GPL", "https://github.com/libretro/glsl-shaders/blob/master/crt/shaders/crt-easymode.glsl"),
     // Núcleos libretro, ya compilados por LemuroidCores 1.17.0. Los de licencia no comercial no van nunca en el APK.
     core("mgba", "MPL-2.0", "https://github.com/mgba-emu/mgba"),
     core("fceumm", "GPLv2", "https://github.com/libretro/libretro-fceumm"),
     core("gambatte", "GPLv2", "https://github.com/libretro/gambatte-libretro"),
     core("pcsx_rearmed", "GPLv2", "https://github.com/libretro/pcsx_rearmed"),
+    core("swanstation", "GPLv3", "https://github.com/libretro/swanstation"),
     core("mednafen_pce_fast", "GPLv2", "https://github.com/libretro/beetle-pce-fast-libretro"),
     core("snes9x", null, "https://github.com/libretro/snes9x"),
     core("genesis_plus_gx", null, "https://github.com/libretro/Genesis-Plus-GX"),
@@ -120,7 +130,9 @@ internal fun LicensesScreen(state: LazyListState, accent: Color) {
                 items(LICENSES) { entry ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
                         BasicText(entry.name, style = text(17, FontWeight.Bold))
-                        val what = listOfNotNull(entry.license ?: S.LICENSE_NON_COMMERCIAL.s, entry.core?.let { states[it]?.s })
+                        val what = listOfNotNull(
+                            entry.license ?: S.LICENSE_NON_COMMERCIAL.s, entry.core?.let { states[it]?.s }, S.LICENSE_MODIFIED.s.takeIf { entry.modified },
+                        )
                         BasicText(what.joinToString("  ·  "), style = text(14, color = accent))
                         BasicText(entry.source, style = text(13, color = Muted))
                     }

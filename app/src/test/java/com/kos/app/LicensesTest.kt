@@ -25,6 +25,12 @@ class LicensesTest {
     }
 
     @Test
+    fun theModifiedEngineSaysSo() {
+        // La GPL pide avisar de que LibretroDroid va cambiado (el parche está en engine/).
+        assertTrue(LICENSES.single { it.name.startsWith("LibretroDroid") }.modified)
+    }
+
+    @Test
     fun settingsRowOpensLicensesAtTheEnd() {
         val ids = sectionGroups(Section.App, UiState()).flatMap { it.lines }.flatten()
         assertEquals(LICENSES_ROW, ids.last())

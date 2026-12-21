@@ -49,7 +49,7 @@ import java.util.zip.ZipFile
  * Núcleos que pueden venir dentro de K'Os; ningún otro se carga. mgba y fceumm van en todos los APK; los demás, solo
  * en el de depuración propio (cores-personal), y [builtinInstalled] dice si están de verdad.
  */
-val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus_gx", "fbneo", "pcsx_rearmed", "mednafen_pce_fast")
+val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus_gx", "fbneo", "pcsx_rearmed", "swanstation", "mednafen_pce_fast")
 
 internal const val EXTRA_CORE = "core"
 internal const val EXTRA_ROM = "rom"
@@ -120,11 +120,15 @@ internal class ScanlinesView(context: Context) : View(context) {
 /** Filas del menú del motor integrado. */
 internal enum class EmuRow { Continue, Save, Load, Disk, Filter, Options, Restart, Exit }
 
-/** Filtros de imagen del motor integrado (los que trae LibretroDroid), en el orden en que se ofrecen. */
-internal enum class EmuFilter(private val text: S?) {
-    None(S.FILTER_NONE), Crt(null), Lcd(null), Sharp(S.FILTER_SHARP), Smooth(S.FILTER_SMOOTH), Lines(S.FILTER_LINES);
+/**
+ * Filtros de imagen del motor integrado (los que trae LibretroDroid y los CRT de engine/), en el orden en que se
+ * ofrecen. Se guarda el ordinal: los nuevos van siempre al final. [fixed] es un nombre propio que no se traduce.
+ */
+internal enum class EmuFilter(private val text: S?, private val fixed: String? = null) {
+    None(S.FILTER_NONE), Crt(null), Lcd(null), Sharp(S.FILTER_SHARP), Smooth(S.FILTER_SMOOTH), Lines(S.FILTER_LINES),
+    ZFast(null, "zFast CRT"), CrtPi(null, "CRT-Pi"), Easymode(null, "CRT EasyMode");
 
-    val label: String get() = text?.s ?: name.uppercase()
+    val label: String get() = text?.s ?: fixed ?: name.uppercase()
 }
 
 /**
@@ -148,22 +152,63 @@ internal fun moveRow(selected: Int, delta: Int, count: Int): Int = (selected + d
 /** Valor elegido tras moverse [delta] entre [count] (ranura, disco, opción): da la vuelta, son pocos. */
 internal fun cycle(index: Int, delta: Int, count: Int): Int = if (count <= 0) 0 else Math.floorMod(index + delta, count)
 
-/** Una opción del núcleo: clave, nombre, valores posibles y el elegido. */
-internal data class CoreOption(val key: String, val name: String, val values: List<String>, val value: String)
+/** Una opción del núcleo: clave, nombre, valores posibles, el elegido y su categoría (vacía si no tiene). */
+internal data class CoreOption(val key: String, val name: String, val values: List<String>, val value: String, val category: String = "")
 
 /**
  * LibretroDroid da la descripción tal como la declara el núcleo, «Nombre; valor1|valor2|…» (el primero es el de
  * fábrica). Una variable sin valores (p. ej. una guardada que este núcleo ya no tiene) no se ofrece.
  */
-internal fun coreOption(key: String?, value: String?, description: String?): CoreOption? {
+internal fun coreOption(key: String?, value: String?, description: String?, category: String? = null): CoreOption? {
     if (key.isNullOrEmpty() || description == null) return null
     val cut = description.indexOf(';')
     if (cut < 0) return null
     val values = description.substring(cut + 1).trimStart().split('|').filter { it.isNotEmpty() }
     if (values.size < 2) return null
     val name = description.substring(0, cut).trim().ifEmpty { key }
-    return CoreOption(key, name, values, value?.takeIf { it in values } ?: values.first())
+    return CoreOption(key, name, values, value?.takeIf { it in values } ?: values.first(), category?.trim().orEmpty())
 }
+
+/** Hasta aquí las opciones se enseñan en una sola lista; con más, por categorías. */
+internal const val OPTIONS_FLAT_MAX = 14
+
+/**
+ * Las opciones, cada una con su categoría: la que declara el núcleo y, si no declara ninguna, la que se deduce de
+ * las claves. Las que quedan sueltas van a [other]. Con pocas opciones o una sola categoría, todas sin categoría.
+ */
+internal fun categorize(options: List<CoreOption>, other: String): List<CoreOption> {
+    val flat = options.map { if (it.category.isEmpty()) it else it.copy(category = "") }
+    if (options.size <= OPTIONS_FLAT_MAX) return flat
+    val named = if (options.any { it.category.isNotEmpty() }) options else guessCategories(options)
+    val filled = named.map { if (it.category.isEmpty()) it.copy(category = other) else it }
+    return if (filled.distinctBy { it.category }.size < 2) flat else filled
+}
+
+/**
+ * Categorías deducidas de las claves, que suelen ser «núcleo_grupo_opción» (swanstation_GPU_Renderer,
+ * pcsx_rearmed_gpu_…): el grupo, sin número final (Controller1 y Controller2 van juntas), si lo comparten dos o más.
+ */
+internal fun guessCategories(options: List<CoreOption>): List<CoreOption> {
+    if (options.isEmpty()) return options
+    val common = options.map { it.key }.reduce { a, b -> a.commonPrefixWith(b) }.substringBeforeLast('_', "")
+    val prefix = if (common.isEmpty()) "" else common + "_"
+    fun group(key: String) = key.removePrefix(prefix).substringBefore('_', "").trimEnd { it.isDigit() }
+    val sizes = options.groupingBy { group(it.key) }.eachCount()
+    return options.map { option ->
+        val group = group(option.key)
+        val label = when {
+            group.isEmpty() || (sizes[group] ?: 0) < 2 -> ""
+            group.any { it.isUpperCase() } -> group
+            group.length <= 3 -> group.uppercase()
+            else -> group.replaceFirstChar { it.uppercase() }
+        }
+        option.copy(category = label)
+    }
+}
+
+/** Las categorías en el orden en que aparecen, con [other] al final. Vacía si las opciones no las llevan. */
+internal fun optionCategories(options: List<CoreOption>, other: String): List<String> =
+    options.map { it.category }.distinct().filter { it.isNotEmpty() }.sortedBy { it == other }
 
 /** La opción con el valor [delta] pasos más allá. */
 internal fun CoreOption.step(delta: Int): CoreOption =
@@ -290,6 +335,15 @@ class EmuActivity : ComponentActivity() {
     private var options by mutableStateOf(emptyList<CoreOption>())
     private var optionSel by mutableStateOf(0)
 
+    /** Con muchas opciones, primero se elige categoría: la lista de categorías, la elegida en ella y la abierta. */
+    private var cats by mutableStateOf(emptyList<String>())
+    private var catSel by mutableStateOf(0)
+    private var optionCat by mutableStateOf<String?>(null)
+    private val inCats get() = cats.isNotEmpty() && optionCat == null
+
+    /** Las opciones a la vista: todas, o las de la categoría abierta. */
+    private val shown get() = if (cats.isEmpty()) options else options.filter { it.category == optionCat }
+
     /** Opciones elegidas, por núcleo: preferencias propias de este proceso; las "kos" son del lanzador. */
     private val optionPrefs by lazy { getSharedPreferences("emu_options", MODE_PRIVATE) }
 
@@ -304,6 +358,15 @@ class EmuActivity : ComponentActivity() {
     /** Última dirección de la cruceta analógica (HAT) en el menú, para moverse una vez por pulsación. */
     private var hat = 0
     private var hatX = 0
+
+    /** Cruceta (HAT) mantenida arriba o abajo en el menú: tras una pausa, sigue pasando filas sola. */
+    private val hatRepeat = object : Runnable {
+        override fun run() {
+            if (!menuOpen || hat == 0) return
+            if (!busy) move(hat)
+            handler.postDelayed(this, HAT_REPEAT_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -411,7 +474,7 @@ class EmuActivity : ComponentActivity() {
         val view = view ?: return
         lifecycleScope.launch {
             val (count, current) = withContext(Dispatchers.IO) {
-                runCatching { view.getAvailableDisks(true) to view.getCurrentDisk(true) }.getOrDefault(0 to 0)
+                if (core == "swanstation") 0 to 0 else runCatching { view.getAvailableDisks(true) to view.getCurrentDisk(true) }.getOrDefault(0 to 0)
             }
             disks = count
             disk = current.coerceIn(0, (count - 1).coerceAtLeast(0))
@@ -461,16 +524,26 @@ class EmuActivity : ComponentActivity() {
             isFocusable = false
             setContent {
                 val accent = def?.let { colorOf(it) } ?: Muted
-                if (menuOpen && optionsOpen) {
+                if (menuOpen && optionsOpen && inCats) {
+                    // Las categorías, con cuántas opciones tiene cada una.
+                    val first = listWindow(catSel, cats.size, OPTION_ROWS)
+                    val lines = cats.drop(first).take(OPTION_ROWS).map { cat -> MenuLine(cat, options.count { it.category == cat }.toString(), arrows = false) }
+                    val note = if (cats.size > OPTION_ROWS) "${catSel + 1}/${cats.size}" else null
+                    MenuScreen(lines.size, OPTIONS_WIDTH) {
+                        MenuPanel(S.EMU_MENU_OPTIONS.s, accent, lines, catSel - first, note, hints = listOf(S.EMU_MENU_HINTS_CATEGORIES.s), width = OPTIONS_WIDTH)
+                    }
+                } else if (menuOpen && optionsOpen) {
+                    val list = shown
                     // Solo las que caben, con la elegida a la vista; la nota dice por cuál se va.
-                    val first = listWindow(optionSel, options.size, OPTION_ROWS)
+                    val first = listWindow(optionSel, list.size, OPTION_ROWS)
                     // La elegida se lee entera (ocupa las líneas que necesite); las demás, recortadas.
-                    val lines = options.drop(first).take(OPTION_ROWS).mapIndexed { i, it ->
+                    val lines = list.drop(first).take(OPTION_ROWS).mapIndexed { i, it ->
                         if (first + i == optionSel) MenuLine(it.name, it.value) else MenuLine(clip(it.name, 44), clip(it.value, 22))
                     }
-                    val note = if (options.size > OPTION_ROWS) "${optionSel + 1}/${options.size}" else null
+                    val note = if (list.size > OPTION_ROWS) "${optionSel + 1}/${list.size}" else null
+                    val title = optionCat?.let { "${S.EMU_MENU_OPTIONS.s} · $it" } ?: S.EMU_MENU_OPTIONS.s
                     MenuScreen(lines.size, OPTIONS_WIDTH) {
-                        MenuPanel(S.EMU_MENU_OPTIONS.s, accent, lines, optionSel - first, note, hints = listOf(S.EMU_MENU_HINTS_OPTIONS.s), width = OPTIONS_WIDTH)
+                        MenuPanel(title, accent, lines, optionSel - first, note, hints = listOf(S.EMU_MENU_HINTS_OPTIONS.s), width = OPTIONS_WIDTH)
                     }
                 } else if (menuOpen) {
                     val slotText = if (slot in slotsUsed) S.EMU_MENU_SLOT.s(slot) else S.EMU_MENU_SLOT_EMPTY.s(slot)
@@ -583,7 +656,10 @@ class EmuActivity : ComponentActivity() {
         val base = state
         slotsUsed = if (base == null) emptySet() else (1..STATE_SLOTS).filterTo(HashSet()) { slotFile(base, it).isFile }
         // Con el núcleo en pausa se pueden leer sus opciones sin pisarle.
-        options = if (ready) readOptions(view) else emptyList()
+        options = if (ready) categorize(readOptions(view), S.EMU_OPTIONS_OTHER.s) else emptyList()
+        cats = optionCategories(options, S.EMU_OPTIONS_OTHER.s)
+        catSel = 0
+        optionCat = null
         rows = emuRows(ready, slotsUsed.isNotEmpty(), disks, options.isNotEmpty())
         selected = 0
         optionsOpen = false
@@ -598,22 +674,24 @@ class EmuActivity : ComponentActivity() {
         if (!menuOpen) return
         menuOpen = false
         optionsOpen = false
+        handler.removeCallbacks(hatRepeat)
         resumeCore()
     }
 
     /** Las opciones que el núcleo declara, con su valor actual. */
     private fun readOptions(view: GLRetroView): List<CoreOption> =
-        runCatching { view.getVariables().mapNotNull { coreOption(it.key, it.value, it.description) } }.getOrDefault(emptyList())
+        runCatching { view.getVariables().mapNotNull { coreOption(it.key, it.value, it.description, it.category) } }.getOrDefault(emptyList())
 
     /** Arriba y abajo: la fila del menú o la opción. */
     private fun move(delta: Int) {
-        if (optionsOpen) optionSel = moveRow(optionSel, delta, options.size)
+        if (optionsOpen && inCats) catSel = moveRow(catSel, delta, cats.size)
+        else if (optionsOpen) optionSel = moveRow(optionSel, delta, shown.size)
         else selected = moveRow(selected, delta, rows.size)
     }
 
     /** Izquierda y derecha: la ranura, el disco o el valor de la opción. */
     private fun change(delta: Int) {
-        if (optionsOpen) return changeOption(delta)
+        if (optionsOpen) return if (inCats) Unit else changeOption(delta)
         when (rows.getOrNull(selected)) {
             EmuRow.Save, EmuRow.Load -> slot = cycle(slot - 1, delta, STATE_SLOTS) + 1
             EmuRow.Disk -> changeDisk(delta)
@@ -635,12 +713,16 @@ class EmuActivity : ComponentActivity() {
         EmuFilter.Smooth -> ShaderConfig.CUT()
         // Las líneas las pinta K'Os encima: las de LibretroDroid se apagan solas con juegos de alta resolución.
         EmuFilter.Lines -> ShaderConfig.Default
+        // CRT de una pasada del motor de K'Os (engine/): sus líneas siguen con juegos de más de ~300 líneas.
+        EmuFilter.ZFast -> ShaderConfig.CRTZFast
+        EmuFilter.CrtPi -> ShaderConfig.CRTPi
+        EmuFilter.Easymode -> ShaderConfig.CRTEasyMode
     }
 
     /** Cambia la opción elegida en el núcleo (en pausa: la recoge al seguir) y la guarda para la próxima vez. */
     private fun changeOption(delta: Int) {
-        val option = options.getOrNull(optionSel)?.step(delta) ?: return
-        options = options.toMutableList().also { it[optionSel] = option }
+        val option = shown.getOrNull(optionSel)?.step(delta) ?: return
+        options = options.map { if (it.key == option.key) option else it }
         runCatching { view?.updateVariables(Variable(option.key, option.value, "")) }
             .onFailure { Log.w(TAG, "core=$core option_failed=${it.javaClass.simpleName}") }
         optionPrefs.edit().putString(optionPref(core, option.key), option.value).apply()
@@ -659,12 +741,20 @@ class EmuActivity : ComponentActivity() {
         }
     }
 
-    /** Atrás: de las opciones al menú; del menú, al juego. */
+    /** Atrás: de una categoría a la lista de categorías; de las opciones al menú; del menú, al juego. */
     private fun back() {
-        if (optionsOpen) optionsOpen = false else closeMenu()
+        if (optionsOpen && cats.isNotEmpty() && optionCat != null) {
+            optionCat = null
+            optionSel = 0
+        } else if (optionsOpen) optionsOpen = false else closeMenu()
     }
 
     private fun accept() {
+        if (optionsOpen && inCats) {
+            optionCat = cats.getOrNull(catSel)
+            optionSel = 0
+            return
+        }
         if (optionsOpen) return changeOption(1)
         val file = state?.let { slotFile(it, slot) }
         when (rows.getOrNull(selected)) {
@@ -682,6 +772,8 @@ class EmuActivity : ComponentActivity() {
             EmuRow.Filter -> change(1)
             EmuRow.Options -> {
                 optionSel = 0
+                catSel = 0
+                optionCat = null
                 optionsOpen = true
             }
             EmuRow.Restart -> runOnCore(null, state) { view, _ -> view.reset(true); true }
@@ -822,6 +914,10 @@ class EmuActivity : ComponentActivity() {
                 if (nowY != 0 && nowY != hat) move(nowY)
                 if (nowX != 0 && nowX != hatX) change(nowX)
             }
+            if (nowY != hat) {
+                handler.removeCallbacks(hatRepeat)
+                if (nowY != 0) handler.postDelayed(hatRepeat, HAT_HOLD_MS)
+            }
             hat = nowY
             hatX = nowX
             return true
@@ -843,6 +939,10 @@ class EmuActivity : ComponentActivity() {
 
         /** Opciones del núcleo a la vista a la vez. */
         const val OPTION_ROWS = 7
+
+        /** Cruceta mantenida en el menú: espera antes de repetir y ritmo de la repetición. */
+        const val HAT_HOLD_MS = 400L
+        const val HAT_REPEAT_MS = 70L
 
         /** Cuánto hay que mantener SELECT para que abra el menú. */
         const val HOLD_SELECT_MS = 800L

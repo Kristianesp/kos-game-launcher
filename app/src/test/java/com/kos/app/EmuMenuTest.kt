@@ -94,6 +94,29 @@ class EmuMenuTest {
     }
 
     @Test
+    fun `many options are grouped by category`() {
+        fun option(key: String, category: String = "") = CoreOption(key, key, listOf("a", "b"), "a", category)
+        // Pocas opciones: una sola lista, aunque el núcleo traiga categorías.
+        val few = listOf(option("c_a", "Video"), option("c_b", "Audio"))
+        assertEquals(listOf("", ""), categorize(few, "Other").map { it.category })
+        assertEquals(emptyList<String>(), optionCategories(categorize(few, "Other"), "Other"))
+        // Las del núcleo mandan; las que no tienen van a «Otras», al final.
+        val declared = listOf(option("c_x")) + (1..8).map { option("c_v$it", "Video") } + (1..8).map { option("c_a$it", "Audio") }
+        assertEquals(listOf("Video", "Audio", "Other"), optionCategories(categorize(declared, "Other"), "Other"))
+        // Sin categorías, se deducen de las claves: el grupo tras el nombre del núcleo, sin número final.
+        val keys = (1..8).map { "swan_GPU_o$it" } + (1..4).map { "swan_Controller1_o$it" } + (1..4).map { "swan_Controller2_o$it" } +
+            listOf("swan_gpu_x", "swan_gpu_y", "swan_display_a", "swan_display_b", "swan_Alone_z", "swan_single")
+        val guessed = categorize(keys.map { option(it) }, "Other")
+        assertEquals(listOf("GPU", "Controller", "Display", "Other"), optionCategories(guessed, "Other"))
+        assertEquals(10, guessed.count { it.category == "GPU" })
+        assertEquals(8, guessed.count { it.category == "Controller" })
+        assertEquals(2, guessed.count { it.category == "Other" })
+        // Si todo cae en la misma, no hay categorías.
+        val same = (1..20).map { option("core_o$it") }
+        assertEquals(emptyList<String>(), optionCategories(categorize(same, "Other"), "Other"))
+    }
+
+    @Test
     fun `stepping an option wraps through its values`() {
         val option = CoreOption("k", "K", listOf("a", "b", "c"), "a")
         assertEquals("b", option.step(1).value)
@@ -147,5 +170,13 @@ class EmuMenuTest {
         writeAtomically(target, byteArrayOf(4, 5))
         assertArrayEquals(byteArrayOf(4, 5), target.readBytes())
         assertFalse(File(target.parentFile, "game.state.tmp").exists())
+    }
+
+    @Test
+    fun `the saved filter keeps its meaning, old ones keep their place and the new CRT ones go last`() {
+        val old = listOf(EmuFilter.None, EmuFilter.Crt, EmuFilter.Lcd, EmuFilter.Sharp, EmuFilter.Smooth, EmuFilter.Lines)
+        assertEquals(old, EmuFilter.entries.take(old.size))
+        assertEquals(listOf(EmuFilter.ZFast, EmuFilter.CrtPi, EmuFilter.Easymode), EmuFilter.entries.drop(old.size))
+        assertEquals(listOf("zFast CRT", "CRT-Pi", "CRT EasyMode"), EmuFilter.entries.drop(old.size).map { it.label })
     }
 }

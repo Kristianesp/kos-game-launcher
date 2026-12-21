@@ -189,7 +189,7 @@ val SYSTEMS = listOf(
     SystemDef("gamegear", "Game Gear", "GG", 0xFF2E9E8F, ra("genesis_plus_gx"), builtin("genesis_plus_gx")),
     SystemDef("sega32x", "Sega 32X", "32X", 0xFFB58A2E, ra("picodrive")),
     SystemDef("dreamcast", "Dreamcast", "DC", 0xFFE0762A, ra("flycast"), listOf(FLYCAST, REDREAM)),
-    SystemDef("psx", "PlayStation", "PSX", 0xFF7D8590, DUCKSTATION, cores("swanstation", "pcsx_rearmed", "mednafen_psx_hw") + Launch.Builtin("pcsx_rearmed")),
+    SystemDef("psx", "PlayStation", "PSX", 0xFF7D8590, DUCKSTATION, cores("swanstation", "pcsx_rearmed", "mednafen_psx_hw") + Launch.Builtin("pcsx_rearmed") + Launch.Builtin("swanstation")),
     SystemDef("ps2", "PlayStation 2", "PS2", 0xFF2D4FA8, AETHERSX2),
     SystemDef("psp", "PSP", "PSP", 0xFF5B6A8A, PPSSPP, listOf(PPSSPP_GOLD) + cores("ppsspp")),
     SystemDef("tg16", "TurboGrafx-16", "TG16", 0xFFE08A1E, ra("mednafen_pce_fast"), cores("mednafen_pce") + Launch.Builtin("mednafen_pce_fast")),

@@ -1037,6 +1037,11 @@ enum class S(private vararg val t: String) {
     EMU_MENU_SLOT_EMPTY("Slot {0} · empty", "Ranura {0} · vacía", "Emplacement {0} · vide", "Slot {0} · leer", "Slot {0} · vuoto", "Ranhura {0} · vazia"),
     EMU_MENU_DISK("Disc", "Disco", "Disque", "Disc", "Disco", "Disco"),
     EMU_MENU_OPTIONS("Core options", "Opciones del núcleo", "Options du cœur", "Core-Optionen", "Opzioni del core", "Opções do núcleo"),
+    EMU_OPTIONS_OTHER("Other", "Otras", "Autres", "Sonstige", "Altre", "Outras"),
+    EMU_MENU_HINTS_CATEGORIES(
+        "↑ ↓  Choose     A  Open     B  Back", "↑ ↓  Elegir     A  Abrir     B  Volver", "↑ ↓  Choisir     A  Ouvrir     B  Retour",
+        "↑ ↓  Wählen     A  Öffnen     B  Zurück", "↑ ↓  Scegli     A  Apri     B  Indietro", "↑ ↓  Escolher     A  Abrir     B  Voltar",
+    ),
     EMU_MENU_HINTS_OPTIONS(
         "↑ ↓  Choose     ← →  Change     B  Back", "↑ ↓  Elegir     ← →  Cambiar     B  Volver", "↑ ↓  Choisir     ← →  Changer     B  Retour",
         "↑ ↓  Wählen     ← →  Ändern     B  Zurück", "↑ ↓  Scegli     ← →  Cambia     B  Indietro", "↑ ↓  Escolher     ← →  Mudar     B  Voltar",
@@ -1187,6 +1192,10 @@ enum class S(private vararg val t: String) {
         "Optional: nicht enthalten, wird nur auf Wunsch heruntergeladen", "Opzionale: non incluso, si scarica solo se lo chiedi", "Opcional: não incluído, só é transferido se o pedires",
     ),
     LICENSE_ABSENT("Not included in this version", "No incluido en esta versión", "Non inclus dans cette version", "In dieser Version nicht enthalten", "Non incluso in questa versione", "Não incluído nesta versão"),
+    LICENSE_MODIFIED(
+        "Modified version (changes in engine/)", "Versión modificada (cambios en engine/)", "Version modifiée (changements dans engine/)",
+        "Geänderte Version (Änderungen in engine/)", "Versione modificata (modifiche in engine/)", "Versão modificada (alterações em engine/)",
+    ),
     LICENSES_SOURCE(
         "K'Os source code: {0}", "Código fuente de K'Os: {0}", "Code source de K'Os : {0}", "Quellcode von K'Os: {0}", "Codice sorgente di K'Os: {0}", "Código-fonte do K'Os: {0}",
     ),

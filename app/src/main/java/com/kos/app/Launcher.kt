@@ -11,8 +11,8 @@ import java.io.File
 
 private const val STORAGE_AUTHORITY = "com.android.externalstorage.documents"
 
-/** Variantes de RetroArch, de la más a la menos compatible con lanzadores externos. */
-private val RETROARCH_PACKAGES = listOf("com.retroarch.aarch64", "com.retroarch")
+/** Variantes de RetroArch, de la más a la menos compatible con lanzadores externos; la de 32 bits, para teles. */
+private val RETROARCH_PACKAGES = listOf("com.retroarch.aarch64", "com.retroarch", "com.retroarch.ra32")
 
 sealed interface LaunchResult {
     data object Started : LaunchResult
