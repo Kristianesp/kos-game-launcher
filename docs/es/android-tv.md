@@ -45,7 +45,7 @@ Con el mando de la tele basta para manejar K'Os, y mientras lo usas la leyenda d
 | --- | --- | --- |
 | Flechas | Moverse | Cruceta |
 | **OK** | Como **A** | **A** |
-| **OK** mantenido | Como **Y**: las opciones de un sistema o, en la lista de juegos, la vista siguiente | **A** mantenido |
+| **OK** mantenido | Como **Y**: las opciones de un sistema o, en la lista de juegos, la vista siguiente. Dentro de un panel, como un **OK** normal | **A** mantenido |
 | **ATRÁS** | Como **B**; en la lista de sistemas, lo que haga Android | Abre el menú en el juego |
 | **↓** en la lista de juegos (**→** en la vista en columna) | La ficha del juego, con **Más**; en un sistema de apps, **Más** directamente | Cruceta |
 | **MENÚ** | Los ajustes, como **START** | **START** |
@@ -53,7 +53,7 @@ Con el mando de la tele basta para manejar K'Os, y mientras lo usas la leyenda d
 
 Muchos mandos no tienen **MENÚ**. En una tele también abren los ajustes las teclas **Ajustes**, **Información**,
 **Guía**, **Marcador**, la roja y la del menú de contenidos. Además, puedes mantener pulsado **OK** sobre un
-sistema y elegir **Ajustes de K'Os**, o pulsar **OK** cuando la biblioteca está vacía.
+sistema y volver con **ATRÁS** a las demás secciones, o pulsar **OK** cuando la biblioteca está vacía.
 
 En los juegos, el mando de la tele es el jugador 1, y las teclas de volumen siguen siendo de Android.
 

@@ -86,14 +86,16 @@ internal class BezelView(context: Context, val bezel: Bezel) : View(context) {
     override fun onDraw(canvas: Canvas) = place(width, height).let { canvas.drawBitmap(bezel.image, null, Rect(it.left, it.top, it.left + it.width, it.top + it.height), paint) }
 }
 
-/** Algo que se pinta justo encima de la imagen del juego, en [area]. */
-internal abstract class CoverView(context: Context) : View(context) {
+/**
+ * Algo que se pinta justo encima de la imagen del juego, en [area]. El motor integrado lo enseña con [CoverView] y a
+ * RetroArch se le da hecha imagen ([applyLook]): es el mismo dibujo en los dos.
+ */
+internal abstract class Cover {
     var area = Area(0, 0, 0, 0)
         set(value) {
             if (field == value) return
             field = value
             if (value.width > 0 && value.height > 0) prepare(value.width, value.height)
-            invalidate()
         }
 
     /** Prepara lo que se vaya a pintar en un hueco de [w] por [h]. */
@@ -102,10 +104,12 @@ internal abstract class CoverView(context: Context) : View(context) {
     /** Pinta con el origen en la esquina de la imagen. */
     protected abstract fun cover(canvas: Canvas, w: Float, h: Float)
 
-    override fun onDraw(canvas: Canvas) {
+    fun draw(canvas: Canvas) {
         if (area.width <= 0 || area.height <= 0) return
+        canvas.save()
         canvas.translate(area.left.toFloat(), area.top.toFloat())
         cover(canvas, area.width.toFloat(), area.height.toFloat())
+        canvas.restore()
     }
 
     /** Una tira de color que se repite en los dos sentidos. */
@@ -113,8 +117,53 @@ internal abstract class CoverView(context: Context) : View(context) {
         BitmapShader(Bitmap.createBitmap(IntArray(w * h) { color(it % w, it / w) }, w, h, Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
 }
 
-/** Píxeles de la pantalla de cada portátil: su rejilla va píxel a píxel. */
-internal val LCD_SIZES = mapOf("gb" to (160 to 144), "gbc" to (160 to 144), "gba" to (240 to 160))
+/** Los filtros que son una imagen fija encima del juego, y no un shader. */
+internal val COVER_FILTERS = setOf(Filter.Lines, Filter.Grid, Filter.Tube)
+
+/** La capa de [filter], si es de [COVER_FILTERS]; [lcd] son los píxeles de la pantalla de una portátil. */
+internal fun coverOf(filter: Filter, lcd: Pair<Int, Int>?): Cover? = when (filter) {
+    Filter.Lines -> LinesCover()
+    Filter.Grid -> GridCover(lcd)
+    Filter.Tube -> TubeCover()
+    else -> null
+}
+
+/** La capa del filtro puesto, encima del juego. */
+internal class CoverView(context: Context) : View(context) {
+    var cover: Cover? = null
+        set(value) {
+            field = value
+            value?.area = area
+            invalidate()
+        }
+
+    var area = Area(0, 0, 0, 0)
+        set(value) {
+            if (field == value) return
+            field = value
+            cover?.area = value
+            invalidate()
+        }
+
+    override fun onDraw(canvas: Canvas) { cover?.draw(canvas) }
+}
+
+/** Líneas de barrido, como las de una tele de tubo. */
+internal class LinesCover : Cover() {
+    private val soft = Paint().apply { color = 0x2E000000 }
+    private val dark = Paint().apply { color = 0x66000000 }
+
+    override fun prepare(w: Int, h: Int) = Unit
+
+    override fun cover(canvas: Canvas, w: Float, h: Float) {
+        val step = h / TUBE_LINES
+        for (line in 0 until TUBE_LINES) {
+            val y = line * step
+            canvas.drawRect(0f, y + step * 0.45f, w, y + step * 0.65f, soft)
+            canvas.drawRect(0f, y + step * 0.65f, w, y + step, dark)
+        }
+    }
+}
 
 /** Columnas de cada trío de fósforo de un tubo: rojo, verde y azul. */
 private const val TRIAD = 3
@@ -134,10 +183,10 @@ internal fun gridAlpha(at: Int, length: Int, cells: Int, depth: Int, sharp: Int 
 }
 
 /**
- * Rejilla ligera: la de los píxeles de la pantalla en una portátil ([lcd], de [LCD_SIZES]), y las líneas y columnas de
+ * Rejilla ligera: la de los píxeles de la pantalla en una portátil ([lcd]), y las líneas y columnas de
  * un tubo en las demás. Solo oscurece, así que el negro sigue negro.
  */
-internal class GridView(context: Context, private val lcd: Pair<Int, Int>?) : CoverView(context) {
+internal class GridCover(private val lcd: Pair<Int, Int>?) : Cover() {
     private val rows = Paint()
     private val columns = Paint()
 
@@ -170,7 +219,7 @@ internal fun tubeColor(x: Int, y: Int, height: Int): Int {
  * Una tele de tubo: fósforo de tres colores, líneas de barrido, el cristal algo abombado con las esquinas redondas y
  * los bordes en penumbra.
  */
-internal class TubeView(context: Context) : CoverView(context) {
+internal class TubeCover : Cover() {
     private val phosphor = Paint()
     private val vignette = Paint()
     private val black = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }

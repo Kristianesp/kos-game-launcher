@@ -40,10 +40,10 @@ internal fun audioFrames(latency: AudioLatency, sdk: Int): Float = when (latency
 }
 
 /** Filtros que cuestan: el menú los marca en modo rendimiento. */
-internal val HEAVY_FILTERS = setOf(EmuFilter.Smooth, EmuFilter.CrtPi, EmuFilter.Easymode)
+internal val HEAVY_FILTERS = setOf(Filter.Smooth, Filter.CrtPi, Filter.Easymode)
 
 /** Filtros CRT que se cambian por zFast cuando el aparato se calienta. */
-internal val HOT_FILTERS = setOf(EmuFilter.CrtPi, EmuFilter.Easymode)
+internal val HOT_FILTERS = setOf(Filter.CrtPi, Filter.Easymode)
 
 /** Opciones que aligeran cada núcleo, con las claves y los valores que declaran los que van en el APK. */
 internal val PERF_PROFILES: Map<String, Map<String, String>> = mapOf(

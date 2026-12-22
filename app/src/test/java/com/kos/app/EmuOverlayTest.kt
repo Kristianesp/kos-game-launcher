@@ -1,6 +1,7 @@
 package com.kos.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,5 +46,39 @@ class EmuOverlayTest {
             assertTrue(parts[x] * alpha / 255 <= 29)
         }
         assertTrue((tubeColor(0, 0, 1080) ushr 24) != (tubeColor(0, 2, 1080) ushr 24))
+    }
+
+    private fun system(id: String, launch: Launch) = SystemDef(id, id, id, 0xFF000000, launch, emptyList())
+
+    @Test
+    fun `los filtros son los mismos con retroarch y con el nucleo integrado`() {
+        val ra = Launch.RetroArch("fceumm")
+        assertEquals(Filter.entries, filtersFor(system("nes", ra)))
+        assertEquals(Filter.entries, filtersFor(system("nes", Launch.Builtin("fceumm"))))
+        assertEquals(Filter.entries, filtersFor(system("cps2", ra)))
+        // En 3D, con RetroArch, solo los que no cuestan; en una portátil 3D, ninguno.
+        assertEquals(listOf(Filter.None, Filter.Lines, Filter.Grid, Filter.Tube), filtersFor(system("psx", ra)))
+        assertEquals(listOf(Filter.None), filtersFor(system("nds", ra)))
+    }
+
+    @Test
+    fun `los filtros que son una capa piden reabrir el juego y los demas no`() {
+        val nes = system("nes", Launch.RetroArch("fceumm"))
+        fun live(def: SystemDef, now: Filter, before: Filter) = canLive(def, now, before, Frame.Original, Frame.Original)
+        assertTrue(live(nes, Filter.ZFast, Filter.None))
+        assertTrue(live(nes, Filter.Tube, Filter.Tube))
+        assertFalse(live(nes, Filter.Tube, Filter.None))
+        assertFalse(live(nes, Filter.None, Filter.Grid))
+        // En recreativas el tubo es un shader: se cambia en vivo.
+        assertTrue(live(system("cps2", Launch.RetroArch("fbneo")), Filter.Tube, Filter.None))
+    }
+
+    @Test
+    fun `al unir los filtros manda el del motor con el que se juega`() {
+        assertEquals(10, joinedFilter(builtin = true, old = 10, now = 1))
+        assertEquals(0, joinedFilter(builtin = true, old = null, now = 1))
+        assertNull(joinedFilter(builtin = true, old = null, now = null))
+        assertEquals(1, joinedFilter(builtin = false, old = 10, now = 1))
+        assertNull(joinedFilter(builtin = false, old = 10, now = null))
     }
 }

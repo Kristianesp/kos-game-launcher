@@ -542,7 +542,7 @@ class MenuActivity : ComponentActivity() {
 
     /** La imagen elegida no es la que está en pantalla; [live] si se puede cambiar sin reabrir el juego. */
     private val changed get() = filter != Session.filter || frame != Session.frame
-    private val live get() = Session.service != null && Session.system?.let { canLive(it, frame, Session.frame) } == true
+    private val live get() = Session.service != null && Session.system?.let { canLive(it, filter, Session.filter, frame, Session.frame) } == true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -558,7 +558,7 @@ class MenuActivity : ComponentActivity() {
         if (Dual.main == null) loadSkin(prefs)
         val def = Session.system
         if (def != null && Session.game != null) {
-            filter = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }.takeIf { it in filtersFor(def) } ?: Filter.None
+            filter = savedFilter(applicationContext, prefs, def).takeIf { it in filtersFor(def) } ?: Filter.None
             frame = Frame.entries.getOrElse(prefs.getInt("frame_${def.id}", 0)) { Frame.Original }.takeIf { it in framesFor(def) } ?: Frame.Original
             val states = def.active is Launch.RetroArch && Session.service != null
             rows = listOfNotNull(

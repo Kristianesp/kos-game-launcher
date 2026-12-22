@@ -5,6 +5,9 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.HandlerThread
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -16,8 +19,8 @@ import kotlin.math.sin
 object CartSounds {
     enum class Kind { Insert, Eject }
 
-    /** Se pueden apagar en ajustes. */
-    @Volatile var enabled = true
+    /** Se pueden apagar en ajustes. Es estado de Compose para que su fila se repinte al cambiarlo. */
+    var enabled by mutableStateOf(true)
 
     private const val RATE = 22050
     private var thread: HandlerThread? = null

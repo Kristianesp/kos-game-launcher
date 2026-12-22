@@ -171,13 +171,11 @@ object Dual {
             .sortedBy { it.displayId }
 
     /** «1 · 1920×1080»: así se distinguen sin saber cuál está arriba en cada consola. */
-    fun label(context: Context, def: SystemDef): String {
-        val all = displays(context)
-        val index = (gameScreen[def.id] ?: 0).coerceIn(0, (all.size - 1).coerceAtLeast(0))
+    fun labels(context: Context): List<String> = displays(context).mapIndexed { index, display ->
         val size = android.graphics.Point()
         @Suppress("DEPRECATION")
-        (all.getOrNull(index) ?: return "${index + 1}").getRealSize(size)
-        return "${index + 1}  ·  ${size.x}×${size.y}"
+        display.getRealSize(size)
+        "${index + 1}  ·  ${size.x}×${size.y}"
     }
 
     /** Abre o cierra la segunda ventana según haya otra pantalla y lo elegido en ajustes. */

@@ -32,7 +32,8 @@ console's, that of each console. Cartridges and cards do not change with it.
 
 ### A background of your own
 
-**Settings › Look › Background › Custom** opens an editor over the background itself, to mix your own colours.
+In **Settings › Look › Background**, press **A** and choose Custom from the list: an editor opens over the background
+itself, to mix your own colours.
 
 - There are three modes: Solid, a single colour; Two colours, top and bottom; and Four corners, one in each,
   blended into a gradient.
@@ -94,8 +95,8 @@ For Game Boy Color, Nintendo DS and Nintendo 3DS you can choose which model the 
 | Nintendo DS | DSi XL (default, blue), DS Lite (white) |
 | Nintendo 3DS | 3DS (default, blue), New 3DS XL (grey) |
 
-Pick it in **Settings › Systems › Console model**, just below the card options, or in the system's own options (**Y**).
-The option only shows up with the Realistic style.
+Pick it in **Settings › Systems › Console model**, just below the card options. The option only shows
+up with the Realistic style.
 
 <p align="center"><img src="../modelo-consola.png" width="620" alt="Systems settings with the Realistic style chosen and, below, the console model of Game Boy Color and Nintendo DS"></p>
 
@@ -107,7 +108,7 @@ menu. It is set up in **Settings › Systems**.
 | Option | Values | What it does |
 | --- | --- | --- |
 | **Layout** | Carousel (default), Grid | A carousel, or a grid that shows many more systems at a time |
-| **Size** | Small, Medium, Large (default) | The size of the cards in the carousel. In the grid it sets the rows: four, three or two |
+| **System size** | Small, Medium, Large (default) | The size of the cards in the carousel. In the grid it sets the rows: four, three or two |
 | **Logo position** | Higher, Default, Lower | Moves the system logo up or down above the cards |
 | **Game count** | Higher (default), Lower, On the card | Where the number of games goes: on the top line, between the time and the battery; under the cards; or on each card in the carousel |
 
@@ -117,17 +118,17 @@ The logo of the selected system sits above the cards with every style except Con
 already show it on the card; with Colour tile the name is written there instead. On a short screen, Higher leaves room
 for big cards, and Lower brings the logo next to them.
 
-The size of the games is set apart, in **Settings › Games › Size**: see
+The size of the games is set apart, in **Settings › Games › Game size**: see
 [Games and library](library.md#views-and-order).
 
 ## Hidden systems
 
 Hiding a system gets it out of the way without touching its files.
 
-Press **Y** on it and choose **Hide this system**: it leaves the systems menu, favourites, collections and recent
-games.
+Press **Y** on it, go down to **Hide this system** and press **A** twice: it leaves the systems menu, favourites,
+collections and recent games.
 
-**Settings › Systems › Hidden systems** lists every system found. The marked ones stay hidden; unmark them to bring
+**Settings › Library › Hidden systems** lists every system found. The marked ones stay hidden; unmark them to bring
 them back.
 
 You can also hide [a single game](library.md#hiding-a-game).
@@ -137,15 +138,15 @@ You can also hide [a single game](library.md#hiding-a-game).
 On an AYN Thor and similar handhelds, one screen carries the list and the other the showcase, which shows the system
 or the selected game, large. **R3** swaps them.
 
-The options are in **Settings › Two screens**. List size only appears when the second screen carries the list; Image
-and Size, when it carries the showcase.
+The options are in **Settings › Two screens**. List size only appears when the second screen carries the list; those
+of the showcase, when it carries it.
 
 | Option | Values | What it does |
 | --- | --- | --- |
 | **Second screen** | Showcase (default), Game list, Not used | What the second screen carries: Game list swaps the two round and Not used turns it off |
 | **List size** | Small, Medium, Large | The size of the games when the list is on the second screen |
-| **Image** | Those of **Settings › Games › Image**; Cartridge or disc by default | What the showcase shows, whatever the list shows |
-| **Size** | Small, Medium, Large (default) | The size of the cartridge, disc or cover in the showcase; Large fills the screen |
+| **Showcase image** | Those of **Settings › Games › Image of each game**; Cartridge or disc by default | What the showcase shows, whatever the list shows |
+| **Showcase size** | Small, Medium, Large (default) | The size of the cartridge, disc or cover in the showcase; Large fills the screen |
 
 <p align="center"><img src="../dual-realista.png" width="620" alt="Two screens: the systems menu on top with the Super Nintendo controller selected, and the console large below"></p>
 
@@ -154,7 +155,7 @@ and Size, when it carries the showcase.
 The showcase follows what you are looking at on the other screen.
 
 - In the systems menu, the console of the chosen system, or its controller if the cards already show consoles.
-- In a game list, the selected game, with the picture set in **Image**.
+- In a game list, the selected game, with the picture set in **Showcase image**.
 
 With the Realistic card style, handhelds show in the systems menu the box they were sold in: Game Boy, Game Boy Color,
 Game Boy Advance, Nintendo DS, Nintendo 3DS, Switch, Game Gear, PSP and Neo Geo Pocket Color. For Nintendo DS and 3DS
@@ -167,7 +168,7 @@ its flat console drawing.
 
 Each system can open its games on either of the two screens.
 
-- Choose it per system with **Y** › **Screen for the game**; it is the main one by default.
+- Choose it per system with **Y** › **Screen it opens on**; it is the main one by default.
 - The button legend shows the screen with ▲ or ▼, and holding **A** opens the game on the other one.
 
 While you play, the free screen dims after a few seconds and turns off at ten; a tap wakes it.
@@ -181,7 +182,8 @@ options are in **Settings › Look**.
 - **Battery** shows or hides the battery, along with Wi-Fi and Bluetooth. With both this and the clock hidden, K'Os
   stops listening to the system.
 - **Button legend** is the row of key caps at the bottom of each screen; it can be hidden. It names four actions at
-  most: the rest are, with their buttons, in the options of the system (**Y**) and in **More**, inside a game's sheet.
+  most: the rest are, with their buttons, in the settings (those of the system list, in **Settings › Library**) and in
+  **More**, inside a game's sheet.
 - **Button letters** makes the legend show the letters of your handheld: Xbox (A below, the default) or Nintendo
   (B below). Only the letters change (A↔B, X↔Y); every button does the same.
 
@@ -220,52 +222,58 @@ There are also two full-screen animations, except on the Fast level:
 
 ## Getting around the settings
 
-The settings take the whole screen and work with the d-pad and **A**. **START** opens the
-general ones; **Y** on a system opens those of that system.
+The settings are a single full-screen panel that works with the d-pad and **A**. It opens on what you have in front of
+you:
 
-The general ones have their sections on the left:
+| From | Button | Opens |
+| --- | --- | --- |
+| The system list | **Y** | The options of that system |
+| The system list | **START** (or **Y** on Music) | The sections, on the last one you used |
+| The game list | **START** | The Games section, on **Image of each game** |
+| A collection, Favourites or an app system | **Y** | Its own box, with **K'Os settings** at the end |
+
+The sections are on the left:
 
 | Section | What is in it |
 | --- | --- |
-| **Look** | Theme, background, accent, typeface, status bar, effects, button legend and button letters; with a single screen, the black screen too |
-| **Systems** | Layout, size, card style, console models, new collections and app systems, hidden systems and games. Under Advanced, the logo position, game count and card background |
-| **Games** | View, image, size and order of the [game list](library.md#views-and-order), videos and cartridge sounds |
-| **Emulation** | [In-game menu](playing.md#turning-the-menu-on), Bezels, Resume where you left off, Faster buttons and [Performance mode](playing.md#performance-mode) |
-| **Two screens** | Only on handhelds that have them: second screen, list size, showcase and black screen |
-| **Scraper** | ScreenScraper account, what to download and when ([covers and ScreenScraper](scraper.md)) |
+| **The system being set**, under its own name | Its [emulator](emulators.md#the-emulator-of-each-system), its [filter and framing](playing.md#filters-and-framing), the bezel colour, the download of its covers and **Hide this system** |
+| **Games** | Image, view, size and order of the [game list](library.md#views-and-order), the [label of the cartridges](library.md#the-picture-on-the-label), videos and sounds |
+| **Systems** | Layout, size, card style and console models. Under Advanced, the logo position, game count and card background |
+| **Library** | Finding a game, the recent games, reading the games again, new collections and app systems, hidden systems and games |
+| **While playing** | [In-game menu](playing.md#turning-the-menu-on), Resume where you left off, [Performance mode](playing.md#performance-mode) and Faster buttons |
+| **Two screens** | Only on handhelds that have them: second screen, list size and showcase |
+| **Downloads** | ScreenScraper account, what to download and when ([covers and ScreenScraper](scraper.md)), and the black screen |
+| **Look** | Theme, background, accent, typeface, status bar, effects, button legend and button letters |
 | **K'Os** | Language, updates, [web panel](android-tv.md#web-panel) and licences |
 
-Those of a system show its logo and the cartridge of the selected game, and hold its
-[emulator](emulators.md#the-emulator-of-each-system), its [filter and framing](playing.md#filters-and-framing), the
-[picture on its cartridges](library.md#the-picture-on-the-label), its console model and **Hide this system**. Under
-**More** are finding a game, the recent games and reading the library again. The last row, **K'Os settings**, opens the general ones.
+- In the sections, **↑ ↓** pick one, **→** or **A** enter its options and **B** closes the settings.
+- In the options, **← →** change the value in every section and **B** goes back to the sections. In **What to download**
+  they move from one checkbox to the next.
+- **L1 / R1** go to another section or, in the options of a system, to the next system.
+- **START** or **Y** close the settings, from the sections or from the options.
 
-- In the general ones, **↑ ↓** pick a section and **→** or **A** enter its options; **←** or **B** go back to the
-  sections, and **L1 / R1** jump from one to another.
-- In those of a system, **← →** change the value and **L1 / R1** go to the next system without leaving.
-
-Each option shows its value at a glance. **A** moves to the next value or, if there are more than three, opens the
-list. In general options that show a sample it only moves to the next one, so that the sample stays in view;
-**Background** is the exception and still opens its list. The bottom line explains what the selected option does.
+Each option shows its value at a glance and, if the lists can change it too, the button that does, if it fits. **A** moves to the
+next value or, if there are more than three, opens the list. Rows that do something only answer to **A**, and those that
+hide or remove something ask for it twice. The bottom line explains what the selected option does.
 
 Most options that would do nothing are hidden: the console model only appears with realistic cards; the card
-background, with Controller, Console or Realistic; bezels, if a system uses them; video sound, with videos on; and, with two screens, only the options
-of the chosen mode.
+background, with Controller, Console or Realistic; the bezel colour, if the system uses one; the label options, if a
+cartridge or disc is in view; video sound, with videos on; and, with two screens, only the options of the chosen mode.
 
 You can also touch the screen: one tap picks a row, a system or a game, and another opens it.
 
 What you change shows in the settings themselves:
 
-- In those of a system, the preview on the left shows the cartridge with the chosen image, fill and position, and
-  changes at once. On **Framing** it shows a small screen with the game at the size and shape it will have, and on
-  **Console model**, the console.
-- In the general ones, below the sections, the card appears when you change the **Style** or a console's model, and the
-  game when you change its **Image**.
+- With an option that can be shown, the sample takes the place of the sections. **B**, or tapping the name of the
+  section, brings them back.
+- In Games it is the game with the chosen image and, under **Cartridge or disc**, its cartridge with the chosen image,
+  fill and position. On **Framing** it is a small screen with the game at the size and shape it will have.
+- In Systems the card appears when you change the **Style** or a console's model.
 - Anything that changes the whole systems screen (layout, size, logo position, game count, card background, theme,
   background, accent, clock, battery and button legend) shows in a miniature of that screen, which is the real one at
   scale.
 
-<p align="center"><img src="../ajustes-miniatura.png" width="620" alt="General settings on the Systems section, with Grid just chosen and a miniature of the systems screen below the sections"></p>
+<p align="center"><img src="../ajustes-miniatura.png" width="620" alt="Systems section of the settings, with Grid just chosen and a miniature of the systems screen on the left"></p>
 
 **Settings › K'Os › Language** chooses the language: English, Español, Français, Deutsch, Italiano or Português.
 Automatic, the default, follows the console's language and uses English if it is not one of those six.
@@ -291,6 +299,6 @@ On a modest handheld, the automatic visual level already drops what costs most. 
 | What | Where |
 | --- | --- |
 | Effects | **Settings › Look › Visual level**, set to Fast, or **Customise effects** |
-| What K'Os does in the background while you play | **Settings › Emulation › Performance mode** |
+| What K'Os does in the background while you play | **Settings › While playing › Performance mode** |
 | Game videos | **Settings › Games › Game videos**, set to Off |
 | Button legend | **Settings › Look › Button legend** |

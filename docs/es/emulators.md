@@ -121,13 +121,13 @@ PC Engine CD necesitan `syscard3.pce`. K'Os no incluye ninguna BIOS.
 
 ## Usar cualquier otra app
 
-**Otra app** convierte cualquier app instalada en el emulador de un sistema, para los emuladores que K'Os no conoce.
+**Añadir otra app** convierte cualquier app instalada en el emulador de un sistema, para los emuladores que K'Os no conoce.
 Todo se hace con el mando, sin escribir.
 
-1. Pulsa **Y** sobre el sistema, selecciona **Otra app** y elige la app en la lista de apps instaladas.
+1. Pulsa **Y** sobre el sistema, selecciona **Añadir otra app** y elige la app en la lista de apps instaladas.
 2. Elige cómo le entrega K'Os el juego. Primero aparecen las recetas de esa app que haya en `emulators.json`.
 3. K'Os guarda la elección en `emulators.json`, la deja como emulador del sistema y te lleva a **Probar con un
-   juego**. Si el juego no arranca, vuelve a **Otra app**, elige la misma app y prueba otra forma.
+   juego**. Si el juego no arranca, vuelve a **Añadir otra app**, elige la misma app y prueba otra forma.
 
 | Cómo entrega K'Os el juego | Qué hace |
 | --- | --- |
@@ -139,7 +139,7 @@ Todo se hace con el mando, sin escribir.
 K'Os busca la pantalla de la app que abre documentos y, si la hay, la usa. Con Abrir el juego o Archivo compartido, si
 la app no puede recibir el juego, K'Os la abre sin él y te lo dice.
 
-**←** sobre **Otra app** quita el emulador en uso si se añadió desde ahí. Las entradas que hayas escrito tú en
+**Quitar la app añadida**, justo debajo, quita la que se añadió desde ahí; pide **A** dos veces. Las entradas que hayas escrito tú en
 `emulators.json` nunca se borran desde K'Os.
 
 ## Tus propios emuladores: emulators.json
@@ -312,5 +312,5 @@ Estas son las causas habituales.
   K'Os antes de que pasen 10 segundos desde que abriste el juego (se ha cerrado, o has salido de una pantalla en
   negro), K'Os te dice qué núcleo o BIOS falta seguramente.
 - **Falta una BIOS.** K'Os no incluye ninguna; los núcleos integrados las leen de `RetroArch/system`.
-- **La app no acepta el juego de esa forma.** Si la añadiste con **Otra app**, elígela otra vez y prueba otra forma de
+- **La app no acepta el juego de esa forma.** Si la añadiste con **Añadir otra app**, elígela otra vez y prueba otra forma de
   entregarle el juego.

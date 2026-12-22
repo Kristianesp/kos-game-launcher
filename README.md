@@ -40,12 +40,13 @@ a home launcher: you install it and open it like any other app.
 - **Built-in cores** for Game Boy, Game Boy Color, Game Boy Advance and NES, to play without installing an emulator. More can be downloaded.
 - **A menu on top of the game.** SELECT + START to restart or leave and, in RetroArch, to save, load, speed up or change the picture.
 - **Carry on where you left off.** Leaving a RetroArch game keeps the exact spot, and opening it again takes you back there.
-- **Light CRT and LCD filters** for RetroArch, with pixel-perfect framing and bezels, chosen for each system.
+- **Ten screen filters**, CRT tube, LCD and others, the same ones in RetroArch and in the built-in cores. You choose one for each system and it stays on if you switch emulator. RetroArch also gets pixel-perfect framing and bezels.
 
 **Your device**
 
 - **Any screen**, from nearly square to 16:9, and both screens of a dual-screen handheld.
 - **Your own look.** Four themes, twelve backgrounds or one you mix yourself, ten typefaces and six styles of system card.
+- **Settings that are easy to find.** Each option lives in one place, with a sample of what it changes beside it, and the panel opens on what is in front of you: the console or its games.
 - **Controller first.** Everything works without touching the screen, in English, Spanish, French, German, Italian and Portuguese.
 - **Lightweight.** 60 fps menus and about 60 MB of memory on a Retroid Pocket Classic.
 - **Updates itself** from this repository's releases, always asking first.
@@ -107,8 +108,8 @@ a home launcher: you install it and open it like any other app.
   <tr>
     <td><img src="docs/realista-cuadricula.png" width="100%" alt="Grid of systems in the Realistic style, with Favourites first"></td>
     <td><img src="docs/recientes.png" width="100%" alt="Recent games, each with a picture of where it was left"></td>
-    <td><img src="docs/ajustes-sistema-7.png" width="100%" alt="Options of the NES system"></td>
-    <td><img src="docs/ajustes-12.png" width="100%" alt="General settings, open on the Look section"></td>
+    <td><img src="docs/ajustes-sistema-8.png" width="100%" alt="Options of the NES system"></td>
+    <td><img src="docs/ajustes-13.png" width="100%" alt="Settings, open on the Games section, with the cartridge of the chosen game as a sample"></td>
   </tr>
 </table>
 
@@ -165,7 +166,7 @@ Three things worth doing the first time:
 
 - **Turn on the in-game menu** when K'Os offers it. Android asks for a permission that is only given once:
   [how to do it](docs/en/playing.md#turning-the-menu-on).
-- **Add your ScreenScraper account** in **Settings › Scraper**, and K'Os finds the missing artwork by itself:
+- **Add your ScreenScraper account** in **Settings › Downloads**, and K'Os finds the missing artwork by itself:
   [covers and ScreenScraper](docs/en/scraper.md).
 - **Check the emulator of each system**: press **Y** on it, choose one and use **Test with a game**.
 
@@ -205,7 +206,7 @@ The default emulator of each system, its alternatives and how to add your own ar
 | **L1 / R1** | Jump three systems | Previous or next letter |
 | **L2 / R2** | — | Previous or next kind of picture |
 | **SELECT** | Recent games · *hold:* find a game | Favourite · *hold:* find a game |
-| **START** | Settings | Settings |
+| **START** | Settings | Settings, on the Games section |
 | **R3** | Swap the two screens | Swap the two screens |
 
 Inside a game, **SELECT + START** opens the [in-game menu](docs/en/playing.md#in-game-menu); with an external emulator,
@@ -255,7 +256,7 @@ K'Os has no ads, no telemetry and no account of its own. It only goes online for
 | --- | --- | --- |
 | New releases | GitHub | K'Os checks when it starts, and when you come back to it after more than ten minutes. It downloads one only if you accept |
 | System artwork | GitHub and GitLab | The first time each image is needed, on any network |
-| Game artwork | ScreenScraper, with your account | By itself on Wi-Fi, or only when you ask: **Settings › Scraper › Download** |
+| Game artwork | ScreenScraper, with your account | By itself on Wi-Fi, or only when you ask: **Settings › Downloads › When to download** |
 | Title logos and game lists | GitHub (libretro) | Along with the game artwork, also without an account |
 | Optional cores | GitHub | Only when you ask |
 

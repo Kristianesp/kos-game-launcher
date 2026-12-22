@@ -272,8 +272,8 @@ private fun tilesArt(color: Long): String {
     return out.append("</svg>").toString()
 }
 
-/** Filas del cuadro del estante: 0 nombre, 1 juegos o apps, 2 color, 3 borrar. Favoritos solo elige juegos. */
-fun shelfRows(id: String): List<Int> = if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)
+/** Filas del cuadro del estante: 0 nombre, 1 juegos o apps, 2 color, 3 borrar y [GENERAL_ROW], los ajustes de K'Os. Favoritos solo elige juegos. */
+fun shelfRows(id: String): List<Int> = (if (id == FAVORITES) listOf(1) else listOf(0, 1, 2, 3)) + GENERAL_ROW
 
 /** Qué se escribe o elige en el [Picker]. */
 enum class Pick { NewGames, NewApps, Rename, Games, Apps, Emulator, ScrapeTitle, ScrapeResult, Template, Hidden, HiddenGames, Play, SsUser, SsPassword }

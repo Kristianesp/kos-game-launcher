@@ -86,15 +86,17 @@ internal fun Modifier.adjustable(selected: Boolean, name: () -> String, pick: ()
 
 /** Lo que ofrece «Más» en la ficha de un juego: [cap] es el botón que lo hace desde la lista, mantenido si [held]. */
 enum class More(val title: S, val cap: String? = null, val held: Boolean = false) {
-    Favorite(S.MORE_FAVORITE, "SELECT"), Filter(S.FILTER_GAMES), Random(S.RANDOM_GAME), Jump(S.JUMP_LETTER, "L1 / R1"), Find(S.SEARCH_GAME, "SELECT", held = true),
-    View(S.MORE_VIEW, "Y"), Image(S.MORE_IMAGE, "L2 / R2"), Covers(S.SCRAPE_HOLD, "X", held = true), Cart(S.TAB_CART, "Y", held = true),
-    AppImage(S.SHELL_PICK, "Y", held = true),
-    Other(S.MORE_OTHER, "A", held = true), Hide(S.HIDE_GAME)
+    // Lo del juego, lo de la lista y, al final, ocultarlo.
+    Favorite(S.MORE_FAVORITE, "SELECT"), Cart(S.TAB_CART, "Y", held = true), AppImage(S.SHELL_PICK, "Y", held = true), Covers(S.SCRAPE_HOLD, "X", held = true),
+    Other(S.MORE_OTHER, "A", held = true),
+    Filter(S.FILTER_GAMES), Random(S.RANDOM_GAME), Jump(S.JUMP_LETTER, "L1 / R1"), Find(S.SEARCH_GAME, "SELECT", held = true),
+    Looks(S.MORE_LOOKS, "START"), System(S.MORE_SYSTEM),
+    Hide(S.HIDE_GAME)
 }
 
 /**
  * Las filas de «Más» que valen para el juego elegido: su cartucho, si se puede retocar, y la otra pantalla, si la hay. Una app no
- * tiene carátulas que descargar ni se oculta (se quita de su sistema), pero sí imagen propia.
+ * tiene carátulas que descargar, ni opciones de su sistema, ni se oculta (se quita de él), pero sí imagen propia.
  */
 fun moreRows(ui: UiState): List<More> = More.entries.filter {
     when (it) {
@@ -102,6 +104,7 @@ fun moreRows(ui: UiState): List<More> = More.entries.filter {
         More.Other -> Dual.available
         More.AppImage -> ui.details?.app != null
         More.Covers, More.Hide -> ui.details?.app == null
+        More.System -> ui.details?.app == null && ui.ahead != null
         else -> true
     }
 }
@@ -140,15 +143,7 @@ private fun RowsPanel(ui: UiState, title: String, rows: List<PanelRow>, at: Int,
                         style = text(TextSize.Row, color = if (selected) Paper else Muted, align = TextAlign.End), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     // El mando de la tele no tiene esos botones: con él, solo la fila.
-                    if (row.cap != null && !Press.remote) {
-                        Spacer(Modifier.width(Space.S3))
-                        if (row.held) BasicText(S.HOLD.s, modifier = Modifier.padding(end = 6.dp), style = text(TextSize.Small, color = Muted), maxLines = 1)
-                        Box(
-                            Modifier.defaultMinSize(minWidth = 21.dp, minHeight = 20.dp)
-                                .keycap(Paper.copy(alpha = 0.14f), Paper.copy(alpha = 0.24f), Radius.Key).padding(horizontal = 6.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { BasicText(Pad.caps(row.cap), style = text(TextSize.Tiny, FontWeight.Bold), maxLines = 1) }
-                    }
+                    if (row.cap != null && !Press.remote) RowKey(row.cap, row.held)
                 }
             }
         }
@@ -156,6 +151,18 @@ private fun RowsPanel(ui: UiState, title: String, rows: List<PanelRow>, at: Int,
     }
     Spacer(Modifier.height(Space.S4))
     Hints(hints, Modifier.fillMaxWidth(), accent = accent)
+}
+
+/** El botón que hace desde la lista lo mismo que una fila, al final de ella; mantenido si [held]. */
+@Composable
+internal fun RowKey(cap: String, held: Boolean) {
+    Spacer(Modifier.width(Space.S3))
+    if (held) BasicText(S.HOLD.s, modifier = Modifier.padding(end = 6.dp), style = text(TextSize.Small, color = Muted), maxLines = 1)
+    Box(
+        Modifier.defaultMinSize(minWidth = 21.dp, minHeight = 20.dp)
+            .keycap(Paper.copy(alpha = 0.14f), Paper.copy(alpha = 0.24f), Radius.Key).padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) { BasicText(Pad.caps(cap), style = text(TextSize.Tiny, FontWeight.Bold), maxLines = 1) }
 }
 
 /** Flecha hacia abajo sobre un degradado del panel: la lista sigue. */
@@ -178,16 +185,20 @@ internal fun MorePanel(ui: UiState, game: Game, accent: Color) {
     RowsPanel(
         ui, game.title,
         rows.map { row ->
-            val title = if (row == More.Jump && ui.sort != Sort.Name) S.JUMP_TEN else row.title
+            val title = when {
+                row == More.Jump && ui.sort != Sort.Name -> S.JUMP_TEN.s
+                // En una colección, el sistema de verdad del juego.
+                row == More.System -> row.title.s(ui.tunable.firstOrNull { it.def.id == ui.ahead }?.def?.name.orEmpty())
+                else -> row.title.s
+            }
             val value = when (row) {
                 More.Favorite -> if (ui.isFavorite(system, game)) "★" else "☆"
-                More.View -> ui.view.label.s
-                More.Image -> ui.covers.label.s
                 More.Filter -> ui.filterOf(system)?.label(S.FILTER_UNPLAYED.s).orEmpty()
+                More.Looks, More.System -> "›"
                 More.Hide -> if (ui.hideArmed) S.HIDE_GAME_SURE.s else S.SHELF_DELETE_SAFE.s
                 else -> ""
             }
-            PanelRow(title.s, value, cap = row.cap, held = row.held)
+            PanelRow(title, value, cap = row.cap, held = row.held)
         },
         rows.indexOf(ui.more).coerceAtLeast(0), S.HINTS_MORE.s, accent,
     ) { ui.more = rows[it]; ui.hideArmed = false }

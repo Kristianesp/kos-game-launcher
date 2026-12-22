@@ -33,7 +33,8 @@ De cada consola, el de cada una. Los cartuchos y las tarjetas no cambian con él
 
 ### Un fondo a tu medida
 
-Con **Ajustes › Aspecto › Fondo › Personalizado** se abre un editor sobre el propio fondo para que mezcles tus colores.
+En **Ajustes › Aspecto › Fondo**, pulsa **A** y elige Personalizado en la lista: se abre un editor sobre el propio fondo
+para que mezcles tus colores.
 
 - Hay tres modos: Sólido, con un solo color; Dos colores, arriba y abajo; y Cuatro esquinas, uno en cada una,
   mezclados en un degradado.
@@ -96,8 +97,8 @@ En Game Boy Color, Nintendo DS y Nintendo 3DS puedes elegir qué modelo enseña 
 | Nintendo DS | DSi XL (por defecto, azul), DS Lite (blanca) |
 | Nintendo 3DS | 3DS (por defecto, azul), New 3DS XL (gris) |
 
-Se elige en **Ajustes › Sistemas › Modelo de consola**, justo debajo de las opciones de las tarjetas, o en los ajustes
-del propio sistema (**Y**). La opción solo aparece con el estilo Realista.
+Se elige en **Ajustes › Sistemas › Modelo de consola**, justo debajo de las opciones de las tarjetas. La
+opción solo aparece con el estilo Realista.
 
 <p align="center"><img src="../modelo-consola.png" width="620" alt="Ajustes de sistemas con el estilo Realista elegido y, debajo, el modelo de consola de Game Boy Color y de Nintendo DS"></p>
 
@@ -109,7 +110,7 @@ menú de inicio de una consola. Se configura en **Ajustes › Sistemas**.
 | Opción | Valores | Qué hace |
 | --- | --- | --- |
 | **Disposición** | Carrusel (por defecto), Cuadrícula | Un carrusel, o una cuadrícula que enseña muchos más sistemas a la vez |
-| **Tamaño** | Pequeño, Intermedio, Grande (por defecto) | El tamaño de las tarjetas del carrusel. En la cuadrícula fija las filas: cuatro, tres o dos |
+| **Tamaño de los sistemas** | Pequeño, Intermedio, Grande (por defecto) | El tamaño de las tarjetas del carrusel. En la cuadrícula fija las filas: cuatro, tres o dos |
 | **Altura del logo** | Arriba, Por defecto, Abajo | Sube o baja el logo del sistema sobre las tarjetas |
 | **Número de juegos** | Arriba (por defecto), Abajo, En la tarjeta | Dónde va la cuenta: en la línea de arriba, entre la hora y la batería; debajo de las tarjetas, o en cada tarjeta del carrusel |
 
@@ -120,17 +121,17 @@ El logo del sistema elegido aparece sobre las tarjetas con todos los estilos men
 color, que ya lo enseñan en la tarjeta; con Baldosa de color, en su lugar va el nombre escrito. En una pantalla baja,
 Arriba deja sitio a tarjetas grandes, y Abajo acerca el logo a ellas.
 
-El tamaño de los juegos se elige aparte, en **Ajustes › Juegos › Tamaño**: lo explica
+El tamaño de los juegos se elige aparte, en **Ajustes › Juegos › Tamaño de los juegos**: lo explica
 [Juegos y biblioteca](library.md#vistas-y-orden).
 
 ## Sistemas ocultos
 
 Ocultar un sistema lo quita de en medio sin tocar sus archivos.
 
-Pulsa **Y** sobre él y elige **Ocultar este sistema**: desaparece del menú de sistemas, de favoritos, de las
-colecciones y de los recientes.
+Pulsa **Y** sobre él, baja hasta **Ocultar este sistema** y pulsa **A** dos veces: desaparece del menú de sistemas, de
+favoritos, de las colecciones y de los recientes.
 
-**Ajustes › Sistemas › Sistemas ocultos** enseña todos los sistemas encontrados. Los marcados siguen ocultos;
+**Ajustes › Biblioteca › Sistemas ocultos** enseña todos los sistemas encontrados. Los marcados siguen ocultos;
 desmárcalos para que vuelvan.
 
 También puedes ocultar [un solo juego](library.md#ocultar-un-juego).
@@ -141,14 +142,14 @@ En una AYN Thor y consolas similares, una pantalla lleva la lista y la otra el e
 sistema o el juego elegido. **R3** las intercambia.
 
 Las opciones están en **Ajustes › Dos pantallas**. Tamaño de la lista solo aparece cuando la segunda pantalla lleva la
-lista; Imagen y Tamaño, cuando lleva el escaparate.
+lista; las del escaparate, cuando lo lleva.
 
 | Opción | Valores | Qué hace |
 | --- | --- | --- |
 | **Segunda pantalla** | Escaparate (por defecto), Lista de juegos, Sin usar | Qué lleva la segunda pantalla: Lista de juegos da la vuelta a las dos y Sin usar la deja apagada |
 | **Tamaño de la lista** | Pequeño, Intermedio, Grande | El tamaño de los juegos cuando la lista va en la segunda pantalla |
-| **Imagen** | Los de **Ajustes › Juegos › Imagen**; por defecto, Cartucho o disco | Qué enseña el escaparate, al margen de lo que muestre la lista |
-| **Tamaño** | Pequeño, Intermedio, Grande (por defecto) | El tamaño del cartucho, disco o carátula en el escaparate; Grande llena la pantalla |
+| **Imagen del escaparate** | Los de **Ajustes › Juegos › Imagen de cada juego**; por defecto, Cartucho o disco | Qué enseña el escaparate, al margen de lo que muestre la lista |
+| **Tamaño del escaparate** | Pequeño, Intermedio, Grande (por defecto) | El tamaño del cartucho, disco o carátula en el escaparate; Grande llena la pantalla |
 
 <p align="center"><img src="../dual-realista.png" width="620" alt="Dos pantallas: arriba el menú de sistemas con el mando de Super Nintendo elegido y abajo la consola en grande"></p>
 
@@ -157,7 +158,7 @@ lista; Imagen y Tamaño, cuando lleva el escaparate.
 El escaparate acompaña a lo que estés mirando en la otra pantalla.
 
 - En el menú de sistemas, la consola del sistema elegido, o su mando si las tarjetas ya enseñan consolas.
-- En una lista de juegos, el juego elegido, con la imagen puesta en **Imagen**.
+- En una lista de juegos, el juego elegido, con la imagen puesta en **Imagen del escaparate**.
 
 Con el estilo de tarjeta Realista, las portátiles enseñan en el menú de sistemas la caja en que se vendían: Game Boy,
 Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 3DS, Switch, Game Gear, PSP y Neo Geo Pocket Color. En Nintendo
@@ -170,7 +171,7 @@ el dibujo plano de la consola.
 
 Cada sistema puede abrir sus juegos en cualquiera de las dos pantallas.
 
-- Se elige por sistema con **Y** › **Pantalla del juego**; por defecto es la principal.
+- Se elige por sistema con **Y** › **Pantalla donde se abre**; por defecto es la principal.
 - La leyenda de botones indica la pantalla con ▲ o ▼, y si mantienes pulsado **A** el juego se abre en la otra.
 
 Mientras juegas, la pantalla libre se atenúa a los pocos segundos y se apaga a los diez; un toque la despierta.
@@ -184,7 +185,8 @@ opciones están en **Ajustes › Aspecto**.
 - **Batería** muestra u oculta la batería, junto con la wifi y el Bluetooth. Si ocultas la batería y también el
   reloj, K'Os deja de escuchar al sistema.
 - **Leyenda de botones** es la fila de teclas al pie de cada pantalla; se puede ocultar. Nombra como mucho cuatro
-  acciones: las demás están, con su botón, en las opciones del sistema (**Y**) y en **Más**, dentro de la ficha de un juego.
+  acciones: las demás están, con su botón, en los ajustes (las de la lista de sistemas, en **Ajustes › Biblioteca**) y en
+  **Más**, dentro de la ficha de un juego.
 - **Letras de los botones** hace que la leyenda diga las letras de tu consola: Xbox (A abajo, por defecto) o Nintendo
   (B abajo). Solo cambian las letras (A↔B, X↔Y); cada botón hace lo mismo.
 
@@ -223,53 +225,59 @@ Hay además dos animaciones a pantalla completa, salvo en el nivel Rápido:
 
 ## Moverse por los ajustes
 
-Los ajustes ocupan toda la pantalla y se manejan con la cruceta y **A**. **START** abre los
-generales; **Y** sobre un sistema, los de ese sistema.
+Los ajustes son un solo panel a pantalla completa que se maneja con la cruceta y **A**. Se abre por lo que tienes
+delante:
 
-Los generales tienen sus secciones a la izquierda:
+| Desde | Botón | Abre |
+| --- | --- | --- |
+| La lista de sistemas | **Y** | Las opciones de ese sistema |
+| La lista de sistemas | **START** (o **Y** sobre Música) | Las secciones, por la última que usaste |
+| La lista de juegos | **START** | La sección Juegos, en **Imagen de cada juego** |
+| Una colección, Favoritos o un sistema de apps | **Y** | Su cuadro, con **Ajustes de K'Os** al final |
+
+Las secciones están a la izquierda:
 
 | Sección | Qué hay |
 | --- | --- |
-| **Aspecto** | Tema, fondo, acento, tipografía, barra de estado, efectos, leyenda y letras de los botones; con una sola pantalla, también la pantalla en negro |
-| **Sistemas** | Disposición, tamaño, estilo de las tarjetas, modelos de consola, colecciones y sistemas de apps nuevos, sistemas y juegos ocultos. En Avanzado, la altura del logo, el número de juegos y el fondo de las tarjetas |
-| **Juegos** | Vista, imagen, tamaño y orden de la [lista de juegos](library.md#vistas-y-orden), vídeos y sonido del cartucho |
-| **Emulación** | [Menú en el juego](playing.md#cómo-activar-el-menú), Marcos, Seguir donde lo dejaste, Botones más rápidos y [Modo rendimiento](playing.md#modo-rendimiento) |
-| **Dos pantallas** | Solo en las consolas que las tienen: segunda pantalla, tamaño de la lista, escaparate y pantalla en negro |
-| **Scraper** | Cuenta de ScreenScraper, qué descargar y cuándo ([carátulas y ScreenScraper](scraper.md)) |
+| **El sistema que se ajusta**, con su nombre | Su [emulador](emulators.md#el-emulador-de-cada-sistema), su [filtro y encuadre](playing.md#filtros-y-encuadre), el color del marco, la descarga de sus carátulas y **Ocultar este sistema** |
+| **Juegos** | Imagen, vista, tamaño y orden de la [lista de juegos](library.md#vistas-y-orden), la [etiqueta de los cartuchos](library.md#la-imagen-de-la-etiqueta), vídeos y sonidos |
+| **Sistemas** | Disposición, tamaño, estilo de las tarjetas y modelos de consola. En Avanzado, la altura del logo, el número de juegos y el fondo de las tarjetas |
+| **Biblioteca** | Buscar un juego, los últimos juegos, volver a leer los juegos, colecciones y sistemas de apps nuevos, sistemas y juegos ocultos |
+| **Al jugar** | [Menú en el juego](playing.md#cómo-activar-el-menú), Seguir donde lo dejaste, [Modo rendimiento](playing.md#modo-rendimiento) y Botones más rápidos |
+| **Dos pantallas** | Solo en las consolas que las tienen: segunda pantalla, tamaño de la lista y escaparate |
+| **Descargas** | Cuenta de ScreenScraper, qué descargar y cuándo ([carátulas y ScreenScraper](scraper.md)), y la pantalla en negro |
+| **Aspecto** | Tema, fondo, acento, tipografía, barra de estado, efectos, leyenda y letras de los botones |
 | **K'Os** | Idioma, actualizaciones, [panel web](android-tv.md#panel-web) y licencias |
 
-Los de un sistema enseñan su logo y el cartucho del juego elegido, y reúnen su
-[emulador](emulators.md#el-emulador-de-cada-sistema), su [filtro y encuadre](playing.md#filtros-y-encuadre), la
-[imagen de sus cartuchos](library.md#la-imagen-de-la-etiqueta), su modelo de consola y **Ocultar este sistema**. En **Más** están
-buscar un juego, los últimos juegos y volver a leer la biblioteca. La última fila, **Ajustes de K'Os**, abre los generales.
+- En las secciones, **↑ ↓** eligen una, **→** o **A** entran en sus opciones y **B** cierra los ajustes.
+- En las opciones, **← →** cambian el valor en todas las secciones y **B** vuelve a las secciones. En **Qué descargar**
+  pasan de una casilla a otra.
+- **L1 / R1** pasan a otra sección o, en las opciones de un sistema, al sistema de al lado.
+- **START** o **Y** cierran los ajustes, estés en las secciones o en las opciones.
 
-- En los generales, **↑ ↓** eligen sección y **→** o **A** entran en sus opciones; **←** o **B** vuelven a las
-  secciones, y **L1 / R1** saltan de una a otra.
-- En los de un sistema, **← →** cambian el valor y **L1 / R1** pasan al sistema de al lado sin salir.
-
-Cada opción enseña su valor a la vista. **A** pasa al valor siguiente o, si hay más de tres, despliega la lista. En las
-opciones generales que enseñan una muestra solo pasa al siguiente, para que la muestra no quede tapada; la excepción
-es **Fondo**, que sigue desplegando la lista. Al pie se explica para qué sirve la opción elegida.
+Cada opción enseña su valor a la vista y, si también se cambia desde las listas, el botón que lo hace, si cabe. **A** pasa al
+valor siguiente o, si hay más de tres, despliega la lista. Las filas que hacen algo solo atienden a **A**, y las que
+ocultan o quitan algo la piden dos veces. Al pie se explica para qué sirve la opción elegida.
 
 Casi todo lo que no tendría efecto está oculto: el modelo de consola solo aparece con las tarjetas realistas; el fondo
-de las tarjetas, con Mando, Consola o Realista; los marcos, si algún sistema
-los usa; el sonido de los vídeos, con los vídeos activados, y, con dos
-pantallas, solo las opciones del modo elegido.
+de las tarjetas, con Mando, Consola o Realista; el color del marco, si el sistema usa uno; las opciones de la etiqueta,
+si se ve algún cartucho o disco; el sonido de los vídeos, con los vídeos activados, y, con dos pantallas, solo las
+opciones del modo elegido.
 
 También puedes tocar la pantalla: un toque elige una fila, un sistema o un juego, y otro lo abre.
 
 Lo que cambias se ve en los propios ajustes:
 
-- En los de un sistema, la vista previa de la izquierda enseña el cartucho con la imagen, el relleno y la posición
-  elegidos, y cambia al momento. En **Encuadre** enseña una pantalla en pequeño con el juego del tamaño y la forma que
-  tendrá, y en **Modelo de consola**, la consola.
-- En los generales, bajo las secciones, sale la tarjeta al cambiar el **Estilo** o el modelo de una consola, y el juego
-  al cambiar su **Imagen**.
+- Con una opción que se puede enseñar, la muestra ocupa el sitio de las secciones. **B**, o tocar el nombre de la
+  sección, las trae de vuelta.
+- En Juegos sale el juego con la imagen elegida y, en **Cartucho o disco**, su cartucho con la imagen, el relleno y la
+  posición elegidos. En **Encuadre** se ve una pantalla en pequeño con el juego del tamaño y la forma que tendrá.
+- En Sistemas sale la tarjeta al cambiar el **Estilo** o el modelo de una consola.
 - Lo que cambia la pantalla de sistemas entera (disposición, tamaño, altura del logo, número de juegos, fondo de las
   tarjetas, tema, fondo, acento, reloj, batería y leyenda) se ve en una miniatura de esa pantalla, que es la de verdad
   a escala.
 
-<p align="center"><img src="../ajustes-miniatura.png" width="620" alt="Ajustes generales en la sección Sistemas, con la cuadrícula recién elegida y una miniatura de la pantalla de sistemas bajo las secciones"></p>
+<p align="center"><img src="../ajustes-miniatura.png" width="620" alt="Sección Sistemas de los ajustes, con la cuadrícula recién elegida y una miniatura de la pantalla de sistemas a la izquierda"></p>
 
 **Ajustes › K'Os › Idioma** elige el idioma: English, Español, Français, Deutsch, Italiano o Português. Automático, la
 opción por defecto, sigue el de la consola y, si no es uno de esos seis, usa el inglés.
@@ -295,6 +303,6 @@ En una consola modesta, el nivel visual automático ya quita lo que más cuesta.
 | Qué | Dónde |
 | --- | --- |
 | Efectos | **Ajustes › Aspecto › Nivel visual**, en Rápido, o **Personalizar efectos** |
-| Lo que K'Os hace por detrás al jugar | **Ajustes › Emulación › Modo rendimiento** |
+| Lo que K'Os hace por detrás al jugar | **Ajustes › Al jugar › Modo rendimiento** |
 | Vídeos de los juegos | **Ajustes › Juegos › Vídeos de los juegos**, en Apagados |
 | Leyenda de botones | **Ajustes › Aspecto › Leyenda de botones** |

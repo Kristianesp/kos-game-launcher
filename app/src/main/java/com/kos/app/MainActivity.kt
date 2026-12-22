@@ -38,6 +38,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** El cartucho de un juego (17 a 20) va aparte, en su propio cuadro: se abre manteniendo Y en la lista de juegos. */
 val CART_ROWS = listOf(17, 18, 19, 22, 20)
 
+/** Las que tienen un valor que cambian las flechas; las demás hacen algo y solo atienden a A. */
+val CART_VALUES = listOf(17, 18, 19)
+
 /** Segundos de espera que se pueden elegir para el vídeo de un juego. */
 val VIDEO_DELAYS = listOf(0, 1, 2, 3, 5, 10)
 
@@ -157,6 +160,9 @@ class UiState {
 
     /** Y las filas de los ajustes, solo sin otra pantalla encima. */
     val settingsFree: Boolean get() = settingsPick < 0 && !paintOpen && picker == null && web == null && licenses == null && askKeys == 0 && !askUpdate
+
+    /** Hay delante un panel que Y solo cerraría; con el teclado encima no, que ahí es el espacio. */
+    val panelOpen: Boolean get() = picker == null && (settingsOpen || more != null || cartOpen || filterRow != null || shelfOpen)
     val music = MusicPlayer()
     var message by mutableStateOf<String?>(null)
     val gameIndex = mutableStateMapOf<String, Int>()
@@ -208,9 +214,9 @@ class UiState {
     var updateStatus by mutableStateOf("")
     var updating by mutableStateOf(false)
     var settingsRow by mutableStateOf(-1)
-    var settingsSection by mutableStateOf(Section.Look)
+    var settingsSection by mutableStateOf(Section.System)
 
-    /** El mando está en la columna de secciones de los ajustes generales, no en sus opciones. */
+    /** El mando está en la columna de secciones de los ajustes, no en sus opciones. */
     var settingsRail by mutableStateOf(false)
 
     /** Valor señalado en la lista desplegada de una opción; -1 sin lista. */
@@ -240,8 +246,21 @@ class UiState {
     /** Imágenes del juego que pueden ir en la etiqueta de su cartucho, buscadas al abrir el cuadro. */
     var labels by mutableStateOf<List<java.io.File>>(emptyList())
 
-    /** El panel muestra los ajustes generales (START) o solo los del sistema seleccionado (Y). */
-    var settingsGeneral by mutableStateOf(true)
+    /** Opción que espera la segunda pulsación de A (ocultar el sistema, quitar la app añadida, restablecer el cartucho); -1, ninguna. */
+    var settingsArmed by mutableStateOf(-1)
+
+    /** Id del sistema que se ajusta. Va aparte del que se ve ([current]): cambiarlo en los ajustes no mueve la lista de detrás. */
+    var settingsSystem by mutableStateOf<String?>(null)
+
+    /** Los sistemas que se pueden ajustar: ni las colecciones ni los de apps ni la música. */
+    val tunable: List<GameSystem> get() = systems.filter { !it.def.own && it.def.id != MUSIC }
+
+    /** El sistema que se ajusta; null si no hay ninguno (biblioteca vacía). */
+    val tuned: GameSystem? get() = tunable.let { all -> all.firstOrNull { it.def.id == settingsSystem } ?: all.firstOrNull() }
+
+    /** El sistema que se tiene delante, que es el que se ajusta al abrir: en una colección o en los recientes, el de verdad del juego elegido. */
+    val ahead: String? get() = (if (screen == Screen.Recent) recentGame?.home else current?.let { games(it).getOrNull(indexOf(it))?.home ?: it.def })
+        ?.id?.takeIf { id -> tunable.any { it.def.id == id } }
 
     /** Cambia al terminar una descarga de logos, para que las tarjetas vuelvan a mirar el disco. */
     val arts = mutableStateMapOf<String, java.io.File>()
@@ -710,6 +729,13 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { ui.snaps = withContext(Dispatchers.IO) { games.mapNotNull { game -> snapOf(game)?.let { game.file.path to it } }.toMap() } }
     }
 
+    /** Tras ocultar algo con los últimos juegos detrás: se quita de ellos y, si no queda ninguno, se vuelve a los sistemas. */
+    private fun trimRecent() {
+        if (ui.screen != Screen.Recent) return
+        loadRecent()
+        if (ui.recent.isEmpty()) ui.screen = Screen.Systems
+    }
+
     private fun onRecentKey(code: Int, repeat: Int) {
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> ui.recentIndex = (ui.recentIndex - 1).coerceAtLeast(0)
@@ -720,7 +746,7 @@ class MainActivity : ComponentActivity() {
                 ui.systems.firstOrNull { it.def.id == game.home?.id }?.let { play(it, game, other = false) }
             }
             KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) openSearch()
-            KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
+            KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings()
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.screen = Screen.Systems
         }
     }
@@ -1057,6 +1083,16 @@ class MainActivity : ComponentActivity() {
 
     /** Enseña la biblioteca [found] con el sistema que se veía o, al arrancar, el guardado. */
     private suspend fun show(found: List<GameSystem>) {
+        if (!filtersJoined(prefs)) {
+            // Se une una sola vez y según con qué se juega: antes hay que saber qué emuladores faltan y qué recetas hay.
+            refreshCores()
+            recipesFile(applicationContext)?.takeIf { recipesRead < 0 }?.let { file ->
+                val read = withContext(Dispatchers.IO) { loadRecipes(file) }
+                Emulators.recipes = read.recipes
+                read.problem?.let { ui.message = it }
+            }
+            joinFilters(applicationContext, prefs)
+        }
         ui.library = found
         found.forEach {
             ui.filters[it.def.id] = filterOf(it.def)
@@ -1123,9 +1159,8 @@ class MainActivity : ComponentActivity() {
     private fun startScrape(order: List<Pair<SystemDef, Game>>, manual: Boolean, rest: ScrapeWorker.Rest? = null): Boolean =
         scrapeWorker.start(lifecycleScope, order, manual, finished = ::scraped, rest) { while (pace.fast(android.os.SystemClock.uptimeMillis())) delay(200) }
 
-    /** Juegos por buscar: el sistema que se ve, desde el elegido hacia fuera; con [all], después el resto. */
-    private suspend fun orderOf(all: Boolean): List<Pair<SystemDef, Game>> {
-        val system = ui.current
+    /** Juegos por buscar: los de [system] (el que se ve, si no se dice otro), desde el elegido hacia fuera; con [all], después el resto. */
+    private suspend fun orderOf(all: Boolean, system: GameSystem? = ui.current): List<Pair<SystemDef, Game>> {
         val near = system?.let { ui.games(it) }.orEmpty()
         val at = system?.let { ui.indexOf(it) } ?: 0
         val rest = if (all) ui.library else emptyList()
@@ -1250,12 +1285,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** «Buscar ahora»: el sistema elegido o todos, con cualquier red y sin esperar a los fallos recientes. */
-    private fun scrapeNow(all: Boolean) {
+    /** «Buscar ahora»: solo [system] o, con [all], todos empezando por él, con cualquier red y sin esperar a los fallos recientes. */
+    private fun scrapeNow(all: Boolean, system: GameSystem? = ui.current) {
         if (scraping || ui.library.isEmpty()) return
         if (screenScraperAccount(applicationContext) == null) ui.message = S.SCRAPE_NO_ACCOUNT.s
         nextScrape?.cancel()
-        nextScrape = lifecycleScope.launch { startScrape(orderOf(all), manual = true) }
+        nextScrape = lifecycleScope.launch { startScrape(orderOf(all, system), manual = true) }
     }
 
     private fun askAccess() {
@@ -1296,7 +1331,7 @@ class MainActivity : ComponentActivity() {
     /**
      * Botón pulsado en cualquiera de las dos ventanas. Devuelve null si le toca a Android. El mando de la tele
      * no tiene START ni Y: MENÚ (o la de ajustes, info o guía que traiga) hace de START y OK mantenido de Y, por
-     * eso OK se atiende al soltarlo.
+     * eso OK se atiende al soltarlo. En un panel, donde Y solo lo cerraría, mantenido vale como un OK normal.
      */
     fun key(event: KeyEvent): Boolean? {
         val pad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)
@@ -1322,7 +1357,7 @@ class MainActivity : ComponentActivity() {
                     if (event.repeatCount == 0) {
                         okDown = true
                         okHeld = false
-                    } else if (okDown && !okHeld && okLongPress(event.eventTime - event.downTime, event.isLongPress)) {
+                    } else if (okDown && !okHeld && !(Press.remote && ui.panelOpen) && okLongPress(event.eventTime - event.downTime, event.isLongPress)) {
                         okHeld = true
                         handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.ACTION_DOWN, 0))
                         handleKey(remap(event, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.ACTION_UP, 0))
@@ -1395,6 +1430,8 @@ class MainActivity : ComponentActivity() {
         Dual.refused = false
         prefs.edit().putInt("dual", mode).apply()
         Dual.sync(this)
+        // Cada modo tiene sus opciones: con R3 la elegida puede dejar de existir.
+        settle()
     }
 
     /** Devuelve true si la tecla se ha gestionado. */
@@ -1451,12 +1488,12 @@ class MainActivity : ComponentActivity() {
         }
         // Sin ningún sistema (biblioteca vacía) quedan volver a buscar (X) y los ajustes generales (START).
         if (system == null) {
-            if (ui.settingsOpen) onSettingsKey(null, code, repeat)
+            if (ui.settingsOpen) onSettingsKey(code, repeat)
             else if (code == KeyEvent.KEYCODE_BACK) return false
             else if (repeat == 0 && code == KeyEvent.KEYCODE_BUTTON_X && !ui.loading) rescan()
             // OK también: con el mando de la tele, que no tiene X ni quizá MENÚ, es la única forma de llegar a ellos.
             // Solo el OK del mando o del teclado: la A del mando de juego sigue sin hacer nada aquí.
-            else if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_START || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) openSettings(general = true)
+            else if (repeat == 0 && (code == KeyEvent.KEYCODE_BUTTON_START || code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER)) openSettings()
             return true
         }
         if (ui.filterRow != null) {
@@ -1469,13 +1506,15 @@ class MainActivity : ComponentActivity() {
         }
         if (ui.cartOpen) {
             when (code) {
-                KeyEvent.KEYCODE_DPAD_UP -> ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) - 1).coerceAtLeast(0)]
-                KeyEvent.KEYCODE_DPAD_DOWN -> ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) + 1).coerceAtMost(CART_ROWS.lastIndex)]
-                KeyEvent.KEYCODE_DPAD_LEFT -> changeCart(-1)
-                KeyEvent.KEYCODE_DPAD_RIGHT, in CONFIRM -> when {
-                    // «Imagen propia» abre el selector de archivos de Android, una vez por pulsación.
-                    ui.cartRow == 22 -> if (repeat == 0) ui.cartGame()?.let { labelFor = it; runCatching { pickLabel.launch(arrayOf("image/*")) } }
-                    code == KeyEvent.KEYCODE_DPAD_RIGHT || repeat == 0 -> changeCart(1)
+                KeyEvent.KEYCODE_DPAD_UP -> { ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) - 1).coerceAtLeast(0)]; ui.settingsArmed = -1 }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { ui.cartRow = CART_ROWS[(CART_ROWS.indexOf(ui.cartRow) + 1).coerceAtMost(CART_ROWS.lastIndex)]; ui.settingsArmed = -1 }
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (ui.cartRow in CART_VALUES) changeCart(-1)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (ui.cartRow in CART_VALUES) changeCart(1)
+                in CONFIRM -> if (repeat == 0) when (ui.cartRow) {
+                    // «Imagen propia» abre el selector de archivos de Android.
+                    22 -> ui.cartGame()?.let { labelFor = it; runCatching { pickLabel.launch(arrayOf("image/*")) } }
+                    20 -> if (confirmed(20)) changeCart(1)
+                    else -> changeCart(1)
                 }
                 // Y solo cierra con una pulsación nueva: la que lo abrió sigue mantenida.
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.cartOpen = false
@@ -1483,7 +1522,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
         if (ui.settingsOpen) {
-            onSettingsKey(system, code, repeat)
+            onSettingsKey(code, repeat)
             return true
         }
         if (ui.screen == Screen.Music) {
@@ -1515,8 +1554,9 @@ class MainActivity : ComponentActivity() {
                 KeyEvent.KEYCODE_BUTTON_X -> if (repeat == 0) rescan()
                 // SELECT al soltarla abre los recientes; mantenida, la búsqueda de juegos.
                 KeyEvent.KEYCODE_BUTTON_SELECT -> holdSelect(repeat)
-                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
-                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == MUSIC) Unit else if (system.def.own) openShelf(system) else openSettings(general = false) }
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings()
+                // La música no tiene opciones propias: Y abre los ajustes, como START.
+                KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) { if (system.def.id == MUSIC) openSettings() else if (system.def.own) openShelf(system) else openSettings(Section.System, rail = false) }
                 KeyEvent.KEYCODE_BACK -> return false
             }
 
@@ -1548,20 +1588,25 @@ class MainActivity : ComponentActivity() {
                         chosen(system)?.let { if (it.app != null) openAppMore(it) else scrapeGame(system, it) }
                     }
                 }
-                // Con cartucho que retocar, Y cambia la vista al soltarla: mantenida abre el cuadro del cartucho.
-                // En un sistema de apps, Y mantenida elige la imagen propia de la app.
+                // Y cambia la vista al soltarla: mantenida abre el cuadro del cartucho o, si el juego no lo admite (un disco,
+                // una foto real), lo del cartucho o disco en los ajustes. En un sistema de apps, elige la imagen propia de la app.
                 KeyEvent.KEYCODE_BUTTON_Y -> when {
-                    ui.cartGame() == null && appOf(system) == null -> if (repeat == 0) nextView()
                     repeat == 0 -> viewArmed = true
                     viewArmed -> {
                         viewArmed = false
                         val app = appOf(system)
-                        if (app != null) { imageFor = app; runCatching { pickAppImage.launch(arrayOf("image/*")) } } else openCart()
+                        when {
+                            app != null -> { imageFor = app; runCatching { pickAppImage.launch(arrayOf("image/*")) } }
+                            ui.cartGame() != null -> openCart()
+                            // Sin ningún soporte a la vista esa opción no está: se queda en la imagen de los juegos, que lo dice.
+                            else -> openSettings(Section.Games, 25, rail = false)
+                        }
                     }
                 }
                 // SELECT al soltarla marca el favorito; mantenida, la búsqueda de juegos.
                 KeyEvent.KEYCODE_BUTTON_SELECT -> holdSelect(repeat)
-                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(general = true)
+                // Los ajustes, ya en lo que decide cómo se ve esta lista.
+                KeyEvent.KEYCODE_BUTTON_START -> if (repeat == 0) openSettings(Section.Games, IMAGE_ROW, rail = false)
                 // Con un filtro puesto, Atrás lo quita primero; mantenida no sigue hasta los sistemas.
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> when {
                     ui.filterOf(system) != null -> if (repeat == 0) setFilter(system, GameFilter())
@@ -1799,7 +1844,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun filterOf(def: SystemDef): Filter {
-        val saved = Filter.entries.getOrElse(prefs.getInt("filter_${def.id}", 0)) { Filter.None }
+        val saved = savedFilter(applicationContext, prefs, def)
         return if (saved in filtersFor(def)) saved else Filter.None
     }
 
@@ -1825,14 +1870,15 @@ class MainActivity : ComponentActivity() {
     private fun <T> step(options: List<T>, current: T, delta: Int): T =
         options[(options.indexOf(current) + delta + options.size) % options.size]
 
-    /** Abre los ajustes donde se dejaron: los generales, en la columna de secciones, recuerdan la suya y su opción. */
-    private fun openSettings(general: Boolean) {
-        ui.settingsGeneral = general
+    /** Abre los ajustes de [system] (el que se tiene delante) en [section] y [row], donde se dejaron si no se dicen; con [rail], en la columna de secciones. */
+    private fun openSettings(section: Section = ui.settingsSection, row: Int = ui.settingsRow, rail: Boolean = true, system: String? = ui.ahead) {
+        ui.settingsSystem = system ?: ui.tuned?.def?.id
         ui.settingsPick = -1
         ui.scrapeAccount = screenScraperAccount(applicationContext) != null
-        if (ui.settingsSection !in Section.shown()) ui.settingsSection = Section.Look
+        ui.settingsSection = section.takeIf { it in Section.shown(ui) } ?: Section.shown(ui).first()
+        ui.settingsRow = row
         ui.settingsOpen = true
-        ui.settingsRail = general
+        ui.settingsRail = rail
         tuneSystem()
     }
 
@@ -1842,24 +1888,32 @@ class MainActivity : ComponentActivity() {
         ui.frames[def.id] = frameOf(def)
     }
 
-    /** Deja elegida una opción que exista y, en los ajustes de un sistema, busca sus imágenes de etiqueta. */
-    private fun tuneSystem() {
-        // Al abrir los ajustes o cambiar de sistema, un OK a medias sobre un núcleo (descargar o borrar) se olvida.
+    /** Lleva el foco a la opción [row]. Un OK a medias (un núcleo, ocultar o quitar) se olvida al cambiar de fila. */
+    private fun toRow(row: Int) {
         CoreStore.disarm()
-        // Sin ningún sistema solo hay ajustes generales, pero la opción elegida también tiene que existir.
-        val def = ui.current?.def
+        ui.settingsArmed = -1
+        ui.settingsRow = row
+    }
+
+    /** Deja elegida una opción que exista y, donde se elige la etiqueta, busca las imágenes que puede llevar en el sistema que se ajusta. */
+    private fun tuneSystem() {
+        val def = ui.tuned?.def
         if (def != null) readLook(def)
-        val rows = settingsGroups(ui, def).flatMap { it.lines }.flatten()
-        if (ui.settingsRow !in rows) ui.settingsRow = rows.first()
-        if (ui.settingsGeneral || def == null) return
+        val rows = sectionGroups(ui.settingsSection, ui).flatMap { it.lines }.flatten()
+        toRow(if (ui.settingsRow in rows) ui.settingsRow else rows.first())
+        if (def == null || ui.settingsSection != Section.System && ui.settingsSection != Section.Games) return
         // La elegida está siempre, aunque su carpeta ya no exista o aún no se haya leído el disco.
         fun choices(folders: List<String>) = (listOf(null, COVERS_CHOICE) + folders + Labels.chosen[def.id]).distinct()
         ui.labelChoices = choices(emptyList())
         lifecycleScope.launch {
             val folders = withContext(Dispatchers.IO) { labelFolders(applicationContext, def) }
-            if (ui.current?.def?.id == def.id) ui.labelChoices = choices(folders)
+            // Mientras se leía se ha podido pasar a otro sistema: esa lectura ya trae lo suyo.
+            if (ui.tuned?.def?.id == def.id) ui.labelChoices = choices(folders)
         }
     }
+
+    /** Con los ajustes abiertos, deja elegido algo que exista ([settleSettings]). True si lo de antes ya no estaba. */
+    private fun settle(): Boolean = (ui.settingsOpen && settleSettings(ui)).also { if (it) tuneSystem() }
 
     private fun openPaint() {
         ui.paintRow = 0
@@ -1903,11 +1957,13 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Panel de ajustes: arriba y abajo van de línea en línea y dan la vuelta; A cambia el valor, o despliega todos si
-     * son muchos. En los generales los lados solo mueven: a la izquierda están las secciones. En los de un sistema,
-     * que no tienen secciones, también cambian el valor.
+     * Panel de ajustes: arriba y abajo van de línea en línea y dan la vuelta; los lados cambian el valor, sin hacer nunca
+     * nada más, o pasan de casilla en casilla. A cambia el valor, despliega todos si son muchos o hace lo que diga la fila.
      */
-    private fun onSettingsKey(system: GameSystem?, code: Int, repeat: Int) {
+    private fun onSettingsKey(code: Int, repeat: Int) {
+        // La tecla iba para algo que ya no está: no debe caer en otra cosa.
+        if (settle()) return
+        val system = ui.tuned
         if (ui.settingsPick >= 0) {
             val setting = settingOf(this, ui, system, ui.settingsRow)
             val count = setting.options.size
@@ -1917,14 +1973,14 @@ class MainActivity : ComponentActivity() {
                 in CONFIRM -> if (repeat == 0) {
                     val delta = ui.settingsPick - setting.at
                     ui.settingsPick = -1
-                    if (delta != 0) changeSetting(system, delta)
+                    if (delta != 0) changeSetting(system, delta, listed = true)
                 }
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) ui.settingsPick = -1
             }
             return
         }
-        if (ui.settingsGeneral && ui.settingsRail) {
-            val sections = Section.shown()
+        if (ui.settingsRail) {
+            val sections = Section.shown(ui)
             val here = sections.indexOf(ui.settingsSection)
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_BUTTON_L1 -> if (repeat == 0 || here > 0) turnSection(-1)
@@ -1934,15 +1990,13 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        val lines = settingsGroups(ui, system?.def).flatMap { it.lines }
+        val lines = sectionGroups(ui.settingsSection, ui).flatMap { it.lines }
         val at = lines.indexOfFirst { ui.settingsRow in it }.coerceAtLeast(0)
         val column = lines[at].indexOf(ui.settingsRow)
-        fun toLine(step: Int) { CoreStore.disarm(); ui.settingsRow = lines[(at + step + lines.size) % lines.size].let { it[column.coerceIn(0, it.lastIndex)] } }
+        fun toLine(step: Int) = toRow(lines[(at + step + lines.size) % lines.size].let { it[column.coerceIn(0, it.lastIndex)] })
         fun side(step: Int) {
-            if (ui.settingsGeneral && step < 0 && column <= 0) { if (repeat == 0) ui.settingsRail = true }
-            else if (lines[at].size > 1) ui.settingsRow = lines[at][(column + step).coerceIn(0, lines[at].lastIndex)]
-            // Descargar un núcleo pide OK: la cruceta no lo confirma.
-            else if (repeat == 0 && !ui.settingsGeneral && ui.settingsRow != CORE_ROW) changeSetting(system, step)
+            if (lines[at].size > 1) toRow(lines[at][(column + step).coerceIn(0, lines[at].lastIndex)])
+            else if (repeat == 0 && settingOf(this, ui, system, ui.settingsRow).turns) changeSetting(system, step)
         }
         when (code) {
             // Mantenida se para en el extremo; dar la vuelta pide una pulsación nueva.
@@ -1952,24 +2006,27 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> side(1)
             in CONFIRM -> if (repeat == 0) {
                 val setting = settingOf(this, ui, system, ui.settingsRow)
-                if (setting.list && !stepsInPlace(ui, ui.settingsRow)) ui.settingsPick = setting.at.coerceAtLeast(0) else changeSetting(system, 1)
+                if (setting.list) ui.settingsPick = setting.at.coerceAtLeast(0) else changeSetting(system, 1)
             }
+            // En las opciones de un sistema, al de al lado; en el resto, a otra sección.
             KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> if (repeat == 0) {
                 val step = if (code == KeyEvent.KEYCODE_BUTTON_L1) -1 else 1
-                if (ui.settingsGeneral) turnSection(step) else {
-                    // Al sistema de al lado, sin salir de los ajustes; las colecciones tienen su propio cuadro.
-                    val count = ui.systems.size
-                    (1..count).map { (ui.systemIndex + step * it).mod(count) }.firstOrNull { !ui.systems[it].def.own }?.let { ui.systemIndex = it }
-                    tuneSystem()
-                }
+                if (ui.settingsSection == Section.System) turnSystem(step) else turnSection(step)
             }
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) { if (ui.settingsGeneral) ui.settingsRail = true else ui.settingsOpen = false }
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (repeat == 0) { toRow(ui.settingsRow); ui.settingsRail = true }
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_Y -> if (repeat == 0) ui.settingsOpen = false
         }
     }
 
     private fun turnSection(delta: Int) {
-        ui.settingsSection = step(Section.shown(), ui.settingsSection, delta)
+        ui.settingsSection = step(Section.shown(ui), ui.settingsSection, delta)
+        tuneSystem()
+    }
+
+    /** Pasa a ajustar otro sistema, sin mover la lista de detrás. */
+    private fun turnSystem(delta: Int) {
+        val now = ui.tuned?.def?.id ?: return
+        ui.settingsSystem = step(ui.tunable.map { it.def.id }, now, delta)
         tuneSystem()
     }
 
@@ -1977,6 +2034,7 @@ class MainActivity : ComponentActivity() {
     private fun openCart() {
         val (system, game) = ui.cartGame() ?: return
         ui.cartRow = CART_ROWS.first()
+        ui.settingsArmed = -1
         ui.cartOpen = true
         // Las imágenes que puede llevar la etiqueta se buscan una vez, al abrir, y fuera del hilo de la interfaz.
         ui.labels = emptyList()
@@ -2074,7 +2132,15 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun changeSetting(system: GameSystem?, delta: Int) {
+    /** Primer A sobre la opción elegida: pide otro. Con el segundo, true: se hace. */
+    private fun confirmed(row: Int = ui.settingsRow): Boolean {
+        val sure = ui.settingsArmed == row
+        ui.settingsArmed = if (sure) -1 else row
+        return sure
+    }
+
+    /** Cambia la opción elegida de los ajustes o hace lo que diga, sobre [system]. [listed]: su valor se ha elegido en la lista desplegada. */
+    private fun changeSetting(system: GameSystem?, delta: Int, listed: Boolean = false) {
         // Sin ningún sistema (biblioteca vacía) las opciones de uno no se tocan: no se pueden elegir.
         val def = system?.def
         when (ui.settingsRow) {
@@ -2092,10 +2158,24 @@ class MainActivity : ComponentActivity() {
             34 -> if (delta > 0) {
                 typeUser(readAccount(applicationContext).user)
             }
-            29 -> if (def == null) Unit else if (delta > 0) pickEmulator(def) else forgetEmulator(def)
+            29 -> if (def != null && delta > 0) pickEmulator(def)
+            EMU_REMOVE_ROW -> if (def != null && delta > 0 && confirmed()) {
+                forgetEmulator(def)
+                // Sin app añadida la fila ya no está: el foco se queda en la de añadirla.
+                if (addedApp(def) == null) toRow(29)
+            }
+            SYSTEM_ROW -> turnSystem(delta)
+            BOX_ROW -> if (delta > 0) {
+                ui.settingsSection = Section.Games
+                ui.settingsRow = IMAGE_ROW
+                tuneSystem()
+            }
+            ONLY_GAME_ROW -> if (delta > 0) { ui.settingsOpen = false; openCart() }
+            FILTER_LIST_ROW -> if (delta > 0) ui.current?.let { ui.settingsOpen = false; openFilter(it) }
             60 -> if (system != null && delta > 0) ui.games(system).getOrNull(ui.indexOf(system))?.let { game ->
                 // Se prueba como se juega: desde su lista, con el emulador elegido ahora.
                 ui.settingsOpen = false
+                ui.systemIndex = ui.systems.indexOfFirst { it.def.id == system.def.id }.coerceAtLeast(0)
                 ui.screen = Screen.Games
                 play(system, game)
             }
@@ -2123,7 +2203,7 @@ class MainActivity : ComponentActivity() {
                 ScrapeSettings.kinds = if (kind in ScrapeSettings.kinds) ScrapeSettings.kinds - kind else ScrapeSettings.kinds + kind
                 ScrapeSettings.save(prefs)
             }
-            46 -> scrapeNow(all = false)
+            46 -> scrapeNow(all = false, system)
             47 -> scrapeNow(all = true)
             33 -> {
                 CartSounds.enabled = !CartSounds.enabled
@@ -2217,7 +2297,7 @@ class MainActivity : ComponentActivity() {
                 prefs.edit().putInt("cards", ui.cards.ordinal).apply()
                 fetchArt()
             }
-            3 -> {
+            IMAGE_ROW -> {
                 turnImage(delta)
             }
             57 -> {
@@ -2294,17 +2374,17 @@ class MainActivity : ComponentActivity() {
                 ui.battery = !ui.battery
                 prefs.edit().putBoolean("show_battery", ui.battery).apply()
             }
-            68, in MODEL_ROWS until MODEL_ROWS + MODELS.size -> modelDef(ui, def, ui.settingsRow)?.let { def -> MODELS[def.id]?.let { all ->
+            in MODEL_ROWS until MODEL_ROWS + MODELS.size -> modelDef(ui, ui.settingsRow)?.let { def -> MODELS[def.id]?.let { all ->
                 val id = def.id
                 modelPick[id] = ((modelPick[id] ?: 0) + delta + all.size) % all.size
                 prefs.edit().putInt("model_$id", modelPick[id] ?: 0).apply()
                 swapModelArt(def)
             } }
-            63 -> if (def != null && delta > 0) {
+            63 -> if (def != null && delta > 0 && confirmed()) {
                 // Se cierra el panel: el sistema ya no está en la lista y el aviso dice dónde volver a verlo.
                 ui.settingsOpen = false
-                // Sin esto la próxima Y abriría otro sistema con «ocultar» ya elegida, a un A de ocultarlo también.
-                ui.settingsRow = systemGroups(def, ui).first().lines.first().first()
+                // Sin esto la próxima Y abriría otro sistema con «ocultar» ya elegida.
+                ui.settingsRow = SYSTEM_ROW
                 setHidden(ui.hidden + def.id)
                 ui.message = S.SYSTEM_HIDDEN.s(def.name)
             }
@@ -2313,12 +2393,11 @@ class MainActivity : ComponentActivity() {
             FIND_ROW -> if (delta > 0) { ui.settingsOpen = false; openSearch() }
             RECENT_ROW -> if (delta > 0) { ui.settingsOpen = false; openRecent() }
             RESCAN_ROW -> if (delta > 0) { ui.settingsOpen = false; rescan() }
-            // De las opciones de un sistema a los generales: el camino que no pide ninguna tecla especial.
-            GENERAL_ROW -> if (delta > 0) openSettings(general = true)
             65 -> {
                 backdropPick = step(Backdrop.entries, backdropPick, delta)
                 prefs.edit().putString("backdrop", backdropPick.name).apply()
-                if (backdropPick == Backdrop.Custom) openPaint()
+                // Con las flechas solo se pasa por él: su editor taparía los demás.
+                if (backdropPick == Backdrop.Custom && listed) openPaint()
             }
             67 -> if (delta > 0) openPaint()
             66 -> {
@@ -2332,7 +2411,8 @@ class MainActivity : ComponentActivity() {
             6 -> {
                 val sort = step(Sort.entries, ui.sort, delta)
                 prefs.edit().putInt("sort", sort.ordinal).apply()
-                if (system == null) { ui.sort = sort; ui.reorder() } else reorder(system) { ui.sort = sort }
+                // El juego elegido se conserva en la lista que se ve, no en la del sistema que se ajusta.
+                ui.current?.let { shown -> reorder(shown) { ui.sort = sort } } ?: run { ui.sort = sort; ui.reorder() }
             }
         }
     }
@@ -2591,6 +2671,7 @@ class MainActivity : ComponentActivity() {
         }
         // Con un filtro puesto, los juegos nuevos también tienen que decir su género y su década.
         for (system in systems) if (ui.filterOf(system) != null) loadFacets(system)
+        settle()
         rebuilt.value = turn
     }
 
@@ -2617,6 +2698,7 @@ class MainActivity : ComponentActivity() {
                 0 -> if (shelf != null) { ui.shelfOpen = false; ui.picker = Picker(Pick.Rename, id, S.SHELF_NAME.s, emptyList(), emptySet(), shelf.name) }
                 1 -> { ui.shelfOpen = false; if (shelf?.apps == true) pickApps(shelf) else pickGames(id) }
                 2 -> Unit
+                GENERAL_ROW -> { ui.shelfOpen = false; openSettings() }
                 3 -> if (shelf != null) {
                     if (!ui.shelfArmed) ui.shelfArmed = true else {
                         ui.shelfOpen = false
@@ -2753,8 +2835,6 @@ class MainActivity : ComponentActivity() {
                     // Fuera de Favoritos la lista ya no lo tiene, y lo demás de «Más» sería para el que ocupa su sitio.
                     if (system.def.id == FAVORITES && !ui.isFavorite(system, game)) close()
                 }
-                More.View -> nextView()
-                More.Image -> turnImage(1)
                 More.Filter -> { close(); openFilter(system) }
                 More.Random -> { close(); randomIn(system) }
                 More.Jump -> { close(); jumpGame(system, 1) }
@@ -2763,6 +2843,8 @@ class MainActivity : ComponentActivity() {
                 More.Cart -> { close(); openCart() }
                 More.AppImage -> { close(); imageFor = game.app; runCatching { pickAppImage.launch(arrayOf("image/*")) } }
                 More.Other -> { close(); play(system, game, other = true) }
+                More.Looks -> { close(); openSettings(Section.Games, IMAGE_ROW, rail = false) }
+                More.System -> { close(); openSettings(Section.System, rail = false) }
                 More.Hide -> if (!ui.hideArmed) ui.hideArmed = true else { close(); hideGame(system, game) }
             }
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BACK -> if (repeat == 0) { if (game.app != null) close() else ui.more = null; ui.hideArmed = false }
@@ -2780,6 +2862,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putStringSet("hidden_games", keys).apply()
         lifecycleScope.launch {
             rebuild(follow = true)
+            trimRecent()
             // Un sistema que vuelve no tiene su arte cargado si ya faltaba al arrancar.
             if (shown) fetchArt()
         }
@@ -2807,6 +2890,7 @@ class MainActivity : ComponentActivity() {
         val shown = !ids.containsAll(previous)
         lifecycleScope.launch {
             rebuild()
+            trimRecent()
             // Los que vuelven no tienen arte cargado si ya estaban ocultos al arrancar; lo descargado sale del disco.
             if (shown) fetchArt()
         }
@@ -2964,10 +3048,7 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putString("emu_$systemId", key).apply()
             SYSTEMS.firstOrNull { it.id == systemId }?.let { readLook(it) }
             ui.message = S.TEMPLATE_SAVED.s
-            if (ui.current?.def?.id == systemId) {
-                ui.settingsRow = 60
-                openSettings(general = false)
-            }
+            if (ui.settingsOpen && ui.tuned?.def?.id == systemId) openSettings(Section.System, 60, rail = false, system = systemId)
         }
     }
 
@@ -3005,7 +3086,7 @@ class MainActivity : ComponentActivity() {
             // Un OK de más durante el borrado no debe quedar armado para la descarga que la opción ofrece ahora.
             CoreStore.disarm()
             // Si el núcleo también viene en el APK, la opción desaparece: el foco pasa al emulador.
-            if (ui.settingsRow == CORE_ROW && ui.current?.def?.let { CoreStore.offer(it) ?: CoreStore.removable(it) } == null) ui.settingsRow = 8
+            if (ui.settingsRow == CORE_ROW && ui.tuned?.def?.let { CoreStore.offer(it) ?: CoreStore.removable(it) } == null) ui.settingsRow = 8
             ui.message = if (ok) S.CORE_DELETED.s(name) else S.CORE_DELETE_FAILED.s(name)
         }
     }
@@ -3017,8 +3098,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * ← en «Otra app»: quita el emulador hecho a mano que esté en uso, la app de antes o la receta hecha con el
-     * mando. Las recetas escritas por el usuario en emulators.json no se borran nunca desde aquí.
+     * «Quitar la app añadida»: quita el emulador hecho a mano que esté en uso ([addedApp]), la app de antes o la receta hecha
+     * con el mando. Las recetas escritas por el usuario en emulators.json no se borran nunca desde aquí.
      */
     private fun forgetEmulator(def: SystemDef) {
         val active = def.active

@@ -119,13 +119,13 @@ need `syscard3.pce`. K'Os includes no BIOS files.
 
 ## Using any other app
 
-**Other app** makes any installed app the emulator of a system, for emulators that K'Os does not know. It is all done
+**Add another app** makes any installed app the emulator of a system, for emulators that K'Os does not know. It is all done
 with the controller, without typing.
 
-1. Press **Y** on the system, select **Other app** and pick the app from the list of installed apps.
+1. Press **Y** on the system, select **Add another app** and pick the app from the list of installed apps.
 2. Pick how K'Os hands it the game. Recipes for that app found in `emulators.json` are listed first.
 3. K'Os saves the choice in `emulators.json`, makes it the system's emulator and takes you to **Test with a game**.
-   If the game does not start, go back to **Other app**, pick the same app and try another way.
+   If the game does not start, go back to **Add another app**, pick the same app and try another way.
 
 | How K'Os hands over the game | What it does |
 | --- | --- |
@@ -137,7 +137,7 @@ with the controller, without typing.
 K'Os looks for the screen of the app that opens documents and uses it when there is one. With Open the game or Shared
 file, if the app cannot take the game, K'Os opens it without one and tells you.
 
-**←** on **Other app** removes the emulator in use if it was added there. Entries you wrote yourself in
+**Remove the added app**, just below, removes the one added there; it asks for **A** twice. Entries you wrote yourself in
 `emulators.json` are never deleted from K'Os.
 
 ## Your own emulators: emulators.json
@@ -309,5 +309,5 @@ These are the usual reasons.
   K'Os within 10 seconds of opening a game (it closed, or you left a black screen), K'Os tells you which core or BIOS
   is probably missing.
 - **A BIOS file is missing.** K'Os includes none; the built-in cores read them from `RetroArch/system`.
-- **The app does not take the game that way.** If you added it with **Other app**, pick it again and try another way
+- **The app does not take the game that way.** If you added it with **Add another app**, pick it again and try another way
   of handing over the game.

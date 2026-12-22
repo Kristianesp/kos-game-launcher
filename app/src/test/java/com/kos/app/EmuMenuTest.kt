@@ -174,10 +174,10 @@ class EmuMenuTest {
 
     @Test
     fun `the saved filter keeps its meaning, old ones keep their place and the new CRT ones go last`() {
-        val old = listOf(EmuFilter.None, EmuFilter.Crt, EmuFilter.Lcd, EmuFilter.Sharp, EmuFilter.Smooth, EmuFilter.Lines)
-        assertEquals(old, EmuFilter.entries.take(old.size))
-        assertEquals(listOf(EmuFilter.ZFast, EmuFilter.CrtPi, EmuFilter.Easymode, EmuFilter.Grid, EmuFilter.Tube), EmuFilter.entries.drop(old.size))
-        assertEquals(listOf("zFast CRT", "CRT-Pi", "CRT EasyMode"), EmuFilter.entries.drop(old.size).take(3).map { it.label })
+        val old = listOf(Filter.None, Filter.Crt, Filter.Lcd, Filter.Sharp, Filter.Smooth, Filter.Lines)
+        assertEquals(old, Filter.entries.take(old.size))
+        assertEquals(listOf(Filter.ZFast, Filter.CrtPi, Filter.Easymode, Filter.Grid, Filter.Tube), Filter.entries.drop(old.size))
+        assertEquals(listOf("zFast CRT", "CRT-Pi", "CRT EasyMode"), Filter.entries.drop(old.size).take(3).map { it.label })
     }
 
     @Test

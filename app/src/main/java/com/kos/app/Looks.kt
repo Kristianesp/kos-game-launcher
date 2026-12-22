@@ -1,6 +1,7 @@
 package com.kos.app
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.view.KeyEvent
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -20,12 +21,60 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Filtro de imagen que K'Os configura en RetroArch. */
-enum class Filter(val shader: String?) {
-    None(null), Crt("crt"), Lcd("lcd");
+/**
+ * Filtros de imagen, los mismos con RetroArch y con el motor integrado, en el orden en que se ofrecen. Se guarda el
+ * ordinal: los nuevos van siempre al final. [fixed] es un nombre propio que no se traduce.
+ */
+enum class Filter(private val text: S?, private val fixed: String? = null) {
+    None(S.FILTER_NONE), Crt(null), Lcd(null), Sharp(S.FILTER_SHARP), Smooth(S.FILTER_SMOOTH), Lines(S.FILTER_LINES),
+    ZFast(null, "zFast CRT"), CrtPi(null, "CRT-Pi"), Easymode(null, "CRT EasyMode"), Grid(S.FILTER_GRID),
+    Tube(S.FILTER_TUBE);
 
-    val label: String get() = if (this == None) S.FILTER_NONE.s else name.uppercase()
+    val label: String get() = text?.s ?: fixed ?: name.uppercase()
 }
+
+/** Donde el juego integrado, que va en su propio proceso, deja el filtro que se eligió en su menú. */
+private fun filterNote(context: Context, id: String) = File(context.filesDir, "filter/$id")
+
+/** Apunta para el lanzador el filtro elegido con un juego integrado: las preferencias no se comparten entre procesos. */
+internal fun noteFilter(context: Context, id: String, filter: Filter) {
+    if (SYSTEMS.none { it.id == id }) return
+    runCatching { filterNote(context, id).run { parentFile?.mkdirs(); writeText("${filter.ordinal}") } }
+}
+
+/** El filtro guardado para [def], sea cual sea el emulador; antes recoge la nota de [noteFilter], si la hay. */
+internal fun savedFilter(context: Context, prefs: SharedPreferences, def: SystemDef): Filter {
+    val key = "filter_${def.id}"
+    val note = filterNote(context, def.id)
+    if (note.isFile) {
+        runCatching { note.readText().trim().toInt() }.getOrNull()?.takeIf { it in Filter.entries.indices }?.let { prefs.edit().putInt(key, it).apply() }
+        note.delete()
+    }
+    return Filter.entries.getOrElse(prefs.getInt(key, 0)) { Filter.None }
+}
+
+/**
+ * Una sola vez: hasta RC9 el motor integrado guardaba su filtro aparte. Donde se juega con él, manda el suyo ([old], o
+ * ninguno); donde se juega con RetroArch, se queda el que hubiera ([now]).
+ */
+internal fun joinedFilter(builtin: Boolean, old: Int?, now: Int?): Int? = if (builtin) old ?: now?.let { 0 } else now
+
+internal fun filtersJoined(prefs: SharedPreferences): Boolean = prefs.getBoolean(JOINED, false)
+
+/** Pide saber ya con qué se juega: [Emulators.missing] y las recetas, leídos. */
+internal fun joinFilters(context: Context, prefs: SharedPreferences) {
+    if (filtersJoined(prefs)) return
+    val old = context.getSharedPreferences("emu_options", Context.MODE_PRIVATE)
+    val edit = prefs.edit().putBoolean(JOINED, true)
+    for (def in SYSTEMS) {
+        val key = "filter_${def.id}"
+        val shade = old.getInt("@shader_${def.id}", -1).takeIf { it >= 0 }
+        joinedFilter(def.active is Launch.Builtin, shade, prefs.getInt(key, -1).takeIf { it >= 0 })?.let { edit.putInt(key, it) }
+    }
+    edit.apply()
+}
+
+private const val JOINED = "filters_joined"
 
 /** Cómo se encaja la imagen del juego en la pantalla. */
 enum class Frame(private val text: S) {
@@ -52,10 +101,13 @@ private val GEOMETRY = mapOf(
 /** Sistemas con resoluciones variadas: admiten filtro pero no un marco de tamaño fijo. */
 private val FILTER_ONLY = setOf("arcade", "cps", "cps1", "cps2", "cps3")
 
+/** Sistemas en 3D que iban en una tele: solo los filtros que son una imagen fija, que no les cuestan rendimiento. */
+private val COVER_ONLY = setOf("n64", "psx", "dreamcast", "naomi", "naomi2", "atomiswave")
+
 private const val MARK = "# kos"
 
 /** Índices de «Relación de aspecto» en RetroArch. */
-private const val ASPECT_CUSTOM = 23
+private const val ASPECT_TV = 0
 private const val ASPECT_FULL = 24
 private val RETROARCH get() = File(Environment.getExternalStorageDirectory(), "RetroArch")
 private val ASSETS get() = File(RETROARCH, "kos")
@@ -63,9 +115,20 @@ private val ASSETS get() = File(RETROARCH, "kos")
 /** Carpeta de configuración de RetroArch para el núcleo activo; null si el sistema usa otro emulador. */
 private fun folderOf(def: SystemDef): String? = (def.active as? Launch.RetroArch)?.let { coreFolder(it.core) }
 
-/** Filtros que se pueden elegir para el sistema. Los de 3D quedan fuera: les cuesta rendimiento. */
-fun filtersFor(def: SystemDef): List<Filter> =
-    if (folderOf(def) != null && (def.id in GEOMETRY || def.id in FILTER_ONLY)) Filter.entries else listOf(Filter.None)
+/** Filtros que se pueden elegir para el sistema con el emulador que tiene puesto. */
+fun filtersFor(def: SystemDef): List<Filter> = when {
+    def.active is Launch.Builtin -> Filter.entries
+    folderOf(def) == null -> listOf(Filter.None)
+    def.id in GEOMETRY || def.id in FILTER_ONLY -> Filter.entries
+    def.id in COVER_ONLY -> Filter.entries.filter { it == Filter.None || it in COVER_FILTERS }
+    else -> listOf(Filter.None)
+}
+
+/**
+ * Si RetroArch lleva [filter] como capa. En recreativas no se sabe si el juego va tumbado o de pie: las líneas y la rejilla
+ * tapan la pantalla entera (en lo negro no se ven), pero el tubo, que tiene bordes, lo pinta un shader.
+ */
+internal fun covered(def: SystemDef, filter: Filter): Boolean = filter in COVER_FILTERS && !(filter == Filter.Tube && def.id in FILTER_ONLY)
 
 /**
  * Sistemas en los que RetroArch puede adelantarse un fotograma a los botones («preemptive frames»): solo repite
@@ -172,14 +235,21 @@ private fun writePresets(targets: Map<String, File>, filter: Filter, fraction: P
         val source = File(ASSETS, "$tag.$language")
         source.writeText(shaderSource(filter, language, part))
         // Sin filtro no se fija el suavizado: manda el que tenga el usuario en RetroArch.
-        val smooth = if (filter == Filter.None) "" else "filter_linear0 = \"${filter == Filter.Crt}\"\n"
+        val smooth = if (bodyOf(filter) == NONE_BODY && filter != Filter.Smooth) "" else "filter_linear0 = \"${filter != Filter.Lcd}\"\n"
         preset.writeText("$MARK\nshaders = \"1\"\nshader0 = \"${source.path}\"\n${smooth}scale_type0 = \"viewport\"\n")
     }
 }
 
-/** Si pasar de [before] a [frame] se puede hacer en vivo; el marco es una capa que RetroArch solo carga al abrir. */
-fun canLive(def: SystemDef, frame: Frame, before: Frame): Boolean =
-    folderOf(def) != null && (frame == before || (def.id in GEOMETRY && frame != Frame.Bezel && before != Frame.Bezel))
+/** Lo que hace el shader: nada, si del filtro ya se encarga la capa. */
+private fun shadeOf(def: SystemDef, filter: Filter) = if (covered(def, filter)) Filter.None else filter
+
+/** Si el cambio se puede hacer en vivo: el marco y los filtros que son una imagen van en una capa que RetroArch solo carga al abrir. */
+fun canLive(def: SystemDef, filter: Filter, filterBefore: Filter, frame: Frame, before: Frame): Boolean = when {
+    folderOf(def) == null -> false
+    filter == filterBefore && frame == before -> true
+    covered(def, filter) || covered(def, filterBefore) -> false
+    else -> frame == before || (def.id in GEOMETRY && frame != Frame.Bezel && before != Frame.Bezel)
+}
 
 /**
  * Deja el aspecto pedido en los presets en vivo; después basta tocar [TOUCH_SHADER] para que
@@ -191,7 +261,7 @@ fun prepareLive(context: Context, def: SystemDef, filter: Filter, frame: Frame, 
     if (!override.exists() || !ours(override)) return false
     LIVE.mkdirs()
     for (name in listOf("a", "b")) {
-        writePresets(listOf("glsl", "slang").associateWith { File(LIVE, "$name.${it}p") }, filter, fraction(context, def, frame))
+        writePresets(listOf("glsl", "slang").associateWith { File(LIVE, "$name.${it}p") }, shadeOf(def, filter), fraction(context, def, frame))
     }
     true
 }.getOrDefault(false)
@@ -250,28 +320,33 @@ fun applyLook(
         var opacity = "0.000000"
         overlay.writeText("overlays = 1\n" + touchZones())
         val part = fraction(context, def, frame)
-        val shaded = filter != Filter.None || part != null
+        val screen = screenSize(context, def)
+        val cover = filter.takeIf { covered(def, it) }?.let { coverOf(it, lcdOf(def.id)) }
+        cover?.area = coverArea(def, frame, screen)
+        val shaded = filter != Filter.None && cover == null || part != null
         if (shaded) lines += "video_shader_enable = \"true\""
         when {
             part != null -> {
                 // Pantalla completa: la imagen la encaja el shader.
                 lines += "video_scale_integer = \"false\""
                 lines += "aspect_ratio_index = \"$ASPECT_FULL\""
-                if (frame == Frame.Bezel) {
-                    val screen = screenSize(context, def)
-                    val name = "${def.id}-${filter.shader ?: "plain"}" + if (oled) "-oled" else ""
-                    val image = File(ASSETS, "$name.png")
-                    drawBezel(def, filter, screen, viewport(GEOMETRY.getValue(def.id), screen), image, oled)
-                    overlay = File(ASSETS, "$name.cfg")
-                    opacity = "1.000000"
-                    overlay.writeText("overlays = 1\noverlay0_overlay = \"${image.name}\"\n" + touchZones())
-                }
             }
             frame == Frame.Stretch -> {
                 lines += "video_scale_integer = \"false\""
                 lines += "aspect_ratio_index = \"$ASPECT_FULL\""
             }
             frame != Frame.Original -> lines += "video_scale_integer = \"true\""
+            // La capa va medida para una tele: que el núcleo no decida otra forma.
+            cover != null && def.id in COVER_ONLY -> lines += "aspect_ratio_index = \"$ASPECT_TV\""
+        }
+        val bezel = frame == Frame.Bezel && part != null
+        if (bezel || cover != null) {
+            val name = "${def.id}-${if (filter == Filter.None) "plain" else filter.name.lowercase()}" + (if (bezel) "-bezel" else "") + if (oled && bezel) "-oled" else ""
+            val image = File(ASSETS, "$name.png")
+            drawLayer(screen, image, cover) { if (bezel) drawBezel(it, def, filter, screen, viewport(GEOMETRY.getValue(def.id), screen), oled) }
+            overlay = File(ASSETS, "$name.cfg")
+            opacity = "1.000000"
+            overlay.writeText("overlays = 1\noverlay0_overlay = \"${image.name}\"\n" + touchZones())
         }
         lines += "input_overlay = \"${overlay.path}\""
         lines += "input_overlay_opacity = \"$opacity\""
@@ -284,7 +359,7 @@ fun applyLook(
         lines += "input_overlay_y_offset_landscape = \"0.000000\""
         override.writeText(lines.joinToString("\n", postfix = "\n"))
 
-        if (shaded) writePresets(presets, filter, part) else presets.values.forEach { it.delete() }
+        if (shaded) writePresets(presets, shadeOf(def, filter), part) else presets.values.forEach { it.delete() }
         prepareLive(context, def, filter, frame, folder)
         null
     }.getOrElse { "No he podido escribir la configuración de imagen en RetroArch" }
@@ -292,9 +367,10 @@ fun applyLook(
 
 private fun screenSize(context: Context, def: SystemDef): Point {
     val size = Point()
-    // Con dos pantallas, la del juego: cada una tiene su tamaño.
-    @Suppress("DEPRECATION")
-    (Dual.target(context, def) ?: context.getSystemService(WindowManager::class.java).defaultDisplay).getRealSize(size)
+    // Con dos pantallas, la del juego: cada una tiene su tamaño. Se lee el físico porque getRealSize da a veces el de la
+    // pantalla donde está la última ventana de K'Os.
+    Dual.target(context, def)?.mode?.let { size.set(it.physicalWidth, it.physicalHeight) }
+        ?: @Suppress("DEPRECATION") context.getSystemService(WindowManager::class.java).defaultDisplay.getRealSize(size)
     return Point(max(size.x, size.y), min(size.x, size.y))
 }
 
@@ -314,14 +390,37 @@ private fun viewport(geometry: Geometry, screen: Point): RectF {
     return RectF(left.toFloat(), top.toFloat(), (left + width).toFloat(), (top + height).toFloat())
 }
 
+/** Píxeles de la pantalla del sistema si es una portátil: los suyos, no los de una tele. */
+internal fun lcdOf(system: String?): Pair<Int, Int>? = GEOMETRY[system]?.takeIf { it.aspect == null }?.let { it.width to it.lines }
+
+/** Dónde cae la imagen del juego en la pantalla: es lo que tapa la capa del filtro. */
+private fun coverArea(def: SystemDef, frame: Frame, screen: Point): Area {
+    val whole = Area(0, 0, screen.x, screen.y)
+    val geometry = GEOMETRY[def.id]
+    return when {
+        frame == Frame.Stretch || def.id in FILTER_ONLY -> whole
+        geometry == null -> fitIn(whole, 4f / 3f)
+        else -> (if (frame == Frame.Original) fit(geometry, screen) else viewport(geometry, screen))
+            .let { Area(it.left.roundToInt(), it.top.roundToInt(), it.width().roundToInt(), it.height().roundToInt()) }
+    }
+}
+
+/** Guarda en [target] la capa que RetroArch pone sobre el juego: el marco ([around]) y, encima, el filtro. */
+private fun drawLayer(screen: Point, target: File, cover: Cover?, around: (Canvas) -> Unit) {
+    val bitmap = Bitmap.createBitmap(screen.x, screen.y, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    around(canvas)
+    cover?.draw(canvas)
+    target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bitmap.recycle()
+}
+
 /**
  * Marco a pantalla completa con un hueco transparente del tamaño exacto de la imagen.
  * Con [oled] es negro puro, sin rótulo y con una línea muy tenue: en esas pantallas el negro
  * apaga los píxeles y un marco fijo con color acabaría marcándose.
  */
-private fun drawBezel(def: SystemDef, filter: Filter, screen: Point, view: RectF, target: File, oled: Boolean) {
-    val bitmap = Bitmap.createBitmap(screen.x, screen.y, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
+private fun drawBezel(canvas: Canvas, def: SystemDef, filter: Filter, screen: Point, view: RectF, oled: Boolean) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     val accent = def.color.toInt()
     fun blend(a: Int, b: Int, t: Float): Int {
@@ -360,8 +459,6 @@ private fun drawBezel(def: SystemDef, filter: Filter, screen: Point, view: RectF
 
     paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
     canvas.drawRoundRect(view, radius, radius, paint)
-    target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    bitmap.recycle()
 }
 
 private const val GLSL_HEAD = """
@@ -480,13 +577,128 @@ void main() {$FRAME
 }
 """
 
+/** Bilineal nítido: solo mezcla en el borde entre dos píxeles. */
+private const val SHARP_BODY = """
+void main() {$FRAME
+    vec2 scale = max(size / IN_SIZE, vec2(1.0));
+    vec2 f = fract(texel) - 0.5;
+    vec2 region = 0.5 - 0.5 / scale;
+    vec2 point = floor(texel) + 0.5 + (f - clamp(f, -region, region)) * scale;
+    OUT_COLOR = vec4(SAMPLE(point / TEX_SIZE).rgb, 1.0);
+}
+"""
+
+/** Las líneas de un tubo: las del juego o, si trae más de 300 (los de alta resolución), las de una consola de entonces. */
+private const val TUBE_GRID = """
+    float div = IN_SIZE.y > 300.0 ? max(2.0, floor(IN_SIZE.y / 240.0 + 0.5)) : 1.0;
+    vec2 grid = vec2(IN_SIZE.x, IN_SIZE.y / div);
+    vec2 coords = rel * 1.0001;"""
+
+/** Lee la textura en un punto de la imagen, de 0 a 1. */
+private const val PICK = """
+#define PICK(c) SAMPLE((c) * IN_SIZE / TEX_SIZE).rgb
+"""
+
+/** Tubo CRT para recreativas, donde no puede ser una capa ([covered]): el dibujo de [TubeCover] en una pasada. */
+private const val TUBE_BODY = """
+void main() {$FRAME
+    vec3 color = SAMPLE(texel / TEX_SIZE).rgb;
+    float gap = 0.5 + 0.5 * cos(6.2831853 * rel.y * 240.0);
+    color *= 1.0 - (8.0 + 118.0 * gap) / 255.0;
+    float m = mod(gl_FragCoord.x, 3.0);
+    vec3 glow = m < 1.0 ? vec3(1.0, 0.0, 0.0) : (m < 2.0 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+    color = mix(color, glow, 0.11);
+    vec2 side = abs(rel - 0.5) * 2.0;
+    color *= 1.0 - 0.12 * smoothstep(0.7, 1.42, length(side));
+    // Esquinas redondas, medidas en puntos de la pantalla.
+    float r = 0.05 * size.y;
+    vec2 corner = max(side * size * 0.5 - size * 0.5 + r, 0.0);
+    color *= 1.0 - smoothstep(r - 1.5, r, length(corner));
+    OUT_COLOR = vec4(color, 1.0);
+}
+"""
+
+/** zfast-crt, de Greg Hogan (SoltanGris42), GPLv2 o posterior; el mismo que lleva el motor integrado (engine/). */
+private const val ZFAST_BODY = PICK + """
+void main() {$FRAME$TUBE_GRID
+    vec2 p = coords * grid;
+    vec2 i = floor(p) + 0.50;
+    vec2 f = p - i;
+    p = (i + 4.0 * f * f * f) / grid;
+    p.x = mix(p.x, coords.x, 0.30);
+    float Y = f.y * f.y;
+    float YY = Y * Y;
+    float mask = fract(gl_FragCoord.x * -0.3333) <= 0.33333 ? 0.75 : 1.0;
+    vec3 color = PICK(p);
+    float low = 1.25 - 6.0 * (Y - 2.05 * YY);
+    float high = 1.0 - 8.0 * (YY - 2.8 * YY * Y);
+    OUT_COLOR = vec4(color * mix(low * mask, high, dot(color, vec3(0.26664))), 1.0);
+}
+"""
+
+/** crt-pi, de davej, GPLv2 o posterior; el mismo que lleva el motor integrado (engine/). */
+private const val CRTPI_BODY = PICK + """
+float weight(float d) { return max(1.0 - d * d * 6.0, 0.12); }
+void main() {$FRAME$TUBE_GRID
+    vec2 p = coords * grid;
+    float row = floor(p.y) + 0.5;
+    float dy = p.y - row;
+    float width = 1.0 / (3.0 * max(size.y / grid.y, 1.0));
+    float beam = (weight(dy) + weight(dy - width) + weight(dy + width)) * 0.3333333;
+    float bend = dy * dy * dy * dy * 8.0 / grid.y * sign(dy);
+    vec3 color = pow(PICK(vec2(coords.x, row / grid.y + bend)), vec3(2.4));
+    color = pow(color * beam * 1.5, vec3(1.0 / 2.2));
+    float m = fract(gl_FragCoord.x * 1.0001 * 0.3333333);
+    vec3 mask = vec3(0.70);
+    if (m < 0.3333333) mask.r = 1.0; else if (m < 0.6666666) mask.g = 1.0; else mask.b = 1.0;
+    OUT_COLOR = vec4(color * mask, 1.0);
+}
+"""
+
+/** crt-easymode, de EasyMode, GPL; el mismo que lleva el motor integrado (engine/). */
+private const val EASYMODE_BODY = PICK + """
+vec3 dilated(vec3 c) { return c * c; }
+float bent(float x, float sharp) {
+    float s = step(0.5, x);
+    float curve = 0.5 - sqrt(max(0.25 - (x - s) * (x - s), 0.0)) * sign(0.5 - x);
+    return mix(x, curve, sharp);
+}
+void main() {$FRAME$TUBE_GRID
+    vec2 dx = vec2(1.0 / grid.x, 0.0);
+    vec2 dy = vec2(0.0, 1.0 / grid.y);
+    vec2 p = coords * grid - 0.5;
+    vec2 at = (floor(p) + 0.5) / grid;
+    vec2 d = fract(p);
+    float cx = bent(d.x, 0.5);
+    vec3 up = mix(dilated(PICK(at)), dilated(PICK(at + dx)), cx);
+    vec3 down = mix(dilated(PICK(at + dy)), dilated(PICK(at + dx + dy)), cx);
+    vec3 color = mix(up, down, bent(d.y, 1.0));
+    float luma = dot(vec3(0.2126, 0.7152, 0.0722), color);
+    float bright = clamp((max(color.r, max(color.g, color.b)) + luma) / 2.0, 0.35, 0.65);
+    float beam = 1.0 - pow(cos(fract(coords.y * grid.y) * 6.2831853) * 0.5 + 0.5, 1.5);
+    float m = mod(floor(gl_FragCoord.x), 3.0);
+    vec3 mask = vec3(0.7);
+    if (m < 0.5) mask.r = 1.0; else if (m < 1.5) mask.g = 1.0; else mask.b = 1.0;
+    color = mix(color * beam, color, bright) * mask;
+    OUT_COLOR = vec4(pow(color, vec3(1.0 / 1.8)) * 1.2, 1.0);
+}
+"""
+
+/** El shader de cada filtro. Las líneas y la rejilla son siempre una capa; el tubo, casi siempre ([covered]). */
+private fun bodyOf(filter: Filter): String = when (filter) {
+    Filter.None, Filter.Smooth, Filter.Lines, Filter.Grid -> NONE_BODY
+    Filter.Crt -> CRT_BODY
+    Filter.Lcd -> LCD_BODY
+    Filter.Sharp -> SHARP_BODY
+    Filter.ZFast -> ZFAST_BODY
+    Filter.CrtPi -> CRTPI_BODY
+    Filter.Easymode -> EASYMODE_BODY
+    Filter.Tube -> TUBE_BODY
+}
+
 /** El mismo filtro en los dos lenguajes de RetroArch; solo cambia la cabecera. */
 private fun shaderSource(filter: Filter, language: String, part: PointF): String {
-    val body = when (filter) {
-        Filter.Crt -> CRT_BODY
-        Filter.Lcd -> LCD_BODY
-        Filter.None -> NONE_BODY
-    }
+    val body = bodyOf(filter)
     val frac = "\n#define FRAC vec2(%.6f, %.6f)\n".format(java.util.Locale.US, part.x, part.y)
     return if (language == "glsl") "// K'Os: ${filter.name}$GLSL_HEAD$frac$body#endif\n" else "$SLANG_HEAD$frac$body"
 }

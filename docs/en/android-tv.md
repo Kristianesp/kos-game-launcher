@@ -44,15 +44,15 @@ The TV remote is enough to use K'Os, and while you use it the button legend show
 | --- | --- | --- |
 | Arrows | Move | D-pad |
 | **OK** | Like **A** | **A** |
-| **OK**, held | Like **Y**: the options of a system or, in the game list, the next view | **A**, held down |
+| **OK**, held | Like **Y**: the options of a system or, in the game list, the next view. Inside a panel, like a normal **OK** | **A**, held down |
 | **BACK** | Like **B**; in the system list, whatever Android does with it | Opens the in-game menu |
 | **↓** in the game list (**→** in the column view) | The sheet of the game, with **More**; in an app system, **More** straight away | D-pad |
 | **MENU** | Settings, like **START** | **START** |
 | **Play/Pause** | — | **START** |
 
 Many remotes have no **MENU** key. On a television, the **Settings**, **Info**, **Guide**, **Bookmark**, red and TV
-contents menu keys open the settings too. You can also hold **OK** on a system and choose **K'Os settings**, or
-press **OK** when the library is empty.
+contents menu keys open the settings too. You can also hold **OK** on a system and go back with **BACK** to
+the other sections, or press **OK** when the library is empty.
 
 In games the remote is player 1, and the volume keys are left to Android.
 

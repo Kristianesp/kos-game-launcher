@@ -40,17 +40,18 @@ The game list can be seen in three ways. Switch between them with **Y** in the l
 
 Cartridges and discs are not a view but one of the [pictures](#pictures), and show in all three.
 
-**Settings › Games › Order** offers A–Z (the default), Favourites first, Recent and Most played. **Settings › Games › Size** makes
-cartridges, discs and covers small, medium or large (the default) in every view.
+**Settings › Games › Order** offers A–Z (the default), Favourites first, Recent and Most played.
+**Settings › Games › Game size** makes cartridges, discs and covers small, medium or large (the default) in every view.
 
 In A–Z order, **L1 / R1** go to the previous or next letter; in the other orders they jump ten games. The
 letter, or the position in the list, shows large for a moment.
 
 ## Filtering the list
 
-Open a game's sheet with **X**, press **Y** for **More** and choose **Filter the list**. You can keep only the games of one
-genre, of one decade or those you have not opened yet, and combine the three. Genre and decade come from ES-DE's
-`gamelist.xml`; without data, it says so.
+Open a game's sheet with **X**, press **Y** for **More** and choose **Filter the list**; it is also in
+**Settings › Games**, if you open them from the list. You can keep only the games of one genre, of one decade or those
+you have not opened yet, and combine the three. Genre and decade come from ES-DE's `gamelist.xml`; without data, it says
+so.
 
 While a filter is on, the list shows it below the title. **B** removes it, and **B** again goes back to the systems. Each
 system has its own, and it lasts until K'Os is closed.
@@ -60,8 +61,8 @@ system has its own, and it lasts until K'Os is closed.
 
 ## Pictures
 
-The picture is what each game shows in the list. There are ten kinds, chosen in **Settings › Games › Image**. The
-folders in the table are those of ES-DE, inside `ES-DE/downloaded_media/<system>/`, and each picture has the same
+The picture is what each game shows in the list. There are ten kinds, chosen in **Settings › Games ›
+Image of each game**. The folders in the table are those of ES-DE, inside `ES-DE/downloaded_media/<system>/`, and each picture has the same
 name as the game's file, apart from the extension.
 
 | Picture | Where it comes from |
@@ -87,8 +88,8 @@ one in K'Os's own folder.
 
 <p align="center"><img src="../cajas-3d-reales.png" width="620" alt="Downloaded 3D boxes of PlayStation games in the game list, each with its spine"></p>
 
-In the list, **L2 / R2** step from one kind of picture to the next without opening the settings, and a notice says
-which one is on.
+Pressing **START** in the list goes straight to that option. In the list itself, **L2 / R2** step from one kind of
+picture to the next without opening the settings, and a notice says which one is on.
 
 <p align="center"><img src="../imagenes-juego.png" width="620" alt="The same Mega Drive game as a mix image, a screenshot and a marquee, each with its notice"></p>
 
@@ -158,14 +159,17 @@ original Game Boy. When the ROM is compressed and cannot be read, the name decid
 
 ### The picture on the label
 
-The options of each system change the picture on all its cartridges or discs at once. Press **Y** on the system and
-look for the group Cartridge or disc.
+**Settings › Games › Cartridge or disc** changes the picture on all the cartridges or discs of a system at once. The group
+only appears if the list or the showcase shows them. From the options of a system, **Box, cartridge and label** takes
+you there.
 
 | Option | Values | What it does |
 | --- | --- | --- |
-| Image | Real label or cover (default), Cover, Mix image, Screenshot, Title screen, Marquee, 3D box, Fan art, Back cover | Chooses the picture on the label. Apart from the first two, only the ones you have for that system are listed. |
+| System | Your systems | Which one is being set. To begin with, the one you had in front of you; in Favourites and collections, that of the selected game. |
+| Label image | Real or cover (default), Cover, Mix image, Screenshot, Title screen, Marquee, 3D box, Fan art, Back cover | Chooses the picture on the label. Apart from the first two, only the ones you have for that system are listed. |
 | Fill the label | On or off | On, the picture fills the label, even if it gets cropped; off, it is shown whole. Cartridge systems only. |
 | Position | Lying, Upright | Turns a wide cartridge. |
+| Only this game | — | Opens the box of the game selected in the list, if it belongs to that system: see [a cartridge of your own](#a-cartridge-of-your-own). |
 
 A game with its own label keeps it, and one without the chosen picture shows the real label or the cover. A real
 photo of a cartridge (`physicalmedia`) only appears with the default option: choose another image and it goes on the
@@ -176,16 +180,17 @@ K'Os can also download the scanned sticker of each game: see
 
 ### A cartridge of your own
 
-Each game can have its own colour, finish and label. Hold **Y** on it in the list to open its panel; it works on
-cartridge systems, with games that are not shown with a real photo.
+Each game can have its own colour, finish and label. Hold **Y** on it in the list to open its box, **This
+cartridge**; it works on cartridge systems, with games that are not shown with a real photo. On the others, holding
+**Y** goes to **Settings › Games**.
 
 | Option | Values |
 | --- | --- |
 | Shell colour | Automatic, or one of 16 colours |
 | Finish | Automatic, Plain, Glitter, Translucent or Translucent with glitter |
-| Label | Default, or Own label, Real label, Mix image, Screenshot, Title screen, Marquee, 3D box, Fan art or Back cover, when the game has them |
+| Label image | Default, or Own label, Real label, Mix image, Screenshot, Title screen, Marquee, 3D box, Fan art or Back cover, when the game has them |
 | Own image | Choose a file…: any image on the console |
-| Reset | Back to automatic |
+| Reset | Back to automatic; asks for **A** twice |
 
 Every change shows at once. Default means whatever the system has chosen: to begin with, the real label or the cover.
 
@@ -270,7 +275,7 @@ spent in other apps before coming back to K'Os is added. It is kept only on the 
 
 In the sheet, **Y** › **Hide this game** takes it out of the lists, search, recent games, favourites and random game,
 after asking you to confirm. It deletes and moves no file. To bring it back, unmark it in
-**Settings › Systems › Hidden games**.
+**Settings › Library › Hidden games**.
 
 <p align="center"><img src="../ficha-buscar-2.png" width="620" alt="The sheet of Advance Wars 2 with its details and description, and the search screen with its keyboard and results"></p>
 
@@ -321,18 +326,19 @@ systems.
 
 To create a collection:
 
-1. Go to **Settings › Systems › New collection**.
+1. Go to **Settings › Library › New collection**.
 2. Type a name and press **START**.
 3. Search for the games with the keyboard, move to the list with **→**, mark them with **A** and press **B** when you are done.
 
 Each game opens with the emulator of its own system. **Y** on a collection changes its name, games or colour, or
-deletes it. Deleting takes a second press of **A**, and the games are left alone.
+deletes it. Deleting takes a second press of **A**, and the games are left alone. The last row,
+**K'Os settings**, opens the settings.
 
 ## App systems
 
 An app system is a card made of Android apps instead of games, for example one for *Ports*.
 
-Create it in **Settings › Systems › New app system**: type a name and mark the apps. Each app shows its icon large and
+Create it in **Settings › Library › New app system**: type a name and mark the apps. Each app shows its icon large and
 opens like a game; hold **Y** on one to give it an image of your own.
 Hold **X** to open **More**, with everything you can do with the app and its list.
 

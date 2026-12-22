@@ -43,10 +43,25 @@ class RemoteTest {
     }
 
     @Test
-    fun systemOptionsAlwaysReachGeneralSettings() {
-        // OK mantenido abre las opciones de un sistema: desde ellas siempre se llega a los ajustes de K'Os.
+    fun systemOptionsAlwaysReachTheOtherSections() {
+        // OK mantenido abre las opciones de un sistema: están en el mismo panel, y ATRÁS lleva a las demás secciones, también a los ajustes de K'Os.
         val ui = UiState()
-        for (def in SYSTEMS) assertTrue(GENERAL_ROW in systemGroups(def, ui).flatMap { it.lines }.flatten())
+        for (def in SYSTEMS) {
+            ui.systems = listOf(GameSystem(def, emptyList()))
+            assertTrue(Section.shown(ui).containsAll(listOf(Section.System, Section.Library, Section.App)))
+        }
+        try {
+            for (lang in Lang.entries) {
+                I18n.choice = lang
+                for (setting in listOf(Setting("", "", listOf("a", "b"), 0), Setting("", "", value = "a"))) {
+                    val told = remoteHints(optionHints(Section.System, setting, boxes = false), "BACK", "MENU", "HOLD")
+                    assertTrue(told, told.split("     ").last().startsWith("BACK  "))
+                    assertFalse(told, "L1" in told)
+                }
+            }
+        } finally {
+            I18n.choice = null
+        }
     }
 
     @Test
@@ -54,7 +69,7 @@ class RemoteTest {
         val all = listOf(
             S.HINTS_SYSTEMS, S.HINTS_SYSTEMS_TV, S.HINTS_SHELF, S.HINTS_SHELF_TV, S.HINTS_PLAYER, S.HINTS_PLAYER_TV, S.HINTS_GAMES, S.HINTS_GAMES_TV,
             S.HINTS_APPS, S.HINTS_APPS_TV, S.HINTS_DETAILS, S.HINTS_MORE, S.HINTS_FILTER, S.HINTS_RECENT, S.HINTS_MUSIC, S.HINTS_MUSIC_MORE, S.HINTS_PICK_LIST,
-            S.HINTS_PICK_ONE, S.HINTS_PICK_NAME, S.HINTS_ACCOUNT, S.HINTS_OPTIONS, S.HINTS_SETTINGS,
+            S.HINTS_PICK_ONE, S.HINTS_PICK_NAME, S.HINTS_ACCOUNT, S.HINTS_OPTIONS, S.HINTS_RAIL, S.HINTS_SHELF_PANEL, S.HINTS_SETTINGS,
         )
         try {
             for (lang in Lang.entries) {
@@ -83,6 +98,51 @@ class RemoteTest {
                 }
             }
         } finally {
+            I18n.choice = null
+        }
+    }
+
+    @Test
+    fun okHeldDoesNotCloseThePanels() {
+        val ui = UiState()
+        assertFalse(ui.panelOpen)
+        for (open in listOf<(Boolean) -> Unit>(
+            { ui.settingsOpen = it }, { ui.cartOpen = it }, { ui.shelfOpen = it }, { ui.more = if (it) More.Favorite else null }, { ui.filterRow = if (it) FilterRow.Genre else null },
+        )) {
+            open(true)
+            assertTrue(ui.panelOpen)
+            // Con el teclado encima, OK mantenido sigue siendo el espacio.
+            ui.picker = Picker(Pick.NewGames, null, "", emptyList(), emptySet())
+            assertFalse(ui.panelOpen)
+            ui.picker = null
+            open(false)
+            assertFalse(ui.panelOpen)
+        }
+    }
+
+    @Test
+    fun textsForTheRemoteOnlyNameItsKeys() {
+        val texts = listOf(
+            S.HELP_COVERS, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.HELP_VIDEO_SOUND, S.HELP_SCRAPE_NOW, S.HELP_RECENT_GO, S.HELP_FIND_GAME, S.HELP_RESCAN, S.HELP_GAME_SCREEN,
+            S.CONFIRM_AGAIN, S.SHELF_DELETE_SURE, S.HIDE_GAME_SURE, S.SAVER_GO, S.NEED_ACCESS_HOW, S.NEED_ACCESS_HOW_OLD, S.SHELF_EMPTY, S.NO_GAMES_HOW, S.NO_MUSIC_HOW,
+        )
+        val buttons = Regex("(?<![\\w'’])([ABXY]|L[12]|R[123]|SELECT|START)(?![\\w'’])")
+        try {
+            for (lang in Lang.entries) {
+                I18n.choice = lang
+                for (id in texts) {
+                    Press.remote = false
+                    val pad = id.s
+                    assertTrue(pad, buttons.containsMatchIn(pad))
+                    Press.remote = true
+                    val told = id.s
+                    assertTrue("${lang.name} ${id.name}", told.isNotBlank())
+                    assertFalse(told, buttons.containsMatchIn(told))
+                    assertEquals(told, pad.endsWith('.'), told.endsWith('.'))
+                }
+            }
+        } finally {
+            Press.remote = false
             I18n.choice = null
         }
     }

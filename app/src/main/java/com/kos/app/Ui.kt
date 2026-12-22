@@ -250,8 +250,8 @@ private fun Screens(ui: UiState) {
             val wait = if (Dual.second != null && Dual.stageMedia && home != null && chosen != null) launchMillis(home, chosen) - motion(IRIS_MILLIS) else 0L
             Iris(ui.launching, wait.coerceAtLeast(0L))
         }
-        // Sin sistemas (biblioteca vacía) también se abren los ajustes generales.
-        if (ui.settingsOpen) Settings(ui, ui.current, accent)
+        // Sin sistemas (biblioteca vacía) también se abren los ajustes: los que no son de uno.
+        if (ui.settingsOpen) Settings(ui, ui.tuned, accent)
         if (ui.settingsOpen && ui.paintOpen) PaintPanel(ui, accent)
         if (ui.cartOpen) CartPanel(ui, accent)
         if (ui.shelfOpen) ui.current?.let { ShelfPanel(ui, it, accent) }
@@ -1692,7 +1692,7 @@ private fun CartPanel(ui: UiState, accent: Color) {
         Triple(S.SHELL_FINISH, custom?.finish?.label ?: S.AUTOMATIC.s, S.HELP_SHELL_FINISH),
         Triple(S.SHELL_LABEL, labelName(custom?.label), S.HELP_SHELL_LABEL),
         Triple(S.SHELL_PICK, S.SHELL_PICK_GO.s, S.HELP_SHELL_PICK),
-        Triple(S.SHELL_RESET, S.SHELL_RESET_GO.s, S.HELP_SHELL_RESET),
+        Triple(S.SHELL_RESET, if (ui.settingsArmed == 20) S.CONFIRM_AGAIN.s else S.SHELL_RESET_GO.s, S.HELP_SHELL_RESET),
     )
     val at = CART_ROWS.indexOf(ui.cartRow).coerceAtLeast(0)
     val panel = Panel
@@ -1710,13 +1710,13 @@ private fun CartPanel(ui: UiState, accent: Color) {
                     val selected = index == at
                     Column(
                         Modifier.fillMaxWidth()
-                            .touchable(selected, name = { "${name.s}, $value" }, pick = { if (ui.picker == null) ui.cartRow = CART_ROWS[index] }) { if (ui.picker == null) ui.press(android.view.KeyEvent.KEYCODE_BUTTON_A) }
+                            .touchable(selected, name = { "${name.s}, $value" }, pick = { if (ui.picker == null) { ui.cartRow = CART_ROWS[index]; ui.settingsArmed = -1 } }) { if (ui.picker == null) ui.press(android.view.KeyEvent.KEYCODE_BUTTON_A) }
                             .selectedRow(selected, panel, accent, RoundedCornerShape(Radius.Row))
                             .padding(horizontal = 14.dp, vertical = 6.dp),
                     ) {
                         BasicText(name.s, style = text(TextSize.Small, FontWeight.Bold, if (selected) Paper else Muted), maxLines = 1)
                         BasicText(
-                            if (selected) "‹  $value  ›" else value,
+                            if (selected && CART_ROWS[index] in CART_VALUES) "‹  $value  ›" else value,
                             modifier = Modifier.valuePulse(selected, value, TransformOrigin(0f, 0.5f)),
                             style = text(TextSize.Row, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
@@ -1726,7 +1726,8 @@ private fun CartPanel(ui: UiState, accent: Color) {
         }
         Spacer(Modifier.height(Space.S2))
         BasicText(rows[at].third.s, modifier = Modifier.fillMaxWidth().height(38.dp), style = text(TextSize.Body, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Hints(S.HINTS_SETTINGS.s, accent = accent)
+        // Lo que solo hace algo no dice las flechas.
+        Hints(S.HINTS_SETTINGS.s.split("     ").let { base -> if (ui.cartRow in CART_VALUES) base else listOf(base[0], S.HINT_ACCEPT.s, base[2]) }.joinToString("     "), accent = accent)
     }
 }
 
@@ -1855,8 +1856,8 @@ internal fun GamesHeader(name: String, position: String, sort: String, accent: C
 }
 
 /**
- * Cuadro de una colección o sistema propio (Y): nombre, sus juegos o apps, color y borrar. Borrar
- * pide pulsar A dos veces y solo quita la colección: los juegos y las apps se quedan.
+ * Cuadro de una colección o sistema propio (Y): nombre, sus juegos o apps, color, borrar y los ajustes de K'Os.
+ * Borrar pide pulsar A dos veces y solo quita la colección: los juegos y las apps se quedan.
  */
 @Composable
 private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
@@ -1872,6 +1873,7 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
                 0 -> S.SHELF_NAME.s to (shelf?.name ?: "")
                 1 -> (if (apps) S.SHELF_APPS.s else S.SHELF_GAMES.s) to "${system.games.size}  ·  ${S.SHELF_EDIT_GO.s}"
                 2 -> S.SHELF_COLOR.s to ""
+                GENERAL_ROW -> S.KOS_SETTINGS.s to S.KOS_SETTINGS_GO.s
                 else -> S.SHELF_DELETE.s to if (ui.shelfArmed) S.SHELF_DELETE_SURE.s else S.SHELF_DELETE_SAFE.s
             }
             Row(
@@ -1894,7 +1896,8 @@ private fun ShelfPanel(ui: UiState, system: GameSystem, accent: Color) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Hints(S.HINTS_SHELF_PANEL.s, Modifier.fillMaxWidth(), accent = accent)
+        // Favoritos no tiene color que cambiar.
+        Hints(S.HINTS_SHELF_PANEL.s.split("     ").filter { shelf != null || !it.startsWith("←") }.joinToString("     "), Modifier.fillMaxWidth(), accent = accent)
     }
 }
 

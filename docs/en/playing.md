@@ -22,7 +22,7 @@ What the menu offers depends on what the game is running on.
 | Load state | Quick slot | — | Four slots |
 | Turbo or speed | ×1 or ×4 | — | ×1, ×2 or ×3 |
 | Disc | — | — | Multi-disc games |
-| Filter | 2D and arcade | — | Eleven filters |
+| Screen filter | Yes | — | Yes |
 | Framing | Yes | — | — |
 | Core options | — | — | If any |
 | Restart game | Yes | Yes | Yes |
@@ -34,7 +34,7 @@ What the menu offers depends on what the game is running on.
   starts at normal speed.
 - **← →** change the value of the selected entry.
 - **Picture changes** in RetroArch take effect when you go back to the game, without restarting it. Adding or
-  removing the bezel, or changing the framing on arcade and 3D systems, turns **Restart game** into
+  removing the bezel or a filter that is a [layer](#filters-and-framing), or changing the framing on arcade and 3D systems, turns **Restart game** into
   **Apply changes**, which reopens the game at the same point in a couple of seconds.
 - **Exit to K'Os** returns to the launcher. In RetroArch it closes the game and keeps your spot if
   [resuming](#carrying-on-where-you-left-off) is on; other emulators may [stay suspended](#known-limits).
@@ -57,11 +57,8 @@ This is what differs from the RetroArch menu:
 
 - **Four save-state slots**, chosen with **← →**. **Load state** appears once a slot has something in it.
 - **Disc** changes disc, in games that have more than one.
-- **Filter** offers eleven: None, CRT, LCD, Sharp, Smooth, Scanlines, zFast CRT, CRT-Pi, CRT EasyMode, Light grid and
-  CRT tube. The last two are a still picture over the game that costs next to nothing: the grid is a CRT one, or LCD
-  pixels on Game Boy, Color and Advance; the tube adds coloured phosphor, rounded corners and shaded edges. K'Os
-  remembers the one you choose for each system.
-- **Bezel**, in the display settings, surrounds the game with a picture of yours: a PNG with a transparent window in
+- **Screen filter** changes at once, without reopening the game. They are [the same ones](#filters-and-framing) as with RetroArch.
+- **Custom bezel**, in the display settings, surrounds the game with a picture of yours: a PNG with a transparent window in
   `RetroArch/kos/marcos/`, named after the system id (`gba.png`, `gbc.png`). K'Os includes none.
 - **Core options** are the core's own settings, remembered for each core. When there are many (PlayStation has
   about sixty) they come grouped by category, and holding the d-pad keeps scrolling through the lists.
@@ -87,7 +84,7 @@ front only through an accessibility service, and you have to grant that permissi
 <p align="center"><img src="../aviso-menu.png" width="620" alt="K'Os asking you to turn on the in-game menu, with A to turn it on and B to leave it for now"></p>
 
 1. Press **A** when K'Os offers it, the first time you open it (it does not on a TV). You can also go to
-   **Settings › Emulation › In-game menu**. Android's accessibility screen opens.
+   **Settings › While playing › In-game menu**. Android's accessibility screen opens.
 2. Turn on **K'Os** in the list and accept the warning.
 3. If Android says the setting is restricted (Android 13 or later, with an APK installed by hand), open the
    *App info* screen of K'Os, tap **⋮ → Allow restricted settings** and repeat step 2.
@@ -105,7 +102,7 @@ on once from a computer:
    adb shell pm grant com.kos.app android.permission.WRITE_SECURE_SETTINGS
    ```
 
-3. In K'Os, open **Settings › Emulation › In-game menu** and press **A**: it turns on right away.
+3. In K'Os, open **Settings › While playing › In-game menu** and press **A**: it turns on right away.
 
 With that permission, on Android 11 or later, K'Os also turns the menu back on by itself when Android switches it
 off after a force stop. It uses it for nothing else, leaves other accessibility services alone and, if you turn the
@@ -151,7 +148,7 @@ from K'Os do not show RetroArch's notices (saved, loaded, configuration…).
 
 ## Performance mode
 
-**Settings › Emulation › Performance mode** clears everything else out of the way when a game opens: K'Os stops its
+**Settings › While playing › Performance mode** clears everything else out of the way when a game opens: K'Os stops its
 downloads and music and frees the images it kept in memory. RetroArch spreads the work and runs smoother, with a little
 more input delay, even with **Faster buttons** on. With the heaviest filters, built-in cores draw at 720 lines (full resolution otherwise), and they drop the costliest
 extras, except those you chose yourself.
@@ -174,25 +171,35 @@ It needs RetroArch to close the game properly, which is what happens when you le
 A state older than the game's own save is not loaded, so it never overwrites what you saved afterwards.
 
 The [recent games](library.md#recent-games) show a picture of that moment. Turn all this off in
-**Settings › Emulation › Resume where you left off**.
+**Settings › While playing › Resume where you left off**.
 
 ## Filters and framing
 
-A filter puts a screen effect over the game, and the framing decides how the picture fits the screen. On systems
-that open with RetroArch you choose both for each system, in its options (**Y**) or in the
-[in-game menu](#in-game-menu).
+A filter puts a screen effect over the game, and the framing decides how the picture fits the screen. There is one
+filter per system and it works the same with RetroArch and with a [built-in core](#on-built-in-cores): it stays on if
+you change emulator. Choose it in the system's options (**Y**) or in the [in-game menu](#in-game-menu). Framing is for
+RetroArch only.
 
 <p align="center"><img src="../filtros-2.png" width="620" alt="The Sonic 2 title screen with no filter, with CRT and with LCD, and below a magnified detail of each one"></p>
 
 *The same frame captured on the device with each filter (none, CRT, LCD); below, a magnified detail.*
 
-There are three filters:
+There are eleven filters:
 
 | Option | What it does |
 | --- | --- |
 | None | No effect. The default. |
 | CRT | Scanlines and phosphor mask. |
 | LCD | Pixel grid. |
+| Sharp | Clean pixels, with just enough smoothing at the edges. |
+| Smooth | A picture without visible pixels. |
+| Scanlines | Scanlines and nothing else. *Layer.* |
+| zFast CRT, CRT-Pi, CRT EasyMode | Three classic imitations of a tube TV, from lighter to heavier. |
+| Light grid | The lines and columns of a tube or, on handhelds, the pixels of their screen. *Layer.* |
+| CRT tube | Coloured phosphor, scanlines, rounded corners and shaded edges. *Layer.* |
+
+Those marked as *layer* are a still picture over the game, which costs next to nothing. RetroArch loads that picture
+when it opens, so turning it on or off from the in-game menu asks for **Apply changes**.
 
 And four framings:
 
@@ -208,17 +215,17 @@ Not every system takes all of them:
 | Systems | Filters | Framing |
 | --- | --- | --- |
 | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Master System, Mega Drive, Game Gear, 32X, PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color | All | All four |
-| Arcade, CPS, CPS-1, CPS-2 and CPS-3 | All | All but the bezel one |
-| Other systems on RetroArch (Nintendo 64, Nintendo DS, Dreamcast, Naomi…) | — | Original or Stretched to full screen |
+| Arcade, CPS, CPS-1, CPS-2 and CPS-3 | All (CRT tube through a shader) | All but the bezel one |
+| Nintendo 64, PlayStation, Dreamcast, Naomi, Naomi 2 and Atomiswave | None, Scanlines, Light grid and CRT tube | Original or Stretched to full screen |
+| Other systems on RetroArch (Nintendo DS…) | — | Original or Stretched to full screen |
 
-Standalone emulators are set in their own menus. Games on built-in cores choose their filter, from a longer list,
-in [their menu](#on-built-in-cores).
+On built-in cores all eleven are there on every system. Standalone emulators are set in their own menus.
 
 CRT and LCD are two light, single-pass shaders written for K'Os ([what they cost](#how-it-works)). The CRT
 scanlines adapt to each screen's resolution, so they come out even on small screens too.
 
-In **Settings › Emulation › Bezels** you choose whether bezels are painted Coloured, the default, or Pure black,
-which avoids burn-in on OLED screens. The option only shows if a system uses a bezel.
+In the same options, **Bezel colour** chooses whether bezels are painted Coloured, the default, or Pure black, which
+avoids burn-in on OLED screens. It applies to every system and only shows on those that use a bezel.
 
 K'Os saves your choice as RetroArch content-directory configuration, with versions for OpenGL and Vulkan. It marks
 the files it writes and never touches a configuration you made yourself.
@@ -231,7 +238,7 @@ CPS), RetroArch runs one frame ahead of what you press (*preemptive frames*, a s
 It only repeats work when you press something, so it costs very little: on an AYN Thor it does not show on SNES or
 Mega Drive and adds 12 % CPU use on Game Boy Advance.
 
-It is on by default. Turn it off in **Settings › Emulation › Faster buttons**.
+It is on by default. Turn it off in **Settings › While playing › Faster buttons**.
 
 ## How it works
 

@@ -22,7 +22,7 @@ Lo que ofrece el menú depende de dónde se esté ejecutando el juego.
 | Cargar estado | Ranura rápida | — | Cuatro ranuras |
 | Turbo o velocidad | ×1 o ×4 | — | ×1, ×2 o ×3 |
 | Disco | — | — | Juegos multidisco |
-| Filtro | 2D y recreativas | — | Once filtros |
+| Filtro de pantalla | Sí | — | Sí |
 | Encuadre | Sí | — | — |
 | Opciones del núcleo | — | — | Si tiene |
 | Reiniciar juego | Sí | Sí | Sí |
@@ -34,7 +34,7 @@ Lo que ofrece el menú depende de dónde se esté ejecutando el juego.
   puesto. Cada juego arranca a velocidad normal.
 - **← →** cambian el valor de la opción elegida.
 - **Los cambios de imagen** en RetroArch se aplican al volver al juego, sin reiniciarlo. Si pones o quitas el
-  marco, o cambias el encuadre en recreativas y sistemas 3D, **Reiniciar juego** pasa a ser **Aplicar cambios**,
+  marco o un filtro que sea una [capa](#filtros-y-encuadre), o cambias el encuadre en recreativas y sistemas 3D, **Reiniciar juego** pasa a ser **Aplicar cambios**,
   que reabre el juego en el mismo punto en un par de segundos.
 - **Salir a K'Os** te devuelve al lanzador. En RetroArch cierra el juego y conserva el punto si tienes activado
   [seguir donde lo dejaste](#seguir-donde-lo-dejaste); los demás emuladores pueden
@@ -58,11 +58,8 @@ Esto es lo que cambia respecto al menú de RetroArch:
 
 - **Cuatro ranuras de estado**, que se eligen con **← →**. **Cargar estado** aparece cuando alguna tiene algo.
 - **Disco** cambia de disco en los juegos que tienen más de uno.
-- **Filtro** ofrece once: Ninguno, CRT, LCD, Nítido, Suavizado, Líneas CRT, zFast CRT, CRT-Pi, CRT EasyMode, Rejilla
-  ligera y Tubo CRT. Los dos últimos son una imagen fija encima del juego que casi no gasta: la rejilla es de tubo, o de
-  píxeles LCD en Game Boy, Color y Advance; el tubo añade fósforo de colores, esquinas redondas y bordes en penumbra.
-  K'Os recuerda el que elijas en cada sistema.
-- **Marco**, en los ajustes de pantalla, rodea el juego con una imagen tuya: un PNG con el hueco transparente en
+- **Filtro de pantalla** cambia al momento, sin reabrir el juego. Son [los mismos](#filtros-y-encuadre) que con RetroArch.
+- **Marco propio**, en los ajustes de pantalla, rodea el juego con una imagen tuya: un PNG con el hueco transparente en
   `RetroArch/kos/marcos/`, con el id del sistema por nombre (`gba.png`, `gbc.png`). K'Os no trae ninguno.
 - **Opciones del núcleo** son los ajustes propios del núcleo, que se recuerdan para cada uno. Cuando hay muchas
   (PlayStation tiene unas sesenta) salen agrupadas por categorías, y en las listas basta con mantener la cruceta
@@ -89,7 +86,7 @@ otra está delante a través de un servicio de accesibilidad, y ese permiso tien
 <p align="center"><img src="../aviso-menu.png" width="620" alt="Aviso de K'Os para activar el menú en el juego, con los botones A Activar y B Ahora no"></p>
 
 1. Pulsa **A** cuando K'Os te lo ofrezca, la primera vez que lo abres (en una tele no lo hace). También puedes ir
-   a **Ajustes › Emulación › Menú en el juego**. Se abre la pantalla de accesibilidad de Android.
+   a **Ajustes › Al jugar › Menú en el juego**. Se abre la pantalla de accesibilidad de Android.
 2. Activa **K'Os** en la lista y acepta el aviso.
 3. Si Android dice que el ajuste está restringido (Android 13 o posterior, con un APK instalado a mano), abre la
    *Información de la aplicación* de K'Os, pulsa **⋮ → Permitir ajustes restringidos** y repite el paso 2.
@@ -107,7 +104,7 @@ desde un ordenador:
    adb shell pm grant com.kos.app android.permission.WRITE_SECURE_SETTINGS
    ```
 
-3. En K'Os, entra en **Ajustes › Emulación › Menú en el juego** y pulsa **A**: se activa al momento.
+3. En K'Os, entra en **Ajustes › Al jugar › Menú en el juego** y pulsa **A**: se activa al momento.
 
 Con ese permiso, en Android 11 o posterior, K'Os además vuelve a activar el menú por su cuenta cuando Android lo
 apaga tras forzar el cierre de la app. No lo usa para nada más, no toca los otros servicios de accesibilidad y, si
@@ -156,7 +153,7 @@ cargado, configuración…).
 
 ## Modo rendimiento
 
-**Ajustes › Emulación › Modo rendimiento** aparta todo lo demás al abrir un juego: K'Os para sus descargas y su música y
+**Ajustes › Al jugar › Modo rendimiento** aparta todo lo demás al abrir un juego: K'Os para sus descargas y su música y
 suelta las imágenes que tenía en memoria. RetroArch reparte el trabajo y va más fluido, con algo más de retardo al pulsar
 los botones, aunque **Botones más rápidos** esté encendido. Los núcleos integrados pintan a 720 líneas con los
 filtros que más cuestan (sin ellos, a resolución completa) y quitan los extras que más cuestan, salvo los que hayas elegido tú.
@@ -180,26 +177,36 @@ Para que funcione, RetroArch tiene que cerrar bien el juego, que es lo que ocurr
 Un estado más antiguo que la partida guardada del juego no se carga, para que no pise lo que guardaste después.
 
 Los [juegos recientes](library.md#juegos-recientes) enseñan una foto de ese momento. Todo esto se desactiva en
-**Ajustes › Emulación › Seguir donde lo dejaste**.
+**Ajustes › Al jugar › Seguir donde lo dejaste**.
 
 ## Filtros y encuadre
 
-El filtro pone un efecto de pantalla sobre el juego y el encuadre decide cómo encaja la imagen en la pantalla. En
-los sistemas que se abren con RetroArch eliges los dos para cada sistema, en sus opciones (**Y**) o en el
-[menú en el juego](#menú-en-el-juego).
+El filtro pone un efecto de pantalla sobre el juego y el encuadre decide cómo encaja la imagen en la pantalla. El
+filtro es uno por sistema y vale igual con RetroArch que con un [núcleo integrado](#con-un-núcleo-integrado): si
+cambias de emulador, sigue puesto. Se elige en las opciones del sistema (**Y**) o en el
+[menú en el juego](#menú-en-el-juego). El encuadre es solo de RetroArch.
 
 <p align="center"><img src="../filtros-2.png" width="620" alt="La pantalla de título de Sonic 2 sin filtro, con CRT y con LCD, y debajo un detalle ampliado de cada una"></p>
 
 *El mismo fotograma capturado en la consola con cada filtro (sin filtro, CRT y LCD); abajo, un detalle
 ampliado.*
 
-Hay tres filtros:
+Hay once filtros:
 
 | Opción | Qué hace |
 | --- | --- |
 | Ninguno | Sin efecto. Es el predeterminado. |
 | CRT | Líneas de barrido y máscara de fósforo. |
 | LCD | Rejilla de píxeles. |
+| Nítido | Píxeles limpios, con el borde justo de suavizado. |
+| Suavizado | Imagen sin píxeles marcados. |
+| Líneas CRT | Líneas de barrido, sin más. *Capa.* |
+| zFast CRT, CRT-Pi, CRT EasyMode | Tres imitaciones clásicas de una tele de tubo, de más ligera a más pesada. |
+| Rejilla ligera | Líneas y columnas de un tubo o, en las portátiles, los píxeles de su pantalla. *Capa.* |
+| Tubo CRT | Fósforo de colores, líneas, esquinas redondas y bordes en penumbra. *Capa.* |
+
+Los marcados como *capa* son una imagen fija encima del juego, que casi no gasta. En RetroArch esa imagen se carga al
+abrir, así que ponerla o quitarla desde el menú del juego pide **Aplicar cambios**.
 
 Y cuatro encuadres:
 
@@ -215,17 +222,19 @@ No todos los sistemas los admiten todos:
 | Sistemas | Filtros | Encuadre |
 | --- | --- | --- |
 | Game Boy, Game Boy Color, Game Boy Advance, NES, Super Nintendo, Master System, Mega Drive, Game Gear, 32X, PC Engine / TurboGrafx-16, Neo Geo, Neo Geo Pocket Color | Todos | Los cuatro |
-| Arcade, CPS, CPS-1, CPS-2 y CPS-3 | Todos | Todos menos el del marco |
-| Los demás sistemas con RetroArch (Nintendo 64, Nintendo DS, Dreamcast, Naomi…) | — | Original o Estirada a toda la pantalla |
+| Arcade, CPS, CPS-1, CPS-2 y CPS-3 | Todos (el Tubo CRT, con un shader) | Todos menos el del marco |
+| Nintendo 64, PlayStation, Dreamcast, Naomi, Naomi 2 y Atomiswave | Ninguno, Líneas CRT, Rejilla ligera y Tubo CRT | Original o Estirada a toda la pantalla |
+| Los demás sistemas con RetroArch (Nintendo DS…) | — | Original o Estirada a toda la pantalla |
 
-Los emuladores independientes se ajustan desde sus propios menús. Los juegos con núcleo integrado eligen el
-filtro, de una lista más larga, en [su menú](#con-un-núcleo-integrado).
+Con un núcleo integrado están los once en cualquier sistema. Los emuladores independientes se ajustan desde sus
+propios menús.
 
 CRT y LCD son dos shaders ligeros de una sola pasada, escritos para K'Os ([lo que cuestan](#cómo-funciona)). Las
 líneas del CRT se adaptan a la resolución de cada pantalla, así que salen parejas también en las pequeñas.
 
-En **Ajustes › Emulación › Marcos** eliges si los marcos se pintan Con color, que es lo predeterminado, o en Negro
-puro, que evita que se queden marcados en las pantallas OLED. La opción solo sale si algún sistema usa un marco.
+En las mismas opciones, **Color del marco** elige si los marcos se pintan Con color, que es lo predeterminado, o en Negro
+puro, que evita que se queden marcados en las pantallas OLED. Vale para todos los sistemas y solo sale en los que usan
+un marco.
 
 K'Os guarda tu elección como configuración de RetroArch por carpeta de contenido, con versión para OpenGL y para
 Vulkan. Marca los archivos que escribe y nunca toca una configuración que hayas hecho tú.
@@ -238,7 +247,7 @@ Con esta opción el juego responde a los botones un fotograma antes. En las cons
 Solo repite trabajo cuando pulsas algo, así que gasta muy poco: en una AYN Thor no se nota en SNES ni en Mega
 Drive y sube un 12 % el uso de CPU en Game Boy Advance.
 
-Viene activada. Se apaga en **Ajustes › Emulación › Botones más rápidos**.
+Viene activada. Se apaga en **Ajustes › Al jugar › Botones más rápidos**.
 
 ## Cómo funciona
 

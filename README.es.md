@@ -40,12 +40,13 @@ cada juego en el emulador que toque. No es un lanzador de inicio: se instala y s
 - **Núcleos integrados** para Game Boy, Game Boy Color, Game Boy Advance y NES, para jugar sin instalar ningún emulador. Se pueden descargar más.
 - **Un menú encima del juego.** SELECT + START para reiniciar o salir y, en RetroArch, para guardar, cargar, acelerar o cambiar la imagen.
 - **Sigue donde lo dejaste.** Al salir de un juego de RetroArch se guarda el punto exacto, y al abrirlo otra vez vuelves a él.
-- **Filtros CRT y LCD ligeros** para RetroArch, con encuadre píxel perfecto y marcos, a elegir en cada sistema.
+- **Diez filtros de pantalla**, de tubo CRT, LCD y otros, los mismos en RetroArch y en los núcleos integrados. Eliges uno para cada sistema y sigue puesto si cambias de emulador. En RetroArch, además, encuadre píxel perfecto y marcos.
 
 **Tu dispositivo**
 
 - **Cualquier pantalla**, desde casi cuadrada hasta 16:9, y las dos de una consola de doble pantalla.
 - **A tu gusto.** Cuatro temas, doce fondos o uno que mezcles tú, diez tipografías y seis estilos de tarjeta de sistema.
+- **Ajustes fáciles de encontrar.** Cada opción está en un solo sitio, con una muestra al lado de lo que cambia, y el panel se abre por lo que tienes delante: la consola o sus juegos.
 - **Pensada para el mando.** Todo funciona sin tocar la pantalla, en español, inglés, francés, alemán, italiano y portugués.
 - **Ligera.** Menús a 60 fps y unos 60 MB de memoria en una Retroid Pocket Classic.
 - **Se actualiza sola** con las versiones publicadas en este repositorio, y siempre pregunta antes.
@@ -107,8 +108,8 @@ cada juego en el emulador que toque. No es un lanzador de inicio: se instala y s
   <tr>
     <td><img src="docs/realista-cuadricula.png" width="100%" alt="Cuadrícula de sistemas en estilo Realista, con Favoritos al principio"></td>
     <td><img src="docs/recientes.png" width="100%" alt="Juegos recientes, cada uno con la foto de donde se dejó"></td>
-    <td><img src="docs/ajustes-sistema-7.png" width="100%" alt="Opciones del sistema NES"></td>
-    <td><img src="docs/ajustes-12.png" width="100%" alt="Ajustes generales, abiertos en la sección Aspecto"></td>
+    <td><img src="docs/ajustes-sistema-8.png" width="100%" alt="Opciones del sistema NES"></td>
+    <td><img src="docs/ajustes-13.png" width="100%" alt="Ajustes, abiertos en la sección Juegos, con el cartucho del juego elegido de muestra"></td>
   </tr>
 </table>
 
@@ -166,7 +167,7 @@ Tres cosas que conviene hacer la primera vez:
 
 - **Activa el menú en el juego** cuando K'Os te lo ofrezca. Android pide un permiso que solo se concede una vez:
   [cómo hacerlo](docs/es/playing.md#cómo-activar-el-menú).
-- **Añade tu cuenta de ScreenScraper** en **Ajustes › Scraper**, y K'Os busca por su cuenta las imágenes que falten:
+- **Añade tu cuenta de ScreenScraper** en **Ajustes › Descargas**, y K'Os busca por su cuenta las imágenes que falten:
   [carátulas y ScreenScraper](docs/es/scraper.md).
 - **Revisa el emulador de cada sistema**: pulsa **Y** sobre él, elige uno y usa **Probar con un juego**.
 
@@ -206,7 +207,7 @@ El emulador por defecto de cada sistema, sus alternativas y cómo añadir los tu
 | **L1 / R1** | Saltar tres sistemas | Letra anterior o siguiente |
 | **L2 / R2** | — | Tipo de imagen anterior o siguiente |
 | **SELECT** | Juegos recientes · *mantenido:* buscar un juego | Favorito · *mantenido:* buscar un juego |
-| **START** | Ajustes | Ajustes |
+| **START** | Ajustes | Ajustes, en la sección Juegos |
 | **R3** | Intercambiar las dos pantallas | Intercambiar las dos pantallas |
 
 Dentro de un juego, **SELECT + START** abre el [menú en el juego](docs/es/playing.md#menú-en-el-juego); con un
@@ -257,7 +258,7 @@ K'Os no tiene publicidad, ni telemetría, ni cuentas propias. Solo se conecta a 
 | --- | --- | --- |
 | Versiones nuevas | GitHub | K'Os las busca al arrancar y al volver a la aplicación pasados más de diez minutos. Solo descarga una si la aceptas |
 | Imágenes de los sistemas | GitHub y GitLab | La primera vez que hace falta cada imagen, en cualquier red |
-| Imágenes de los juegos | ScreenScraper, con tu cuenta | Por su cuenta con wifi, o solo cuando lo pidas: **Ajustes › Scraper › Descargar** |
+| Imágenes de los juegos | ScreenScraper, con tu cuenta | Por su cuenta con wifi, o solo cuando lo pidas: **Ajustes › Descargas › Cuándo descargar** |
 | Logos de título y listas de juegos | GitHub (libretro) | Junto con las imágenes de los juegos, también sin cuenta |
 | Núcleos opcionales | GitHub | Solo cuando los pides |
 

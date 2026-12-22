@@ -83,6 +83,9 @@ val BUILTIN_CORES = listOf("mgba", "fceumm", "gambatte", "snes9x", "genesis_plus
 internal const val EXTRA_CORE = "core"
 internal const val EXTRA_ROM = "rom"
 internal const val EXTRA_SYSTEM = "system"
+
+/** Filtro elegido para el sistema: el ordinal de [Filter]. */
+internal const val EXTRA_FILTER = "filter"
 internal const val EXTRA_TITLE = "title"
 
 /** El núcleo pedido, solo si es uno de los integrados. */
@@ -127,39 +130,8 @@ internal const val STATE_SLOTS = 4
 /** Archivo de la ranura [slot] (1 a [STATE_SLOTS]): la 1 es [base] tal cual, para no perder los estados de antes. */
 internal fun slotFile(base: File, slot: Int): File = if (slot <= 1) base else File(base.parentFile, "${base.name}$slot")
 
-/**
- * Líneas de barrido pintadas encima del juego, como las de una tele de tubo de 240 líneas. Van en píxeles de la
- * pantalla, así que se ven igual con juegos de baja o de alta resolución.
- */
-internal class ScanlinesView(context: Context) : View(context) {
-    private val soft = android.graphics.Paint().apply { color = 0x2E000000 }
-    private val dark = android.graphics.Paint().apply { color = 0x66000000 }
-
-    override fun onDraw(canvas: android.graphics.Canvas) {
-        val step = height / 240f
-        var y = 0f
-        while (y < height) {
-            canvas.drawRect(0f, y + step * 0.45f, width.toFloat(), y + step * 0.65f, soft)
-            canvas.drawRect(0f, y + step * 0.65f, width.toFloat(), y + step, dark)
-            y += step
-        }
-    }
-}
-
 /** Filas del menú del motor integrado. */
 internal enum class EmuRow { Continue, Save, Load, Undo, Disk, Speed, Filter, Settings, Options, Restart, Exit }
-
-/**
- * Filtros de imagen del motor integrado (los que trae LibretroDroid y los CRT de engine/), en el orden en que se
- * ofrecen. Se guarda el ordinal: los nuevos van siempre al final. [fixed] es un nombre propio que no se traduce.
- */
-internal enum class EmuFilter(private val text: S?, private val fixed: String? = null) {
-    None(S.FILTER_NONE), Crt(null), Lcd(null), Sharp(S.FILTER_SHARP), Smooth(S.FILTER_SMOOTH), Lines(S.FILTER_LINES),
-    ZFast(null, "zFast CRT"), CrtPi(null, "CRT-Pi"), Easymode(null, "CRT EasyMode"), Grid(S.FILTER_GRID),
-    Tube(S.FILTER_TUBE);
-
-    val label: String get() = text?.s ?: fixed ?: name.uppercase()
-}
 
 /**
  * Las filas que se ofrecen: guardar y reiniciar con el juego ya en marcha; cargar, si además hay algún estado;
@@ -323,6 +295,7 @@ fun startBuiltin(context: Context, system: SystemDef, game: Game, core: String):
         .putExtra(EXTRA_CORE, core)
         .putExtra(EXTRA_ROM, game.file.absolutePath)
         .putExtra(EXTRA_SYSTEM, system.id)
+        .putExtra(EXTRA_FILTER, savedFilter(context, context.getSharedPreferences("kos", Context.MODE_PRIVATE), system).ordinal)
         .putExtra(EXTRA_TITLE, game.title)
     if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return try {
@@ -462,11 +435,9 @@ class EmuActivity : ComponentActivity() {
     private var disks by mutableStateOf(0)
     private var disk by mutableStateOf(0)
 
-    /** Filtro de imagen: se recuerda por sistema. */
-    private var shade by mutableStateOf(EmuFilter.None)
-    private var lines: View? = null
-    private var grid: CoverView? = null
-    private var tube: CoverView? = null
+    /** Filtro de imagen: el del sistema, que guarda el lanzador ([savedFilter]). */
+    private var shade by mutableStateOf(Filter.None)
+    private var cover: CoverView? = null
     private var bezel: BezelView? = null
     private var bezelOn by mutableStateOf(true)
 
@@ -481,7 +452,6 @@ class EmuActivity : ComponentActivity() {
     /** SELECT mantenido abre el menú, como SELECT + START. */
     private val holdSelect = Runnable { openMenu() }
     private val system get() = intent.getStringExtra(EXTRA_SYSTEM)
-    private val shadeKey get() = "@shader_$system"
     private val padKey get() = "@pad_$system"
     private val stickKey get() = "@stick_$system"
     private val bezelKey get() = "${BEZEL}_$system"
@@ -626,7 +596,7 @@ class EmuActivity : ComponentActivity() {
             preferLowLatencyAudio = true
             audioBufferFrames = audioFrames(latency, Build.VERSION.SDK_INT)
             performanceHint = perf
-            shade = EmuFilter.entries.getOrElse(optionPrefs.getInt(shadeKey, 0)) { EmuFilter.None }
+            shade = wantedFilter()
             shader = shaderOf(shade)
             // Las opciones del núcleo que se cambiaron en el menú, desde el arranque.
             variables = savedOptions(core, optionPrefs.all).map { (key, value) -> Variable(key, value, "") }.toTypedArray()
@@ -637,16 +607,8 @@ class EmuActivity : ComponentActivity() {
         screen = ScreenRate(this, view, tv).also { it.auto = hzAuto }
         scaler = OutputScaler(view, perf).also { it.choice = output; it.heavy = shade in HEAVY_FILTERS }
         val frame = FrameLayout(this).apply { addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
-        lines = ScanlinesView(this).also {
-            it.visibility = if (shade == EmuFilter.Lines) View.VISIBLE else View.GONE
-            frame.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        }
-        grid = GridView(this, LCD_SIZES[system]).also {
-            it.visibility = if (shade == EmuFilter.Grid) View.VISIBLE else View.GONE
-            frame.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        }
-        tube = TubeView(this).also {
-            it.visibility = if (shade == EmuFilter.Tube) View.VISIBLE else View.GONE
+        cover = CoverView(this).also {
+            it.cover = coverOf(shade, lcdOf(system))
             frame.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
         frame.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
@@ -697,6 +659,8 @@ class EmuActivity : ComponentActivity() {
         lifecycle.addObserver(guard)
         // Sin decidir nada sobre este juego ([settled]), así que al pausar no se guarda: sigue como se dejó.
         if (switching) return recreate()
+        // K'Os ha podido pedir otro mientras cargaba ([onNewIntent]).
+        wantedFilter().let { if (it != shade) show(it) }
         readDisks()
         checkSram(view)
         if (perf) lighten(view)
@@ -753,7 +717,7 @@ class EmuActivity : ComponentActivity() {
     private fun cool() {
         if (shade !in HOT_FILTERS) return
         Log.w(TAG, "core=$core hot")
-        show(EmuFilter.ZFast)
+        show(Filter.ZFast)
         if (!heatTold) toast(S.EMU_HOT, long = true)
         heatTold = true
     }
@@ -798,7 +762,16 @@ class EmuActivity : ComponentActivity() {
     /** K'Os pide un juego con este aún abierto detrás: si es el mismo, se sigue; si es otro, se cambia a él. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (listOf(EXTRA_ROM, EXTRA_CORE).all { intent.getStringExtra(it) == this.intent.getStringExtra(it) } || leaving) return
+        if (leaving) return
+        if (listOf(EXTRA_ROM, EXTRA_CORE).all { intent.getStringExtra(it) == this.intent.getStringExtra(it) }) {
+            // El filtro se ha podido cambiar en los ajustes de K'Os. Se compara con el pedido, no con el puesto: con calor se baja solo.
+            val filter = intent.getIntExtra(EXTRA_FILTER, 0)
+            if (filter == this.intent.getIntExtra(EXTRA_FILTER, 0)) return
+            this.intent.putExtra(EXTRA_FILTER, filter)
+            // A medio cargar, lo pone el primer fotograma.
+            if (ready) show(wantedFilter())
+            return
+        }
         setIntent(intent)
         switching = true
         // A medio cargar, el motor no se puede cerrar: lo hará el primer fotograma.
@@ -1295,8 +1268,10 @@ class EmuActivity : ComponentActivity() {
                 EmuRow.Disk -> changeDisk(delta)
                 EmuRow.Speed -> speed = cycle(speed - 1, delta, MAX_SPEED) + 1
                 EmuRow.Filter -> {
-                    show(EmuFilter.entries[cycle(shade.ordinal, delta, EmuFilter.entries.size)])
-                    optionPrefs.edit().putInt(shadeKey, shade.ordinal).apply()
+                    show(Filter.entries[cycle(shade.ordinal, delta, Filter.entries.size)])
+                    // En el intent, por si Android rehace la pantalla; y una nota para el lanzador.
+                    intent.putExtra(EXTRA_FILTER, shade.ordinal)
+                    system?.let { noteFilter(applicationContext, it, shade) }
                 }
                 else -> Unit
             }
@@ -1352,32 +1327,32 @@ class EmuActivity : ComponentActivity() {
         )
         if (view.viewport != part) view.viewport = part
         val picture = fitIn(room, view.contentAspect)
-        grid?.area = picture
-        tube?.area = picture
+        cover?.area = picture
     }
 
+    /** El filtro con el que K'Os pide abrir el juego. */
+    private fun wantedFilter(): Filter = Filter.entries.getOrElse(intent.getIntExtra(EXTRA_FILTER, 0)) { Filter.None }
+
     /** Pone el filtro en pantalla, sin recordarlo. */
-    private fun show(filter: EmuFilter) {
+    private fun show(filter: Filter) {
         shade = filter
         view?.shader = shaderOf(filter)
-        lines?.visibility = if (filter == EmuFilter.Lines) View.VISIBLE else View.GONE
-        grid?.visibility = if (filter == EmuFilter.Grid) View.VISIBLE else View.GONE
-        tube?.visibility = if (filter == EmuFilter.Tube) View.VISIBLE else View.GONE
+        cover?.cover = coverOf(filter, lcdOf(system))
         scaler?.heavy = filter in HEAVY_FILTERS
     }
 
-    private fun shaderOf(shade: EmuFilter): ShaderConfig = when (shade) {
-        EmuFilter.None -> ShaderConfig.Default
-        EmuFilter.Crt -> ShaderConfig.CRT
-        EmuFilter.Lcd -> ShaderConfig.LCD
-        EmuFilter.Sharp -> ShaderConfig.Sharp
-        EmuFilter.Smooth -> ShaderConfig.CUT()
+    private fun shaderOf(shade: Filter): ShaderConfig = when (shade) {
+        Filter.None -> ShaderConfig.Default
+        Filter.Crt -> ShaderConfig.CRT
+        Filter.Lcd -> ShaderConfig.LCD
+        Filter.Sharp -> ShaderConfig.Sharp
+        Filter.Smooth -> ShaderConfig.CUT()
         // Las líneas las pinta K'Os encima: las de LibretroDroid se apagan solas con juegos de alta resolución.
-        EmuFilter.Lines, EmuFilter.Grid, EmuFilter.Tube -> ShaderConfig.Default
+        Filter.Lines, Filter.Grid, Filter.Tube -> ShaderConfig.Default
         // CRT de una pasada del motor de K'Os (engine/): sus líneas siguen con juegos de más de ~300 líneas.
-        EmuFilter.ZFast -> ShaderConfig.CRTZFast
-        EmuFilter.CrtPi -> ShaderConfig.CRTPi
-        EmuFilter.Easymode -> ShaderConfig.CRTEasyMode
+        Filter.ZFast -> ShaderConfig.CRTZFast
+        Filter.CrtPi -> ShaderConfig.CRTPi
+        Filter.Easymode -> ShaderConfig.CRTEasyMode
     }
 
     /** Cambia la opción elegida en el núcleo (en pausa: la recoge al seguir) y la guarda para la próxima vez. */

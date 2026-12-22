@@ -42,17 +42,17 @@ La lista de juegos se puede ver de tres maneras. Cambia de una a otra con **Y** 
 Los cartuchos y discos no son una vista, sino una de las [imágenes](#imágenes), y se ven en las tres.
 
 En **Ajustes › Juegos › Orden** puedes elegir A–Z (por defecto), Favoritos primero, Recientes o Más jugados.
-**Ajustes › Juegos › Tamaño** pone los cartuchos, discos y carátulas en pequeño, intermedio o grande (por defecto)
-en todas las vistas.
+**Ajustes › Juegos › Tamaño de los juegos** pone los cartuchos, discos y carátulas en pequeño, intermedio o grande (por
+defecto) en todas las vistas.
 
 Con el orden A–Z, **L1 / R1** van a la letra anterior o siguiente; con los otros, saltan diez juegos. La letra, o la
 posición en la lista, sale en grande un momento.
 
 ## Filtrar la lista
 
-Abre la ficha de un juego con **X**, pulsa **Y** para ver **Más** y elige **Filtrar la lista**. Puedes quedarte con los
-juegos de un género, de una década o los que aún no has abierto, y juntar los tres. El género y la década salen del
-`gamelist.xml` de ES-DE; si no hay datos, lo dice.
+Abre la ficha de un juego con **X**, pulsa **Y** para ver **Más** y elige **Filtrar la lista**; también está en
+**Ajustes › Juegos**, si los abres desde la lista. Puedes quedarte con los juegos de un género, de una década o los que
+aún no has abierto, y juntar los tres. El género y la década salen del `gamelist.xml` de ES-DE; si no hay datos, lo dice.
 
 Mientras haya un filtro, la lista lo enseña bajo el título. **B** lo quita, y otra vez **B** vuelve a los sistemas. Cada
 sistema tiene el suyo y dura hasta que se cierra K'Os.
@@ -62,8 +62,8 @@ sistema tiene el suyo y dura hasta que se cierra K'Os.
 
 ## Imágenes
 
-La imagen es lo que enseña cada juego en la lista. Hay diez tipos y se eligen en **Ajustes › Juegos › Imagen**. Las
-carpetas de la tabla son las de ES-DE, dentro de `ES-DE/downloaded_media/<sistema>/`, y cada imagen se llama igual
+La imagen es lo que enseña cada juego en la lista. Hay diez tipos y se eligen en **Ajustes › Juegos ›
+Imagen de cada juego**. Las carpetas de la tabla son las de ES-DE, dentro de `ES-DE/downloaded_media/<sistema>/`, y cada imagen se llama igual
 que el archivo del juego, salvo la extensión.
 
 | Imagen | De dónde sale |
@@ -89,8 +89,8 @@ Cuando un juego tiene carátula en varios sitios, manda la de ES-DE; después va
 
 <p align="center"><img src="../cajas-3d-reales.png" width="620" alt="Cajas 3D descargadas de juegos de PlayStation en la lista, cada una con su lomo"></p>
 
-En la lista, **L2 / R2** pasan de un tipo de imagen a otro sin entrar en los ajustes, y un aviso dice cuál queda
-puesto.
+Pulsar **START** en la lista lleva directamente a esa opción. En la propia lista, **L2 / R2** pasan de un tipo de imagen
+a otro sin entrar en los ajustes, y un aviso dice cuál queda puesto.
 
 <p align="center"><img src="../imagenes-juego.png" width="620" alt="El mismo juego de Mega Drive como imagen mixta, captura y marquesina, cada una con su aviso"></p>
 
@@ -162,14 +162,17 @@ funciona en la Game Boy clásica. Cuando la ROM está comprimida y no se puede l
 
 ### La imagen de la etiqueta
 
-En las opciones de cada sistema se cambia de una vez la imagen de todos sus cartuchos o discos. Pulsa **Y** sobre el
-sistema y busca el grupo Cartucho o disco.
+En **Ajustes › Juegos › Cartucho o disco** se cambia de una vez la imagen de todos los cartuchos o discos de un sistema.
+El grupo solo aparece si la lista o el escaparate los enseñan. Desde las opciones de un sistema se llega con
+**Caja, cartucho y etiqueta**.
 
 | Opción | Valores | Qué hace |
 | --- | --- | --- |
-| Imagen | Etiqueta real o carátula (por defecto), Carátula, Imagen mixta, Captura, Pantalla de título, Marquesina, Caja 3D, Fan art, Contraportada | Elige la imagen de la etiqueta. Aparte de las dos primeras, solo salen las que tengas de ese sistema. |
+| Sistema | Tus sistemas | Cuál se ajusta. De entrada, el que tenías delante; en Favoritos y en las colecciones, el del juego elegido. |
+| Imagen de la etiqueta | Real o carátula (por defecto), Carátula, Imagen mixta, Captura, Pantalla de título, Marquesina, Caja 3D, Fan art, Contraportada | Elige la imagen de la etiqueta. Aparte de las dos primeras, solo salen las que tengas de ese sistema. |
 | Llenar la etiqueta | Activado o desactivado | Activado, la imagen llena la etiqueta, aunque se recorte; desactivado, se ve entera. Solo en sistemas de cartucho. |
 | Posición | Tumbado, De pie | Gira un cartucho apaisado. |
+| Solo este juego | — | Abre el cuadro del juego elegido en la lista, si es de ese sistema: mira [un cartucho a tu medida](#un-cartucho-a-tu-medida). |
 
 El juego que tenga etiqueta propia la conserva, y al que le falte la imagen elegida se le pone la etiqueta real o la
 carátula. La foto real de un cartucho (`physicalmedia`) solo sale con la opción por defecto: si eliges otra imagen,
@@ -181,15 +184,16 @@ K'Os también puede descargar la pegatina escaneada de cada juego: mira
 ### Un cartucho a tu medida
 
 Cada juego puede tener su propio color, acabado y etiqueta. Mantén pulsado **Y** sobre él en la lista para abrir su
-panel; funciona en los sistemas de cartucho, con los juegos que no se muestran con una foto real.
+cuadro, **Este cartucho**; funciona en los sistemas de cartucho, con los juegos que no se muestran con una foto real. En
+los demás, mantener **Y** lleva a **Ajustes › Juegos**.
 
 | Opción | Valores |
 | --- | --- |
 | Color de la carcasa | Automático o uno de 16 colores |
 | Acabado | Automático, Liso, Purpurina, Translúcido o Translúcido con purpurina |
-| Etiqueta | Por defecto, o bien Etiqueta propia, Etiqueta real, Imagen mixta, Captura, Pantalla de título, Marquesina, Caja 3D, Fan art o Contraportada, si el juego las tiene |
+| Imagen de la etiqueta | Por defecto, o bien Etiqueta propia, Etiqueta real, Imagen mixta, Captura, Pantalla de título, Marquesina, Caja 3D, Fan art o Contraportada, si el juego las tiene |
 | Imagen propia | Elegir un archivo…: cualquier imagen de la consola |
-| Restablecer | Volver a automático |
+| Restablecer | Volver a automático; pide **A** dos veces |
 
 Cada cambio se ve al momento. La etiqueta Por defecto es la que tenga elegida el sistema: de entrada, la etiqueta
 real o la carátula.
@@ -278,7 +282,7 @@ momento. En los demás casos, el rato que pases en otras apps antes de volver a 
 
 En la ficha, **Y** › **Ocultar este juego** lo quita de las listas, la búsqueda, los recientes, los favoritos y el juego
 al azar, tras pedir confirmación. No borra ni mueve ningún archivo. Para que vuelva, desmárcalo en
-**Ajustes › Sistemas › Juegos ocultos**.
+**Ajustes › Biblioteca › Juegos ocultos**.
 
 <p align="center"><img src="../ficha-buscar-2.png" width="620" alt="La ficha de Advance Wars 2 con sus datos y su descripción, y la pantalla de búsqueda con el teclado y los resultados"></p>
 
@@ -329,18 +333,19 @@ de los demás sistemas.
 
 Para crear una colección:
 
-1. Entra en **Ajustes › Sistemas › Nueva colección**.
+1. Entra en **Ajustes › Biblioteca › Nueva colección**.
 2. Escribe el nombre y pulsa **START**.
 3. Busca los juegos con el teclado, pasa a la lista con **→**, márcalos con **A** y pulsa **B** cuando termines.
 
 Cada juego se abre con el emulador de su sistema. Con **Y** sobre una colección cambias su nombre, sus juegos o su
 color, o la borras. Para borrarla hay que pulsar **A** dos veces, y los juegos no se tocan.
+La última fila, **Ajustes de K'Os**, abre los ajustes.
 
 ## Sistemas de apps
 
 Un sistema de apps es una tarjeta con aplicaciones de Android en lugar de juegos, por ejemplo una de *Ports*.
 
-Se crea en **Ajustes › Sistemas › Nuevo sistema de apps**: escribes el nombre y marcas las apps. Cada una sale con su
+Se crea en **Ajustes › Biblioteca › Nuevo sistema de apps**: escribes el nombre y marcas las apps. Cada una sale con su
 icono en grande y se abre como un juego; si mantienes pulsado **Y** sobre ella, le pones una imagen propia.
 Mantener pulsado **X** abre **Más**, con todo lo que se puede hacer con la app y su lista.
 

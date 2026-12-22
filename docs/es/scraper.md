@@ -9,13 +9,13 @@ de los cartuchos.
 ## Tu cuenta
 
 La cuenta de ScreenScraper es el usuario y la contraseña con los que K'Os pide al servicio lo que les falta a tus
-juegos. Se pone en **Ajustes › Scraper › Cuenta de ScreenScraper**, escribiendo los dos con el teclado de K'Os:
+juegos. Se pone en **Ajustes › Descargas › Cuenta de ScreenScraper**, escribiendo los dos con el teclado de K'Os:
 **Y** pasa de minúsculas a mayúsculas y símbolos, y **SELECT** muestra la contraseña.
 
 K'Os comprueba la cuenta con ScreenScraper y no guarda un usuario o una contraseña incorrectos. Si no puede
 comprobarla, por ejemplo por falta de conexión, la guarda y te avisa. Para quitar la cuenta, deja el usuario vacío.
 
-<p align="center"><img src="../ajustes-scraper-2.png" width="620" alt="Sección Scraper de los ajustes: la cuenta de ScreenScraper, cuándo buscar, la región preferida, una casilla por cada tipo de contenido y los dos botones de búsqueda"></p>
+<p align="center"><img src="../ajustes-scraper-3.png" width="620" alt="Sección Descargas de los ajustes: la cuenta de ScreenScraper, cuándo descargar, la región preferida, una casilla por cada tipo de contenido y el botón Descargar todas"></p>
 
 La cuenta se queda solo en el dispositivo, en `Android/data/com.kos.app/files/screenscraper.properties`, y solo se
 envía a ScreenScraper, por HTTPS. También puedes escribir el archivo a mano:
@@ -33,7 +33,7 @@ Si compilas K'Os sin su ID de programa, añádela también a este archivo: consu
 
 ## Qué descarga
 
-Cada tipo de contenido tiene su interruptor en **Ajustes › Scraper › Qué descargar**. Todo, menos las etiquetas y
+Cada tipo de contenido tiene su interruptor en **Ajustes › Descargas › Qué descargar**. Todo, menos las etiquetas y
 los logos que salen de libretro, va a las carpetas de ES-DE, dentro de `ES-DE/downloaded_media/<sistema>/`, así que
 ES-DE también lo ve. Se escribe en el almacenamiento que ya tenga una carpeta `ES-DE` o, si ninguno la tiene, en la
 memoria interna.
@@ -63,18 +63,18 @@ consulta [placas recreativas](library.md#placas-recreativas).
 ## Cuándo busca
 
 Una búsqueda recorre tus juegos y descarga lo que le falta a cada uno. Puede empezar sola o con un botón: las dos
-primeras filas de la tabla son los valores de **Ajustes › Scraper › Descargar**, y los dos botones están en la misma
-sección.
+primeras filas de la tabla son los valores de **Ajustes › Descargas › Cuándo descargar**. **Descargar todas** está en la
+misma sección, y **Descargar carátulas**, en las opciones de cada sistema (**Y**).
 
 | Ajuste | Qué hace |
 | --- | --- |
 | Al abrir, con wifi | Es el valor por defecto. K'Os busca por su cuenta al abrirlo y al volver a él, únicamente con redes sin límite de datos y nunca con datos móviles. |
 | Solo con el botón | No se busca nada hasta que lo pidas. |
-| **Descargar carátulas** | Busca en el sistema que estás viendo, con cualquier red, incluidos los datos móviles. |
+| **Descargar carátulas** | Busca en ese sistema, con cualquier red, incluidos los datos móviles. |
 | **Descargar todas** | Busca en todos los sistemas, con cualquier red, incluidos los datos móviles. |
 
-La búsqueda empieza por el sistema que estás viendo, desde el juego elegido hacia fuera; la automática y
-**Descargar todas** siguen después con los demás sistemas. Mientras tanto, los dos botones muestran por dónde va.
+La búsqueda empieza por el sistema que estás viendo (**Descargar carátulas**, por el que se ajusta), desde el juego
+elegido hacia fuera; la automática y **Descargar todas** siguen después con los demás sistemas. Mientras tanto, los dos botones muestran por dónde va.
 
 Solo funciona con K'Os delante: se para al abrir un juego y no deja nada en marcha. Al volver a K'Os no empieza otra
 búsqueda automática hasta que pasen 30 minutos.
@@ -96,7 +96,7 @@ K'Os recuerda tu elección para las siguientes búsquedas de ese juego.
 ## Región preferida
 
 La región preferida decide qué imagen recibes cuando un juego las tiene de varias regiones. Se elige en
-**Ajustes › Scraper › Región preferida**: Automático (por defecto), Europa, EE. UU., Japón o España.
+**Ajustes › Descargas › Región preferida**: Automático (por defecto), Europa, EE. UU., Japón o España.
 
 Con Automático se toma la imagen propia de ScreenScraper y, si no la hay, la de España, Europa, World, EE. UU. o
 Japón, por este orden; la región que figure en el nombre de tu archivo no cuenta. Con cualquier otro valor, esa
@@ -105,9 +105,8 @@ región va primero y las demás siguen en el mismo orden.
 ## Pantalla en negro al descargar
 
 Una búsqueda puede durar mucho, así que K'Os puede dejar las pantallas en negro mientras tanto, para cuidar una
-OLED, sin que la consola se duerma. La espera se elige en **Ajustes › Aspecto › Pantalla en negro ›
-Al descargar** (con dos pantallas, en **Ajustes › Dos pantallas**):
-Nunca, a los 10, 20 o 30 segundos, o a los 1, 2 o 5 minutos. Por defecto son 20 segundos.
+OLED, sin que la consola se duerma. La espera se elige en **Ajustes › Descargas › Pantalla en negro ›
+Al descargar**: Nunca, a los 10, 20 o 30 segundos, o a los 1, 2 o 5 minutos. Por defecto son 20 segundos.
 
 Si no tocas nada en ese tiempo, las pantallas se atenúan y después pasan a negro (apagadas, en una OLED), con solo
 un contador de progreso muy tenue. El primer botón que pulses solo las despierta.
@@ -137,7 +136,7 @@ no se toma ningún logo.
 - **Juegos con foto.** Con la opción de imagen por defecto, un juego que tenga en `physicalmedia` una foto de su cartucho, tuya o descargada por K'Os, se muestra con la foto.
 
 Tus etiquetas propias y la imagen que elijas para un sistema van por delante de la etiqueta descargada. Para dejar
-las carátulas en un sistema, pulsa **Y** sobre él y elige Carátula en **Cartucho o disco › Imagen**: consulta
+las carátulas en un sistema, elige Carátula en **Ajustes › Juegos › Cartucho o disco › Imagen de la etiqueta**: consulta
 [la imagen de la etiqueta](library.md#la-imagen-de-la-etiqueta).
 
 Las etiquetas se guardan en `Android/data/com.kos.app/files/cartlabels/`, y los logos de libretro en `cartlogos/`,

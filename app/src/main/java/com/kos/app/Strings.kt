@@ -122,11 +122,14 @@ enum class S(private vararg val t: String) {
         "Schermo nero? Probabilmente manca il core «{0}» o un BIOS. In RetroArch: Carica core → Scarica un core",
         "Ficou a preto? Provavelmente falta o núcleo «{0}» ou uma BIOS. No RetroArch: Carregar núcleo → Transferir um núcleo",
     ),
-    FILTER("Filter", "Filtro", "Filtre", "Filter", "Filtro", "Filtro"),
+    FILTER("Screen filter", "Filtro de pantalla", "Filtre d'écran", "Bildschirmfilter", "Filtro schermo", "Filtro de ecrã"),
     FRAMING("Framing", "Encuadre", "Cadrage", "Bildformat", "Inquadratura", "Enquadramento"),
     SYSTEM_CARDS("Cards", "Tarjetas", "Cartes", "Karten", "Schede", "Cartões"),
     COVERS_MEDIA("Cartridge or disc", "Cartucho o disco", "Cartouche ou disque", "Modul oder Disc", "Cartuccia o disco", "Cartucho ou disco"),
-    BEZELS("Bezels", "Marcos", "Cadres", "Rahmen", "Cornici", "Molduras"),
+    BEZELS(
+        "Bezel colour", "Color del marco", "Couleur du cadre",
+        "Rahmenfarbe", "Colore della cornice", "Cor da moldura",
+    ),
     BEZEL_COLOR("Coloured", "Con color", "En couleur", "Farbig", "A colori", "Com cor"),
     BEZEL_BLACK("Pure black", "Negro puro", "Noir pur", "Reines Schwarz", "Nero puro", "Preto puro"),
     LANGUAGE("Language", "Idioma", "Langue", "Sprache", "Lingua", "Idioma"),
@@ -209,12 +212,12 @@ enum class S(private vararg val t: String) {
     ),
     HIDE_SYSTEM("Hide this system", "Ocultar este sistema", "Masquer ce système", "System ausblenden", "Nascondi questo sistema", "Ocultar este sistema"),
     HELP_HIDE_SYSTEM(
-        "Takes it out of the list, favourites and collections. Its games stay where they are. Show it again in Settings > Systems.",
-        "Lo quita de la lista, de favoritos y de las colecciones. Sus juegos se quedan donde están. Se vuelve a mostrar en Ajustes > Sistemas.",
-        "Le retire de la liste, des favoris et des collections. Ses jeux restent où ils sont. Il revient depuis Réglages > Systèmes.",
-        "Nimmt es aus der Liste, den Favoriten und Sammlungen. Die Spiele bleiben, wo sie sind. Zurückholen unter Einstellungen > Systeme.",
-        "Lo toglie dall'elenco, dai preferiti e dalle collezioni. I giochi restano dove sono. Si mostra di nuovo in Impostazioni > Sistemi.",
-        "Tira-o da lista, dos favoritos e das coleções. Os jogos ficam onde estão. Volta a aparecer em Definições > Sistemas.",
+        "Takes it out of the list, favourites and collections. Its games stay where they are. Show it again in Settings > Library.",
+        "Lo quita de la lista, de favoritos y de las colecciones. Sus juegos se quedan donde están. Se vuelve a mostrar en Ajustes > Biblioteca.",
+        "Le retire de la liste, des favoris et des collections. Ses jeux restent où ils sont. Il revient depuis Réglages > Bibliothèque.",
+        "Nimmt es aus der Liste, den Favoriten und Sammlungen. Die Spiele bleiben, wo sie sind. Zurückholen unter Einstellungen > Bibliothek.",
+        "Lo toglie dall'elenco, dai preferiti e dalle collezioni. I giochi restano dove sono. Si mostra di nuovo in Impostazioni > Libreria.",
+        "Tira-o da lista, dos favoritos e das coleções. Os jogos ficam onde estão. Volta a aparecer em Definições > Biblioteca.",
     ),
     HIDE_GO("Hide", "Ocultar", "Masquer", "Ausblenden", "Nascondi", "Ocultar"),
     HIDDEN_SYSTEMS("Hidden systems", "Sistemas ocultos", "Systèmes masqués", "Ausgeblendete Systeme", "Sistemi nascosti", "Sistemas ocultos"),
@@ -240,10 +243,10 @@ enum class S(private vararg val t: String) {
         "Os jogos ocultados na sua ficha. Desmarca um para o recuperar; nenhum ficheiro é apagado nem movido.",
     ),
     SYSTEM_HIDDEN(
-        "{0} hidden. Show it again in Settings > Systems", "{0} oculto. Se vuelve a mostrar en Ajustes > Sistemas", "{0} masqué. Il revient depuis Réglages > Systèmes",
-        "{0} ausgeblendet. Zurückholen unter Einstellungen > Systeme", "{0} nascosto. Si mostra di nuovo in Impostazioni > Sistemi", "{0} oculto. Volta a aparecer em Definições > Sistemas",
+        "{0} hidden. Show it again in Settings > Library", "{0} oculto. Se vuelve a mostrar en Ajustes > Biblioteca", "{0} masqué. Il revient depuis Réglages > Bibliothèque",
+        "{0} ausgeblendet. Zurückholen unter Einstellungen > Bibliothek", "{0} nascosto. Si mostra di nuovo in Impostazioni > Libreria", "{0} oculto. Volta a aparecer em Definições > Biblioteca",
     ),
-    SYSTEM_LABEL("Image", "Imagen", "Image", "Bild", "Immagine", "Imagem"),
+    SYSTEM_LABEL("Label image", "Imagen de la etiqueta", "Image de l'étiquette", "Bild auf dem Etikett", "Immagine dell'etichetta", "Imagem da etiqueta"),
     HELP_SYSTEM_LABEL(
         "Picture on every cartridge or disc of this system. By default, the real label K'Os downloads (with a ScreenScraper account) or else the cover. A game's own label wins.",
         "Imagen de todos los cartuchos o discos del sistema. Por defecto, la etiqueta real que baja K'Os (con cuenta de ScreenScraper) o, si no hay, la carátula. La etiqueta propia de un juego manda.",
@@ -260,6 +263,8 @@ enum class S(private vararg val t: String) {
     FAVORITES("Favourites", "Favoritos", "Favoris", "Favoriten", "Preferiti", "Favoritos"),
     APPS_COUNT("{0} apps", "{0} apps", "{0} applis", "{0} Apps", "{0} app", "{0} apps"),
     APPS_ONE("1 app", "1 app", "1 appli", "1 App", "1 app", "1 app"),
+    // Con el mando a distancia de la tele, Y es OK mantenido y no hay X ([REMOTE_WORDS]).
+    SHELF_EMPTY_TV("Empty: hold OK to add", "Vacía: mantén OK para añadir", "Vide : maintenez OK pour ajouter", "Leer: OK halten zum Hinzufügen", "Vuota: tieni premuto OK per aggiungere", "Vazia: mantém OK para adicionar"),
     SHELF_EMPTY("Empty: press Y to add", "Vacía: pulsa Y para añadir", "Vide : appuyez sur Y pour ajouter", "Leer: drücke Y zum Hinzufügen", "Vuota: premi Y per aggiungere", "Vazia: prime Y para adicionar"),
     SHELF_NO_NAME("Write a name first", "Escribe antes un nombre", "Écrivez d'abord un nom", "Gib zuerst einen Namen ein", "Scrivi prima un nome", "Escreve primeiro um nome"),
     SHELF_NEW("New collection", "Nueva colección", "Nouvelle collection", "Neue Sammlung", "Nuova collezione", "Nova coleção"),
@@ -281,15 +286,54 @@ enum class S(private vararg val t: String) {
         "Un sistema con le app Android che scegli (port, strumenti…), aperte come giochi.",
         "Um sistema com as apps Android que escolheres (ports, ferramentas…), abertas como jogos.",
     ),
-    EMU_APP("Other app", "Otra app", "Autre appli", "Andere App", "Altra app", "Outra app"),
+    EMU_APP("Add another app", "Añadir otra app", "Ajouter une autre appli", "Andere App hinzufügen", "Aggiungi un'altra app", "Adicionar outra app"),
     HELP_EMU_APP(
-        "Use any installed app as this system's emulator: choose the app, then how to hand it the game. ← removes the one in use.",
-        "Usa cualquier app instalada como emulador del sistema: eliges la app y cómo darle el juego. ← quita la que esté en uso.",
-        "Utilise n'importe quelle appli installée comme émulateur : choisissez l'appli, puis comment lui passer le jeu. ← retire celle en cours.",
-        "Nutzt jede installierte App als Emulator: App wählen, dann wie sie das Spiel bekommt. ← entfernt die aktive.",
-        "Usa qualsiasi app installata come emulatore: scegli l'app e come passarle il gioco. ← toglie quella in uso.",
-        "Usa qualquer app instalada como emulador do sistema: escolhes a app e como lhe passar o jogo. ← retira a que está em uso.",
+        "Use any installed app as this system's emulator: choose the app, then how to hand it the game.",
+        "Usa cualquier app instalada como emulador del sistema: eliges la app y cómo darle el juego.",
+        "Utilise n'importe quelle appli installée comme émulateur : choisissez l'appli, puis comment lui passer le jeu.",
+        "Nutzt jede installierte App als Emulator: App wählen, dann wie sie das Spiel bekommt.",
+        "Usa qualsiasi app installata come emulatore: scegli l'app e come passarle il gioco.",
+        "Usa qualquer app instalada como emulador do sistema: escolhes a app e como lhe passar o jogo.",
     ),
+    EMU_APP_REMOVE(
+        "Remove the added app", "Quitar la app añadida", "Retirer l'appli ajoutée",
+        "Hinzugefügte App entfernen", "Rimuovi l'app aggiunta", "Remover a app adicionada",
+    ),
+    HELP_EMU_APP_REMOVE(
+        "The system goes back to its usual emulator. The app stays installed.", "El sistema vuelve a su emulador de siempre. La app sigue instalada.", "Le système retrouve son émulateur habituel. L'appli reste installée.",
+        "Das System nutzt wieder seinen üblichen Emulator. Die App bleibt installiert.", "Il sistema torna al suo emulatore di sempre. L'app resta installata.", "O sistema volta ao emulador de sempre. A app continua instalada.",
+    ),
+    SYSTEM_ROW("System", "Sistema", "Système", "System", "Sistema", "Sistema"),
+    HELP_SYSTEM_ROW(
+        "The system these options belong to. Changing it here does not move your list.",
+        "El sistema al que se aplican estas opciones. Cambiarlo aquí no mueve tu lista.",
+        "Le système concerné par ces options. Le changer ici ne déplace pas votre liste.",
+        "Das System, für das diese Optionen gelten. Der Wechsel hier verschiebt deine Liste nicht.",
+        "Il sistema a cui si applicano queste opzioni. Cambiarlo qui non sposta il tuo elenco.",
+        "O sistema a que se aplicam estas opções. Mudá-lo aqui não mexe na tua lista.",
+    ),
+    BOX_AND_LABEL(
+        "Box, cartridge and label", "Caja, cartucho y etiqueta", "Boîte, cartouche et étiquette",
+        "Box, Modul und Etikett", "Scatola, cartuccia ed etichetta", "Caixa, cartucho e etiqueta",
+    ),
+    HELP_BOX_AND_LABEL(
+        "How its games look is set in Games, with this system already chosen.",
+        "Cómo se ven sus juegos se elige en Juegos, con este sistema ya puesto.",
+        "L'apparence de ses jeux se règle dans Jeux, avec ce système déjà choisi.",
+        "Wie seine Spiele aussehen, stellst du unter Spiele ein; dieses System ist dort schon gewählt.",
+        "L'aspetto dei suoi giochi si sceglie in Giochi, con questo sistema già impostato.",
+        "O aspeto dos seus jogos escolhe-se em Jogos, com este sistema já escolhido.",
+    ),
+    ONLY_THIS_GAME("Only this game", "Solo este juego", "Ce jeu uniquement", "Nur dieses Spiel", "Solo questo gioco", "Só este jogo"),
+    HELP_ONLY_THIS_GAME(
+        "Colour, finish and label of the cartridge of the game chosen in the list.", "Color, acabado y etiqueta del cartucho del juego elegido en la lista.", "Couleur, finition et étiquette de la cartouche du jeu choisi dans la liste.",
+        "Farbe, Oberfläche und Etikett des Moduls des in der Liste gewählten Spiels.", "Colore, finitura ed etichetta della cartuccia del gioco scelto nell'elenco.", "Cor, acabamento e etiqueta do cartucho do jogo escolhido na lista.",
+    ),
+    HELP_FILTER_GAMES(
+        "Shows only the games of a genre or decade, or those you haven't played.", "Enseña solo los juegos de un género o una década, o los que no has jugado.", "Ne montre que les jeux d'un genre ou d'une décennie, ou ceux jamais joués.",
+        "Zeigt nur Spiele eines Genres oder Jahrzehnts oder noch nicht gespielte.", "Mostra solo i giochi di un genere o di un decennio, o quelli mai giocati.", "Mostra só os jogos de um género ou de uma década, ou os que não jogaste.",
+    ),
+    CONFIRM_AGAIN("Press A again", "Pulsa A otra vez", "Appuyez encore sur A", "Drücke A erneut", "Premi di nuovo A", "Prime A outra vez"),
     EMU_TEST("Test with a game", "Probar con un juego", "Tester avec un jeu", "Mit einem Spiel testen", "Prova con un gioco", "Testar com um jogo"),
     HELP_EMU_TEST(
         "Opens this game with the emulator chosen above, to check that it starts it.",
@@ -378,15 +422,17 @@ enum class S(private vararg val t: String) {
     ),
     KEEP_GAME("Resume where you left off", "Seguir donde lo dejaste", "Reprendre où vous étiez", "Dort weiterspielen", "Riprendi da dove eri", "Continuar onde ficaste"),
     HELP_KEEP_GAME(
-        "In RetroArch, leaving a game saves its state and opening it takes you back there. Restart game, in the menu, starts over.",
-        "En RetroArch, al salir se guarda la partida tal cual y al abrir el juego sigues ahí. Reiniciar juego, en el menú, empieza de cero.",
-        "Dans RetroArch, quitter un jeu enregistre son état et l'ouvrir vous y ramène. Redémarrer le jeu, dans le menu, repart de zéro.",
-        "In RetroArch wird beim Verlassen der Stand gesichert und beim Öffnen fortgesetzt. «Spiel neu starten» im Menü beginnt von vorn.",
-        "In RetroArch, uscendo si salva lo stato e riaprendo il gioco riprendi da lì. Riavvia il gioco, nel menu, ricomincia da capo.",
-        "No RetroArch, ao sair guarda-se o estado e ao abrir o jogo continuas aí. Reiniciar jogo, no menu, começa do zero.",
+        "Leaving a game saves its state and opening it takes you back there, in the built-in engine and in RetroArch. Restart game, in the menu, starts over.",
+        "Al salir se guarda la partida tal cual y al abrir el juego sigues ahí, en el motor integrado y en RetroArch. Reiniciar juego, en el menú, empieza de cero.",
+        "Quitter un jeu enregistre son état et l'ouvrir vous y ramène, dans le moteur intégré et dans RetroArch. Redémarrer le jeu, dans le menu, repart de zéro.",
+        "Beim Verlassen wird der Stand gesichert und beim Öffnen fortgesetzt, im eingebauten Emulator und in RetroArch. «Spiel neu starten» im Menü beginnt von vorn.",
+        "Uscendo si salva lo stato e riaprendo il gioco riprendi da lì, nel motore integrato e in RetroArch. Riavvia il gioco, nel menu, ricomincia da capo.",
+        "Ao sair guarda-se o estado e ao abrir o jogo continuas aí, no motor integrado e no RetroArch. Reiniciar jogo, no menu, começa do zero.",
     ),
-    GROUP_PLAY("In RetroArch", "En RetroArch", "Dans RetroArch", "In RetroArch", "In RetroArch", "No RetroArch"),
-    QUICK_KEYS("Faster buttons", "Botones más rápidos", "Boutons plus réactifs", "Schnellere Tasten", "Pulsanti più rapidi", "Botões mais rápidos"),
+    QUICK_KEYS(
+        "Faster buttons (RetroArch)", "Botones más rápidos (RetroArch)", "Boutons plus réactifs (RetroArch)",
+        "Schnellere Tasten (RetroArch)", "Pulsanti più rapidi (RetroArch)", "Botões mais rápidos (RetroArch)",
+    ),
     HELP_QUICK_KEYS(
         "Takes one frame off the delay when you press a button, on 2D consoles. It barely uses battery; turn it off if a game flickers.",
         "Quita un fotograma de retraso al pulsar un botón, en las consolas 2D. Apenas gasta batería; apágalo si algún juego parpadea.",
@@ -426,10 +472,9 @@ enum class S(private vararg val t: String) {
     INFO_PLAYERS("Players", "Jugadores", "Joueurs", "Spieler", "Giocatori", "Jogadores"),
     INFO_RATING("Rating", "Valoración", "Note", "Wertung", "Voto", "Classificação"),
     INFO_PLAYED("Played", "Jugado", "Temps de jeu", "Gespielt", "Giocato", "Jogado"),
-    MORE("More", "Más", "Plus", "Mehr", "Altro", "Mais"),
+    MORE_LOOKS("How games look", "Cómo se ven los juegos", "Apparence des jeux", "Aussehen der Spiele", "Aspetto dei giochi", "Aspeto dos jogos"),
+    MORE_SYSTEM("{0} options", "Opciones de {0}", "Options de {0}", "{0}: Optionen", "Opzioni di {0}", "Opções de {0}"),
     MORE_FAVORITE("Favourite", "Favorito", "Favori", "Favorit", "Preferito", "Favorito"),
-    MORE_VIEW("Change view", "Cambiar vista", "Changer de vue", "Ansicht wechseln", "Cambia vista", "Mudar vista"),
-    MORE_IMAGE("Change image", "Cambiar imagen", "Changer d'image", "Bild wechseln", "Cambia immagine", "Mudar imagem"),
     MORE_OTHER(
         "Open on the other screen",
         "Abrir en la otra pantalla",
@@ -467,12 +512,12 @@ enum class S(private vararg val t: String) {
         "Prime A outra vez",
     ),
     GAME_HIDDEN(
-        "«{0}» hidden. Bring it back in Settings › Systems › Hidden games",
-        "«{0}» oculto. Vuelve desde Ajustes › Sistemas › Juegos ocultos",
-        "« {0} » masqué. Pour le revoir : Réglages › Systèmes › Jeux masqués",
-        "„{0}“ ausgeblendet. Zurückholen: Einstellungen › Systeme › Ausgeblendete Spiele",
-        "«{0}» nascosto. Per riaverlo: Impostazioni › Sistemi › Giochi nascosti",
-        "«{0}» oculto. Volta em Definições › Sistemas › Jogos ocultos",
+        "«{0}» hidden. Bring it back in Settings › Library › Hidden games",
+        "«{0}» oculto. Vuelve desde Ajustes › Biblioteca › Juegos ocultos",
+        "« {0} » masqué. Pour le revoir : Réglages › Bibliothèque › Jeux masqués",
+        "„{0}“ ausgeblendet. Zurückholen: Einstellungen › Bibliothek › Ausgeblendete Spiele",
+        "«{0}» nascosto. Per riaverlo: Impostazioni › Libreria › Giochi nascosti",
+        "«{0}» oculto. Volta em Definições › Biblioteca › Jogos ocultos",
     ),
     INFO_NONE(
         "No information about this game. Scrape it with ES-DE to see its description, year and more.",
@@ -507,7 +552,11 @@ enum class S(private vararg val t: String) {
         "Scatto quando la cartuccia o il disco entra all'avvio di un gioco, e quando esce al ritorno.",
         "Clique quando o cartucho ou disco entra ao abrir um jogo, e quando sai ao voltar.",
     ),
-    STAGE_COVERS("Image", "Imagen", "Image", "Bild", "Immagine", "Imagem"),
+    STAGE_COVERS("Showcase image", "Imagen del escaparate", "Image de la vitrine", "Bild der Vitrine", "Immagine della vetrina", "Imagem da montra"),
+    GAME_IMAGE("Image of each game", "Imagen de cada juego", "Image de chaque jeu", "Bild jedes Spiels", "Immagine di ogni gioco", "Imagem de cada jogo"),
+    GAMES_SIZE("Game size", "Tamaño de los juegos", "Taille des jeux", "Größe der Spiele", "Dimensione dei giochi", "Tamanho dos jogos"),
+    SYSTEMS_SIZE("System size", "Tamaño de los sistemas", "Taille des systèmes", "Größe der Systeme", "Dimensione dei sistemi", "Tamanho dos sistemas"),
+    STAGE_SIZE("Showcase size", "Tamaño del escaparate", "Taille de la vitrine", "Größe der Vitrine", "Dimensione della vetrina", "Tamanho da montra"),
     HELP_STAGE_COVERS(
         "What the showcase screen shows, apart from the list: cover, 3D box, cartridge or disc, or another of its images.",
         "Qué enseña la pantalla del escaparate, aparte de la lista: carátula, caja 3D, cartucho o disco, u otra de sus imágenes.",
@@ -563,9 +612,9 @@ enum class S(private vararg val t: String) {
     DUAL_OFF("Not used", "Sin usar", "Inutilisé", "Nicht benutzt", "Non usato", "Sem uso"),
     DUAL_STAGE("Showcase", "Escaparate", "Vitrine", "Vitrine", "Vetrina", "Montra"),
     DUAL_LIST("Game list", "Lista de juegos", "Liste des jeux", "Spieleliste", "Elenco giochi", "Lista de jogos"),
-    GAME_SCREEN("Screen for the game", "Pantalla del juego", "Écran du jeu", "Bildschirm für das Spiel", "Schermo del gioco", "Ecrã do jogo"),
+    GAME_SCREEN("Screen it opens on", "Pantalla donde se abre", "Écran d'ouverture", "Bildschirm zum Öffnen", "Schermo dove si apre", "Ecrã onde abre"),
     HOLD("hold", "mantén", "maintenir", "halten", "tieni", "manter"),
-    TAB_SCRAPER("Scraper", "Scraper", "Scraper", "Scraper", "Scraper", "Scraper"),
+    TAB_SCRAPER("Downloads", "Descargas", "Téléchargements", "Downloads", "Download", "Transferências"),
     SCRAPE_COVER("Covers", "Carátulas", "Jaquettes", "Cover", "Copertine", "Capas"),
     SCRAPE_BOX3D("3D boxes", "Cajas 3D", "Boîtes 3D", "3D-Boxen", "Scatole 3D", "Caixas 3D"),
     SCRAPE_PHYSICAL("Cartridge or disc", "Cartucho o disco", "Cartouche ou disque", "Modul oder Disc", "Cartuccia o disco", "Cartucho ou disco"),
@@ -579,7 +628,7 @@ enum class S(private vararg val t: String) {
     REGION_USA("USA", "EE. UU.", "États-Unis", "USA", "USA", "EUA"),
     REGION_JAPAN("Japan", "Japón", "Japon", "Japan", "Giappone", "Japão"),
     REGION_SPAIN("Spain", "España", "Espagne", "Spanien", "Spagna", "Espanha"),
-    SCRAPE_WHEN("Download", "Descargar", "Télécharger", "Laden", "Scarica", "Transferir"),
+    SCRAPE_WHEN("When to download", "Cuándo descargar", "Quand télécharger", "Wann laden", "Quando scaricare", "Quando transferir"),
     SCRAPE_WHEN_AUTO("On opening, on Wi-Fi", "Al abrir, con wifi", "À l'ouverture, en Wi-Fi", "Beim Öffnen, im WLAN", "All'apertura, con Wi-Fi", "Ao abrir, com Wi-Fi"),
     SCRAPE_WHEN_MANUAL("Only with the button", "Solo con el botón", "Seulement avec le bouton", "Nur per Knopf", "Solo con il pulsante", "Só com o botão"),
     SAVER("Black screen", "Pantalla en negro", "Écran noir", "Schwarzer Bildschirm", "Schermo nero", "Ecrã preto"),
@@ -688,35 +737,38 @@ enum class S(private vararg val t: String) {
     HINT_SHOW("Show", "Ver", "Voir", "Zeigen", "Mostra", "Ver"),
     TAB_LOOK("Look", "Aspecto", "Apparence", "Aussehen", "Aspetto", "Aspeto"),
     TAB_SYSTEMS("Systems", "Sistemas", "Systèmes", "Systeme", "Sistemi", "Sistemas"),
+    TAB_LIBRARY("Library", "Biblioteca", "Bibliothèque", "Bibliothek", "Libreria", "Biblioteca"),
     TAB_DUAL("Two screens", "Dos pantallas", "Deux écrans", "Zwei Bildschirme", "Due schermi", "Dois ecrãs"),
     TAB_MEDIA("Cartridge or disc", "Cartucho o disco", "Cartouche ou disque", "Modul oder Disc", "Cartuccia o disco", "Cartucho ou disco"),
     GROUP_CREATE("Create", "Crear", "Créer", "Erstellen", "Crea", "Criar"),
+    GROUP_FIND("Find", "Buscar", "Rechercher", "Suchen", "Cerca", "Procurar"),
+    GROUP_HIDDEN("Hidden", "Ocultos", "Masqués", "Ausgeblendet", "Nascosti", "Ocultos"),
+    GROUP_ITS_GAMES("Its games", "Sus juegos", "Ses jeux", "Seine Spiele", "I suoi giochi", "Os seus jogos"),
     GROUP_STAGE("Showcase", "Escaparate", "Vitrine", "Vitrine", "Vetrina", "Montra"),
     GROUP_KINDS("What to download", "Qué descargar", "Quoi télécharger", "Was laden", "Cosa scaricare", "O que transferir"),
-    GROUP_IN_GAME("In the game", "En el juego", "En jeu", "Im Spiel", "Nel gioco", "No jogo"),
     GROUP_OPEN("Open with", "Abrir con", "Ouvrir avec", "Öffnen mit", "Apri con", "Abrir com"),
-    GROUP_SCREEN("Picture", "Imagen del juego", "Image du jeu", "Spielbild", "Immagine del gioco", "Imagem do jogo"),
-    SIZE("Size", "Tamaño", "Taille", "Größe", "Dimensione", "Tamanho"),
+    GROUP_SCREEN("While playing", "Al jugar", "En jeu", "Beim Spielen", "Durante il gioco", "Ao jogar"),
     SCRAPE_EVERYWHERE("All systems", "Todos los sistemas", "Tous les systèmes", "Alle Systeme", "Tutti i sistemi", "Todos os sistemas"),
     HINTS_RAIL(
-        "↑ ↓  Section     →  Enter     B  Close", "↑ ↓  Sección     →  Entrar     B  Cerrar", "↑ ↓  Section     →  Entrer     B  Fermer",
-        "↑ ↓  Bereich     →  Öffnen     B  Schließen", "↑ ↓  Sezione     →  Entra     B  Chiudi", "↑ ↓  Secção     →  Entrar     B  Fechar",
+        "↑ ↓  Section     A  Enter     B  Close", "↑ ↓  Sección     A  Entrar     B  Cerrar", "↑ ↓  Section     A  Entrer     B  Fermer",
+        "↑ ↓  Bereich     A  Öffnen     B  Schließen", "↑ ↓  Sezione     A  Entra     B  Chiudi", "↑ ↓  Secção     A  Entrar     B  Fechar",
     ),
     HINTS_OPTIONS(
-        "↑ ↓  Choose     {0}     ←  Sections     START  Close", "↑ ↓  Elegir     {0}     ←  Secciones     START  Cerrar", "↑ ↓  Choisir     {0}     ←  Sections     START  Fermer",
-        "↑ ↓  Wählen     {0}     ←  Bereiche     START  Schließen", "↑ ↓  Scegli     {0}     ←  Sezioni     START  Chiudi", "↑ ↓  Escolher     {0}     ←  Secções     START  Fechar",
+        "← →  Change     {0}     L1 / R1  {1}     B  Sections", "← →  Cambiar     {0}     L1 / R1  {1}     B  Secciones", "← →  Modifier     {0}     L1 / R1  {1}     B  Sections",
+        "← →  Ändern     {0}     L1 / R1  {1}     B  Bereiche", "← →  Cambia     {0}     L1 / R1  {1}     B  Sezioni", "← →  Alterar     {0}     L1 / R1  {1}     B  Secções",
     ),
     HINT_ALL("A  See all", "A  Ver todo", "A  Tout voir", "A  Alle", "A  Vedi tutto", "A  Ver tudo"),
     HINT_ACCEPT("A  Accept", "A  Aceptar", "A  Accepter", "A  Übernehmen", "A  Accetta", "A  Aceitar"),
     HINT_OTHER_SYSTEM("Other system", "Otro sistema", "Autre système", "Anderes System", "Altro sistema", "Outro sistema"),
+    HINT_OTHER_SECTION("Other section", "Otra sección", "Autre section", "Anderer Bereich", "Altra sezione", "Outra secção"),
     VIDEO_SOUND("Video sound", "Sonido de los vídeos", "Son des vidéos", "Videoton", "Audio dei video", "Som dos vídeos"),
     HELP_VIDEO_SOUND(
-        "Whether the videos that start by themselves are heard. Full screen (X) always has sound; with K'Os music on, none do.",
-        "Si se oyen los vídeos que saltan solos. En pantalla completa (X) suenan siempre; con la música de K'Os puesta, ninguno.",
-        "Si l'on entend les vidéos qui démarrent seules. En plein écran (X), toujours avec le son ; avec la musique de K'Os, aucune.",
-        "Ob die von selbst startenden Videos zu hören sind. Im Vollbild (X) immer; bei laufender K'Os-Musik keines.",
-        "Se si sentono i video che partono da soli. Con lo schermo intero (X) sempre; con la musica di K'Os attiva, nessuno.",
-        "Se se ouvem os vídeos que começam sozinhos. Em ecrã inteiro (X) têm sempre som; com a música do K'Os, nenhum.",
+        "Whether the videos that start by themselves are heard. Full screen (X) always has sound. With K'Os music on, none do.",
+        "Si se oyen los vídeos que saltan solos. En pantalla completa (X) suenan siempre. Con la música de K'Os puesta, ninguno.",
+        "Si l'on entend les vidéos qui démarrent seules. En plein écran (X), toujours avec le son. Avec la musique de K'Os, aucune.",
+        "Ob die von selbst startenden Videos zu hören sind. Im Vollbild (X) immer. Bei laufender K'Os-Musik keines.",
+        "Se si sentono i video che partono da soli. Con lo schermo intero (X) sempre. Con la musica di K'Os attiva, nessuno.",
+        "Se se ouvem os vídeos que começam sozinhos. Em ecrã inteiro (X) têm sempre som. Com a música do K'Os, nenhum.",
     ),
     HELP_SCRAPE_VIDEO(
         "Download the videos from ScreenScraper. They take up a lot: up to 40 MB per game.",
@@ -727,7 +779,7 @@ enum class S(private vararg val t: String) {
         "Transferir os vídeos do ScreenScraper. Ocupam muito: até 40 MB por jogo.",
     ),
     TAB_GAMES("Games", "Juegos", "Jeux", "Spiele", "Giochi", "Jogos"),
-    TAB_PLAY("Emulation", "Emulación", "Émulation", "Emulation", "Emulazione", "Emulação"),
+    TAB_PLAY("While playing", "Al jugar", "En jeu", "Beim Spielen", "Durante il gioco", "Ao jogar"),
     TAB_APP("K'Os", "K'Os", "K'Os", "K'Os", "K'Os", "K'Os"),
     HELP_FILTER(
         "Screen effect drawn over the game: scanlines, LCD grid…", "Efecto de pantalla sobre el juego: líneas de tubo, rejilla LCD…",
@@ -745,12 +797,12 @@ enum class S(private vararg val t: String) {
         "Cosa mostra la scheda di ogni sistema nella lista principale.", "O que mostra o cartão de cada sistema na lista principal.",
     ),
     HELP_COVERS(
-        "What each game shows; L2 / R2 in the list also change it. The 3D box is the one you downloaded; the 3D carousel builds it from the cover. Without that image, the cover is used.",
-        "Qué enseña cada juego; también se cambia con L2 / R2 en la lista. La caja 3D es la descargada; el carrusel 3D la hace con la carátula. Si a un juego le falta esa imagen, sale su carátula.",
-        "Ce que montre chaque jeu ; L2 / R2 dans la liste le changent aussi. La boîte 3D est celle téléchargée ; le carrousel 3D la crée avec la jaquette. Sans cette image, la jaquette est utilisée.",
-        "Was jedes Spiel zeigt; L2 / R2 in der Liste wechseln es auch. Die 3D-Box ist die heruntergeladene; das 3D-Karussell baut sie aus dem Cover. Fehlt das Bild, erscheint das Cover.",
-        "Cosa mostra ogni gioco; si cambia anche con L2 / R2 nell'elenco. La scatola 3D è quella scaricata; il carosello 3D la crea dalla copertina. Se manca l'immagine, si usa la copertina.",
-        "O que mostra cada jogo; também se muda com L2 / R2 na lista. A caixa 3D é a descarregada; o carrossel 3D cria-a com a capa. Se faltar essa imagem, aparece a capa.",
+        "What each game shows. L2 / R2 in the list also change it. With Cartridge or disc, its options appear below. A game without that image shows its cover.",
+        "Qué enseña cada juego. También se cambia con L2 / R2 en la lista. Con Cartucho o disco, sus opciones salen debajo. Si a un juego le falta esa imagen, sale su carátula.",
+        "Ce que montre chaque jeu. L2 / R2 dans la liste le changent aussi. Avec Cartouche ou disque, ses options apparaissent dessous. Sans cette image, la jaquette est utilisée.",
+        "Was jedes Spiel zeigt. L2 / R2 in der Liste wechseln es auch. Bei Modul oder Disc stehen die Optionen darunter. Fehlt das Bild, erscheint das Cover.",
+        "Cosa mostra ogni gioco. Si cambia anche con L2 / R2 nell'elenco. Con Cartuccia o disco, le sue opzioni appaiono sotto. Se manca l'immagine, si usa la copertina.",
+        "O que mostra cada jogo. Também se muda com L2 / R2 na lista. Com Cartucho ou disco, as suas opções aparecem em baixo. Se faltar essa imagem, aparece a capa.",
     ),
     GROUP_BUTTONS("Buttons", "Botones", "Boutons", "Tasten", "Pulsanti", "Botões"),
     CARD_STYLE("Style", "Estilo", "Style", "Stil", "Stile", "Estilo"),
@@ -758,7 +810,7 @@ enum class S(private vararg val t: String) {
     GROUP_LIST("List", "Lista", "Liste", "Liste", "Elenco", "Lista"),
     GROUP_ADVANCED("Advanced", "Avanzado", "Avancé", "Erweitert", "Avanzate", "Avançado"),
     GROUP_SOUND("Videos and sound", "Vídeos y sonido", "Vidéos et son", "Videos und Ton", "Video e audio", "Vídeos e som"),
-    GROUP_SEARCH("Cover download", "Descarga de carátulas", "Téléchargement des jaquettes", "Cover-Download", "Download copertine", "Transferência de capas"),
+    GROUP_SEARCH("ScreenScraper", "ScreenScraper", "ScreenScraper", "ScreenScraper", "ScreenScraper", "ScreenScraper"),
     LOGO_HEIGHT("Logo position", "Altura del logo", "Position du logo", "Logo-Position", "Posizione del logo", "Posição do logótipo"),
     POS_UP("Higher", "Arriba", "Plus haut", "Höher", "Più in alto", "Mais acima"),
     POS_DOWN("Lower", "Abajo", "Plus bas", "Tiefer", "Più in basso", "Mais abaixo"),
@@ -895,9 +947,9 @@ enum class S(private vararg val t: String) {
         "L'immagine riflessa sul pavimento sotto copertine e scatole in 3D. Senza si disegna meno.", "A imagem refletida no chão sob as capas e caixas em 3D. Sem ele desenha-se menos.",
     ),
     HELP_BEZELS(
-        "Colour of the frame around the game. Pure black saves battery on OLED.", "Color del marco alrededor del juego. El negro puro ahorra batería en OLED.",
-        "Couleur du cadre autour du jeu. Le noir pur économise la batterie sur OLED.", "Farbe des Rahmens um das Spiel. Reines Schwarz spart Akku bei OLED.",
-        "Colore della cornice attorno al gioco. Il nero puro risparmia batteria su OLED.", "Cor da moldura em volta do jogo. O preto puro poupa bateria em OLED.",
+        "Colour of the frame around the game, in every system. Pure black saves battery on OLED.", "Color del marco alrededor del juego, en todos los sistemas. El negro puro ahorra batería en OLED.",
+        "Couleur du cadre autour du jeu, pour tous les systèmes. Le noir pur économise la batterie sur OLED.", "Farbe des Rahmens um das Spiel, für alle Systeme. Reines Schwarz spart Akku bei OLED.",
+        "Colore della cornice attorno al gioco, in tutti i sistemi. Il nero puro risparmia batteria su OLED.", "Cor da moldura em volta do jogo, em todos os sistemas. O preto puro poupa bateria em OLED.",
     ),
     HELP_LANGUAGE(
         "Language of K'Os. Automatic follows the console.", "Idioma de K'Os. Automático sigue al de la consola.",
@@ -964,7 +1016,7 @@ enum class S(private vararg val t: String) {
     NO_MEDIA("This game has no video or cover", "Este juego no tiene vídeo ni carátula", "Ce jeu n'a ni vidéo ni jaquette", "Dieses Spiel hat weder Video noch Cover", "Questo gioco non ha video né copertina", "Este jogo não tem vídeo nem capa"),
     AUTOMATIC("Automatic", "Automático", "Automatique", "Automatisch", "Automatica", "Automático"),
 
-    TAB_CART("Cartridge", "Cartucho", "Cartouche", "Modul", "Cartuccia", "Cartucho"),
+    TAB_CART("This cartridge", "Este cartucho", "Cette cartouche", "Dieses Modul", "Questa cartuccia", "Este cartucho"),
     SHELL_COLOR("Shell colour", "Color de la carcasa", "Couleur de la coque", "Gehäusefarbe", "Colore del guscio", "Cor da carcaça"),
     SHELL_FINISH("Finish", "Acabado", "Finition", "Oberfläche", "Finitura", "Acabamento"),
     SHELL_PICK("Own image", "Imagen propia", "Image personnelle", "Eigenes Bild", "Immagine propria", "Imagem própria"),
@@ -976,7 +1028,7 @@ enum class S(private vararg val t: String) {
         "Choisissez une image de la console : elle est copiée dans le dossier labels du système et gardée pour ce jeu.", "Beliebiges Bild der Konsole wählen: Es wird in den Ordner labels des Systems kopiert und für dieses Spiel behalten.",
         "Scegli un'immagine della console: viene copiata nella cartella labels del sistema e conservata per questo gioco.", "Escolha qualquer imagem da consola: é copiada para a pasta labels do sistema e fica guardada para este jogo.",
     ),
-    SHELL_LABEL("Label", "Etiqueta", "Étiquette", "Etikett", "Etichetta", "Etiqueta"),
+    SHELL_LABEL("Label image", "Imagen de la etiqueta", "Image de l'étiquette", "Bild auf dem Etikett", "Immagine dell'etichetta", "Imagem da etiqueta"),
     SHELL_RESET("Reset", "Restablecer", "Réinitialiser", "Zurücksetzen", "Ripristina", "Repor"),
     SHELL_RESET_GO("Back to automatic", "Volver a automático", "Revenir en automatique", "Zurück auf automatisch", "Torna ad automatico", "Voltar ao automático"),
     HELP_SHELL_COLOR(
@@ -1026,7 +1078,7 @@ enum class S(private vararg val t: String) {
 
     IMAGE_COVER("Cover", "Carátula", "Jaquette", "Cover", "Copertina", "Capa"),
     IMAGE_REAL("Real label", "Etiqueta real", "Étiquette réelle", "Echtes Etikett", "Etichetta reale", "Etiqueta real"),
-    IMAGE_REAL_OR_COVER("Real label or cover", "Etiqueta real o carátula", "Étiquette réelle ou jaquette", "Echtes Etikett oder Cover", "Etichetta reale o copertina", "Etiqueta real ou capa"),
+    IMAGE_REAL_OR_COVER("Real or cover", "Real o carátula", "Réelle ou jaquette", "Echt oder Cover", "Reale o copertina", "Real ou capa"),
     IMAGE_DEFAULT("Default", "Por defecto", "Par défaut", "Standard", "Predefinita", "Predefinida"),
     LABELS_FOUND(
         "{0} new cartridge labels", "{0} etiquetas de cartucho nuevas", "{0} nouvelles étiquettes de cartouche",
@@ -1045,21 +1097,21 @@ enum class S(private vararg val t: String) {
         "↑ ↓  Wählen     ← →  Ändern     B  Schließen", "↑ ↓  Scegli     ← →  Cambia     B  Chiudi", "↑ ↓  Escolher     ← →  Alterar     B  Fechar",
     ),
     HINTS_SYSTEMS(
-        "A  Open     Y  Options and more     SELECT  Hold: find game     START  Settings",
-        "A  Abrir     Y  Opciones y más     SELECT  Mantener: buscar juego     START  Ajustes",
-        "A  Ouvrir     Y  Options et plus     SELECT  Maintenir : chercher un jeu     START  Réglages",
-        "A  Öffnen     Y  Optionen und mehr     SELECT  Halten: Spiel suchen     START  Einstellungen",
-        "A  Apri     Y  Opzioni e altro     SELECT  Tieni premuto: cerca gioco     START  Impostazioni",
-        "A  Abrir     Y  Opções e mais     SELECT  Manter: procurar jogo     START  Definições",
+        "A  Open     Y  Options     SELECT  Hold: find game     START  Settings",
+        "A  Abrir     Y  Opciones     SELECT  Mantener: buscar juego     START  Ajustes",
+        "A  Ouvrir     Y  Options     SELECT  Maintenir : chercher un jeu     START  Réglages",
+        "A  Öffnen     Y  Optionen     SELECT  Halten: Spiel suchen     START  Einstellungen",
+        "A  Apri     Y  Opzioni     SELECT  Tieni premuto: cerca gioco     START  Impostazioni",
+        "A  Abrir     Y  Opções     SELECT  Manter: procurar jogo     START  Definições",
     ),
     // Las mismas leyendas con el mando a distancia de la tele: OK, OK mantenido (Y) y MENÚ (START).
     HINTS_SYSTEMS_TV(
-        "OK  Open     OK  Hold: options · K'Os settings     MENU  Settings",
-        "OK  Abrir     OK  Mantener: opciones · ajustes de K'Os     MENÚ  Ajustes",
-        "OK  Ouvrir     OK  Maintenir : options · réglages de K'Os     MENU  Réglages",
-        "OK  Öffnen     OK  Halten: Optionen · K'Os-Einstellungen     MENÜ  Einstellungen",
-        "OK  Apri     OK  Tieni premuto: opzioni · impostazioni di K'Os     MENU  Impostazioni",
-        "OK  Abrir     OK  Manter: opções · definições do K'Os     MENU  Definições",
+        "OK  Open     OK  Hold: options     MENU  Settings",
+        "OK  Abrir     OK  Mantener: opciones     MENÚ  Ajustes",
+        "OK  Ouvrir     OK  Maintenir : options     MENU  Réglages",
+        "OK  Öffnen     OK  Halten: Optionen     MENÜ  Einstellungen",
+        "OK  Apri     OK  Tieni premuto: opzioni     MENU  Impostazioni",
+        "OK  Abrir     OK  Manter: opções     MENU  Definições",
     ),
     HINTS_SHELF_TV(
         "OK  Open     OK  Hold: edit     MENU  Settings", "OK  Abrir     OK  Mantener: editar     MENÚ  Ajustes",
@@ -1071,14 +1123,6 @@ enum class S(private vararg val t: String) {
         "OK  Öffnen     MENÜ  Einstellungen", "OK  Apri     MENU  Impostazioni", "OK  Abrir     MENU  Definições",
     ),
     KOS_SETTINGS("K'Os settings", "Ajustes de K'Os", "Réglages de K'Os", "K'Os-Einstellungen", "Impostazioni di K'Os", "Definições do K'Os"),
-    HELP_KOS_SETTINGS(
-        "The general settings, the same as START (or MENU on the TV remote).",
-        "Los ajustes generales, los mismos que con START (o MENÚ en el mando de la tele).",
-        "Les réglages généraux, les mêmes qu'avec START (ou MENU sur la télécommande).",
-        "Die allgemeinen Einstellungen, wie mit START (oder MENÜ auf der TV-Fernbedienung).",
-        "Le impostazioni generali, le stesse di START (o MENU sul telecomando della TV).",
-        "As definições gerais, as mesmas do START (ou MENU no comando da TV).",
-    ),
     RECENT_GO("Recent games", "Últimos juegos", "Derniers jeux", "Letzte Spiele", "Ultimi giochi", "Últimos jogos"),
     HELP_RECENT_GO(
         "The last games you opened. From the system list, SELECT opens them.",
@@ -1110,12 +1154,12 @@ enum class S(private vararg val t: String) {
     HINT_KEY_HOLD("Hold", "Mantener", "Maintenir", "Halten", "Tieni premuto", "Manter"),
     KOS_SETTINGS_GO("Open", "Abrir", "Ouvrir", "Öffnen", "Apri", "Abrir"),
     HINTS_GAMES(
-        "A  Play     B  Back     X  Info and more     SELECT  Hold: find game",
-        "A  Jugar     B  Atrás     X  Ficha y más     SELECT  Mantener: buscar juego",
-        "A  Jouer     B  Retour     X  Fiche et plus     SELECT  Maintenir : chercher un jeu",
-        "A  Spielen     B  Zurück     X  Info und mehr     SELECT  Halten: Spiel suchen",
-        "A  Gioca     B  Indietro     X  Scheda e altro     SELECT  Tieni premuto: cerca gioco",
-        "A  Jogar     B  Voltar     X  Ficha e mais     SELECT  Manter: procurar jogo",
+        "A  Play     X  Info and more     SELECT  Hold: find game     START  Settings",
+        "A  Jugar     X  Ficha y más     SELECT  Mantener: buscar juego     START  Ajustes",
+        "A  Jouer     X  Fiche et plus     SELECT  Maintenir : chercher un jeu     START  Réglages",
+        "A  Spielen     X  Info und mehr     SELECT  Halten: Spiel suchen     START  Einstellungen",
+        "A  Gioca     X  Scheda e altro     SELECT  Tieni premuto: cerca gioco     START  Impostazioni",
+        "A  Jogar     X  Ficha e mais     SELECT  Manter: procurar jogo     START  Definições",
     ),
     HINTS_GAMES_TV(
         "OK  Play     BACK  Back     ↓  Info and more     OK  Hold: view",
@@ -1126,12 +1170,12 @@ enum class S(private vararg val t: String) {
         "OK  Jogar     VOLTAR  Voltar     ↓  Ficha e mais     OK  Manter: vista",
     ),
     HINTS_APPS(
-        "A  Open     B  Back     X  Hold: more     SELECT  Hold: find game",
-        "A  Abrir     B  Atrás     X  Mantener: más     SELECT  Mantener: buscar juego",
-        "A  Ouvrir     B  Retour     X  Maintenir : plus     SELECT  Maintenir : chercher un jeu",
-        "A  Öffnen     B  Zurück     X  Halten: mehr     SELECT  Halten: Spiel suchen",
-        "A  Apri     B  Indietro     X  Tieni premuto: altro     SELECT  Tieni premuto: cerca gioco",
-        "A  Abrir     B  Voltar     X  Manter: mais     SELECT  Manter: procurar jogo",
+        "A  Open     X  Hold: more     SELECT  Hold: find game     START  Settings",
+        "A  Abrir     X  Mantener: más     SELECT  Mantener: buscar juego     START  Ajustes",
+        "A  Ouvrir     X  Maintenir : plus     SELECT  Maintenir : chercher un jeu     START  Réglages",
+        "A  Öffnen     X  Halten: mehr     SELECT  Halten: Spiel suchen     START  Einstellungen",
+        "A  Apri     X  Tieni premuto: altro     SELECT  Tieni premuto: cerca gioco     START  Impostazioni",
+        "A  Abrir     X  Manter: mais     SELECT  Manter: procurar jogo     START  Definições",
     ),
     HINTS_APPS_TV(
         "OK  Open     BACK  Back     ↓  More     OK  Hold: view",
@@ -1304,7 +1348,7 @@ enum class S(private vararg val t: String) {
         "Applied the next time you open the game", "Se aplica al volver a abrir el juego", "Appliqué à la prochaine ouverture du jeu",
         "Gilt, wenn du das Spiel wieder öffnest", "Si applica alla prossima apertura del gioco", "Aplica-se ao voltar a abrir o jogo",
     ),
-    EMU_MENU_BEZEL("Bezel", "Marco", "Cadre", "Rahmen", "Cornice", "Moldura"),
+    EMU_MENU_BEZEL("Custom bezel", "Marco propio", "Cadre personnel", "Eigener Rahmen", "Cornice propria", "Moldura própria"),
     EMU_BEZEL_NONE("None", "No hay", "Aucun", "Keiner", "Nessuna", "Nenhuma"),
     EMU_BEZEL_NOTE(
         "Put yours in RetroArch/kos/marcos/{0}", "Pon el tuyo en RetroArch/kos/marcos/{0}", "Place le tien dans RetroArch/kos/marcos/{0}",
@@ -1358,6 +1402,11 @@ enum class S(private vararg val t: String) {
     ),
     SEARCHING_GAMES("Looking for games…", "Buscando juegos…", "Recherche des jeux…", "Spiele werden gesucht…", "Ricerca dei giochi…", "A procurar jogos…"),
     NO_GAMES("No games", "No hay juegos", "Aucun jeu", "Keine Spiele", "Nessun gioco", "Sem jogos"),
+    NO_GAMES_HOW_TV(
+        "I can't find a «Roms» folder with systems. Press OK and choose Library › Read the games again", "No encuentro una carpeta «Roms» con sistemas. Pulsa OK y elige Biblioteca › Volver a leer los juegos",
+        "Aucun dossier « Roms » avec des systèmes. Appuyez sur OK et choisissez Bibliothèque › Relire les jeux", "Kein «Roms»-Ordner mit Systemen gefunden. Drücke OK und wähle Bibliothek › Spiele neu einlesen",
+        "Non trovo una cartella «Roms» con dei sistemi. Premi OK e scegli Libreria › Rileggi i giochi", "Não encontro uma pasta «Roms» com sistemas. Prime OK e escolhe Biblioteca › Voltar a ler os jogos",
+    ),
     NO_GAMES_HOW(
         "I can't find a «Roms» folder with systems. Press X to search again", "No encuentro una carpeta «Roms» con sistemas. Pulsa X para volver a buscar",
         "Aucun dossier « Roms » avec des systèmes. Appuyez sur X pour relancer la recherche", "Kein «Roms»-Ordner mit Systemen gefunden. Drücke X, um erneut zu suchen",
@@ -1594,6 +1643,11 @@ enum class S(private vararg val t: String) {
     SHUFFLE_OFF("List order", "Orden de la lista", "Ordre de la liste", "Reihenfolge der Liste", "Ordine dell'elenco", "Ordem da lista"),
     SEARCHING_MUSIC("Looking for music…", "Buscando música…", "Recherche de musique…", "Musik wird gesucht…", "Ricerca della musica…", "A procurar música…"),
     NO_MUSIC("No music", "No hay música", "Aucune musique", "Keine Musik", "Nessuna musica", "Sem música"),
+    NO_MUSIC_HOW_TV(
+        "Copy songs to the «Music» folder on the SD card or internal storage and hold OK", "Copia canciones a la carpeta «Music» de la SD o de la memoria interna y mantén OK",
+        "Copiez des morceaux dans le dossier « Music » de la carte SD ou de la mémoire interne et maintenez OK", "Kopiere Lieder in den Ordner «Music» auf der SD-Karte oder im internen Speicher und halte OK",
+        "Copia dei brani nella cartella «Music» della SD o della memoria interna e tieni premuto OK", "Copia músicas para a pasta «Music» do cartão SD ou da memória interna e mantém OK",
+    ),
     NO_MUSIC_HOW(
         "Copy songs to the «Music» folder on the SD card or internal storage and press Y", "Copia canciones a la carpeta «Music» de la SD o de la memoria interna y pulsa Y",
         "Copiez des morceaux dans le dossier « Music » de la carte SD ou de la mémoire interne et appuyez sur Y", "Kopiere Lieder in den Ordner «Music» auf der SD-Karte oder im internen Speicher und drücke Y",
@@ -1601,12 +1655,33 @@ enum class S(private vararg val t: String) {
     ),
     CANT_PLAY("Can't play «{0}»", "No puedo reproducir «{0}»", "Impossible de lire « {0} »", "«{0}» lässt sich nicht abspielen", "Non riesco a riprodurre «{0}»", "Não consigo reproduzir «{0}»");
 
-    val s: String get() = t[I18n.lang.ordinal].let { if (Pad.nintendo && this in PAD_PROSE) Pad.caps(it) else it }
+    val s: String get() = t[I18n.lang.ordinal].let { if (Press.remote) remoteProse(this, it) else if (Pad.nintendo && this in PAD_PROSE) Pad.caps(it) else it }
 
     fun s(vararg args: Any): String = args.foldIndexed(s) { index, text, arg -> text.replace("{$index}", arg.toString()) }
 }
 
 /** Textos corridos que nombran un botón por su letra: también siguen las letras elegidas. */
 private val PAD_PROSE by lazy {
-    setOf(S.SHELF_EMPTY, S.SHELF_DELETE_SURE, S.SAVER_GO, S.HELP_SCRAPE_NOW, S.HELP_VIDEO_SOUND, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.HIDE_GAME_SURE, S.HELP_RESCAN, S.NEED_ACCESS_HOW, S.NEED_ACCESS_HOW_OLD, S.NO_GAMES_HOW, S.NO_MUSIC_HOW)
+    setOf(S.SHELF_EMPTY, S.SHELF_DELETE_SURE, S.SAVER_GO, S.HELP_SCRAPE_NOW, S.HELP_VIDEO_SOUND, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.HIDE_GAME_SURE, S.HELP_RESCAN, S.HELP_GAME_SCREEN, S.CONFIRM_AGAIN, S.NEED_ACCESS_HOW, S.NEED_ACCESS_HOW_OLD, S.NO_GAMES_HOW, S.NO_MUSIC_HOW)
+}
+
+/** Lo que nombra botones que el mando a distancia de la tele no tiene y con él se dice de otra manera. */
+private val REMOTE_WORDS by lazy { mapOf(S.SHELF_EMPTY to S.SHELF_EMPTY_TV, S.NO_GAMES_HOW to S.NO_GAMES_HOW_TV, S.NO_MUSIC_HOW to S.NO_MUSIC_HOW_TV) }
+
+/** Los que solo piden pulsar A: con ese mando, OK. */
+private val REMOTE_OK by lazy { setOf(S.CONFIRM_AGAIN, S.SHELF_DELETE_SURE, S.HIDE_GAME_SURE, S.SAVER_GO, S.NEED_ACCESS_HOW, S.NEED_ACCESS_HOW_OLD) }
+
+/** Las ayudas que dicen también con qué botón se hace desde las listas: con ese mando, esa frase se calla. */
+private val REMOTE_HELP by lazy {
+    setOf(S.HELP_COVERS, S.HELP_GAMES_VIEW, S.HELP_VIDEOS, S.HELP_VIDEO_SOUND, S.HELP_SCRAPE_NOW, S.HELP_RECENT_GO, S.HELP_FIND_GAME, S.HELP_RESCAN, S.HELP_GAME_SCREEN)
+}
+
+private val PAD_ONLY = Regex("(?<![\\w'’])([ABXY]|L[12]|R[12]|SELECT|START)(?![\\w'’])")
+
+/** [text], el de [id], dicho para quien lleva el mando a distancia de la tele. */
+private fun remoteProse(id: S, text: String): String = when (id) {
+    in REMOTE_WORDS -> REMOTE_WORDS.getValue(id).s
+    in REMOTE_OK -> PAD_ONLY.replace(text, "OK")
+    in REMOTE_HELP -> text.split(". ").filterNot { PAD_ONLY.containsMatchIn(it) }.joinToString(". ").let { if (it.endsWith('.')) it else "$it." }
+    else -> text
 }
